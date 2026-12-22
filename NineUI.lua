@@ -1,9 +1,9 @@
--- NineUI 0.1.4 | Client ModuleScript
+-- NineUI 0.6.4 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
-local UI = {Version="0.1.4"}
+local UI = {Version="0.6.4"}
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -194,7 +194,7 @@ function UI.CreateWindow(opts)
     local w,h=opts.Width or 1280,opts.Height or 720
     local x,y
     local collapsed,stars=false,false
-    local bar=caption(win,opts.Title or "NineUI",rect(1,-156,0,44),px(16,0))
+    local bar=caption(win,opts.Title or "NineUI",rect(1,-196,0,44),px(16,0))
     bar.TextSize=17
     bar.Active=true
     local body=block("Frame",win,rect(1,-24,1,-62),px(12,44))
