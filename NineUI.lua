@@ -33,7 +33,7 @@ end
 local px, rect, rgb = UDim2.fromOffset, UDim2.new, Color3.fromRGB
 local base, panel, field = rgb(17,18,23), rgb(28,30,37), rgb(42,45,55)
 local ink, muted = rgb(238,240,249), rgb(171,177,196)
-local function make(class,parent,props)
+local function make(class,parent,props): any
     local obj = Instance.new(class)
     for k,v in pairs(props) do obj[k]=v end
     obj.Parent=parent
@@ -238,11 +238,11 @@ function UI.CreateWindow(opts)
     end
     local map={}
     local eng="qwertyuiop[]asdfghjkl;'zxcvbnm,."
-    local i=0
+    local letterIndex=0
     for _,code in utf8.codes("йцукенгшщзхъфывапролджэячсмитьбю") do
-        i=i+1
-        map[utf8.char(code)]=eng:sub(i,i)
-        map[eng:sub(i,i)]=utf8.char(code)
+        letterIndex=letterIndex+1
+        map[utf8.char(code)]=eng:sub(letterIndex,letterIndex)
+        map[eng:sub(letterIndex,letterIndex)]=utf8.char(code)
     end
     function state.swap(q)
         local out={}
