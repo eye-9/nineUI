@@ -1,9 +1,9 @@
--- NineUI 0.6.4 | Client ModuleScript
+-- NineUI 0.1.4 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
-local UI = {Version="0.6.4"}
+local UI = {Version="0.1.4"}
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -248,16 +248,23 @@ function UI.CreateWindow(opts)
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
     content.VerticalScrollBarPosition=Enum.VerticalScrollBarPosition.Right
     local cols,columnLayouts={},{}
+    local wideColumn=block("Frame",content,rect(1,-6,0,0))
+    local wideLayout=stack(wideColumn,false,10)
     local function updateContentHeight()
         local height=0
         for i,col in ipairs(cols) do
             if col.Visible and columnLayouts[i] then height=math.max(height,columnLayouts[i].AbsoluteContentSize.Y) end
         end
-        content.CanvasSize=px(0,height+10)
+        local wideHeight=wideLayout.AbsoluteContentSize.Y
+        local offset=wideHeight>0 and wideHeight+10 or 0
+        wideColumn.Size=rect(1,-6,0,wideHeight)
+        content.CanvasSize=px(0,offset+height+10)
         for _,col in ipairs(cols) do
-            col.Size=UDim2.new(col.Size.X.Scale,col.Size.X.Offset,0,math.max(height,content.AbsoluteSize.Y))
+            col.Size=UDim2.new(col.Size.X.Scale,col.Size.X.Offset,0,math.max(height,content.AbsoluteSize.Y-offset))
+            col.Position=UDim2.new(col.Position.X.Scale,col.Position.X.Offset,0,offset)
         end
     end
+    wideLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateContentHeight)
     for i=1,3 do
         cols[i]=block("Frame",content,px(0,0))
         columnLayouts[i]=stack(cols[i],false,10)
@@ -314,7 +321,7 @@ function UI.CreateWindow(opts)
             p.Button.BackgroundColor3=selected and accent or palette[2]
             p.Button.TextColor3=selected and foreground(accent) or ink
         end
-        local n=0
+        local n,columnCount=0,0
         for _,s in ipairs(sections) do
             local found=false
             for _,c in ipairs(s.Items) do
@@ -328,7 +335,13 @@ function UI.CreateWindow(opts)
             s.Frame.Visible=found and not s.Moving
             if found then
                 n=n+1
-                local target=cols[s.Column and math.min(count,s.Column) or (n-1)%count+1]
+                local target
+                if s.FullWidth then
+                    target=wideColumn
+                else
+                    columnCount=columnCount+1
+                    target=cols[s.Column and math.min(count,s.Column) or (columnCount-1)%count+1]
+                end
                 if s.Frame.Parent~=target then s.Frame.Parent=target end
                 s.Header.Text=(s.Closed and not global and "    +  " or "    ")..
                     (global and tr(s.Page.Name).." / " or "")..tr(s.Name)
@@ -574,6 +587,8 @@ function UI.CreateWindow(opts)
             capture=nil
             if key==menuKey then
                 api:Notify("Key reserved for menu: "..menuKey.Name,2,"Warning")
+            elseif key==Enum.KeyCode.Backspace then
+                c:Set("None")
             elseif key~=Enum.KeyCode.Escape and key~=Enum.KeyCode.Unknown then
                 for _,other in ipairs(shortcuts) do
                     if other~=c and other:Get()==key.Name then
@@ -971,7 +986,7 @@ function UI.CreateWindow(opts)
         state.style=name
         for obj in pairs(surfaces) do
             local corner=obj:FindFirstChildOfClass("UICorner")
-            if corner then corner.CornerRadius=UDim.new(0,spec[1]) end
+            if corner then corner.CornerRadius=UDim.new(0,corner:GetAttribute("NineUISectionShape") or spec[1]) end
         end
         for obj in pairs(fonts) do if obj~=bar then obj.TextSize=spec[2] end end
         for _,s in ipairs(sections) do s.Stack.Padding=UDim.new(0,spec[3]) end
@@ -1335,11 +1350,17 @@ function UI.CreateWindow(opts)
         handle(page.Button,function(p) return arrange(page,true,p) end)
         table.insert(pages,page)
         active=active or page
-        function page:Section(title)
-            local s={Page=page,Name=title,Items={}}
+        function page:Section(title,options)
+            options=options or {}
+            local radii={Square=0,Soft=9,Round=18}
+            local radius=assert(radii[options.Shape or "Soft"],"Unknown section shape")
+            assert(options.Width==nil or options.Width=="Column" or options.Width=="Full","Unknown section width")
+            local s={Page=page,Name=title,Items={},FullWidth=options.Width=="Full"}
             table.insert(sections,s)
-            local f=block("Frame",cols[1],rect(1,-6,0,0),nil,panel,9)
+            local f=block("Frame",s.FullWidth and wideColumn or cols[1],rect(1,-6,0,0),nil,panel,radius)
             s.Frame=f
+            local shapeCorner=f:FindFirstChildOfClass("UICorner")
+            if shapeCorner and options.Shape then shapeCorner:SetAttribute("NineUISectionShape",radius) end
             f.LayoutOrder=2*#sections
             s.Outline=make("UIStroke",f,{Color=rgb(90,95,115),Thickness=1,Transparency=.28})
             f.MouseEnter:Connect(function() animate(s.Outline,.15,{Transparency=0}) end)
@@ -1358,7 +1379,11 @@ function UI.CreateWindow(opts)
             local gripButton=caption(s.Header,"",px(30,28),rect(1,3,0,0),field)
             gripButton.TextXAlignment=Enum.TextXAlignment.Center
             for i=0,5 do block("Frame",gripButton,px(3,3),px(10+i%2*7,6+math.floor(i/2)*6),muted,2) end
-            handle(gripButton,function(p) return arrange(s,false,p) end)
+            if s.FullWidth then
+                gripButton.Visible=false
+            else
+                handle(gripButton,function(p) return arrange(s,false,p) end)
+            end
             local function item(label,height)
                 local c={ID=name.."/"..title.."/"..label,Index=string.lower(name.." "..title.." "..label)}
                 c.Row=block("Frame",f,rect(1,0,0,height or 32))
@@ -1566,7 +1591,7 @@ function UI.CreateWindow(opts)
                     line.Rotation=i==1 and 42 or -42
                 end
                 c.Translate=function() c.Paint() end
-                return bind(c,initial or (multi and {} or options[1]),function(v)
+                bind(c,initial or (multi and {} or options[1]),function(v)
                     btn.Text=(multi and (#v.." / "..#options) or tr(v)).."    "
                 end,callback,function(v)
                     if not multi then assert(table.find(options,v),"Unknown choice") return v end
@@ -1574,6 +1599,22 @@ function UI.CreateWindow(opts)
                     for _,key in ipairs(options) do if table.find(v,key) then table.insert(out,key) end end
                     return out
                 end)
+                function c:SetOptions(newOptions,silent)
+                    assert(type(newOptions)=="table","Expected an options array")
+                    assert(multi or #newOptions>0,"A dropdown needs at least one option")
+                    local replacement=table.clone(newOptions)
+                    for _,option in ipairs(replacement) do assert(type(option)=="string","Expected string options") end
+                    options=replacement
+                    local selected=self:Get()
+                    if multi then
+                        self:Set(selected,silent)
+                    elseif not table.find(options,selected) then
+                        self:Set(options[1],silent)
+                    else
+                        self.Paint()
+                    end
+                end
+                return c
             end
             function s:Dropdown(...) return choice(... ) end
             function s:MultiDropdown(label,options,initial,callback)
@@ -1593,6 +1634,7 @@ function UI.CreateWindow(opts)
             end
             function s:Keybind(label,initial,action)
                 local function normalize(v)
+                    if v==nil or v=="None" or v=="" then return "None" end
                     local key=Enum.KeyCode[v]
                     if key==menuKey then error("Key reserved for menu: "..menuKey.Name) end
                     assert(key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape,"Reserved key")
@@ -1608,7 +1650,9 @@ function UI.CreateWindow(opts)
                     btn.Text=lang=="ru" and "Клавиша…" or "Press key…"
                 end)
                 table.insert(shortcuts,c)
-                return bind(c,initial,function(v) btn.Text=v end,nil,normalize)
+                return bind(c,initial or "None",function(v)
+                    btn.Text=v=="None" and (lang=="ru" and "Не назначено" or "Unbound") or v
+                end,nil,normalize)
             end
             function s:ColorPicker(label,initial,callback)
                 local c=item(label)

@@ -1,4 +1,4 @@
-# NineUI 0.6.4 · preview
+# NineUI 0.1.4 · preview
 
 NineUI is a client-side UI library for Roblox scripts written in Luau. Load NineUI.lua with an executor or install it as a ModuleScript. The example and smoke test are separate files.
 
@@ -83,8 +83,10 @@ K toggles visibility. The search and favorites buttons sit at the lower left abo
 
 - CreateWindow accepts Parent, ID, Title, Width, Height, Key, Accent, Columns, Compact, Animations, Theme, Language, Translations, Snap, Store, and Fetch. Labels use stable English keys. Supply Russian translations through Translations. Missing translations fall back to the key.
 - Tab(name, builder) returns a tab with Select(), Build(), and Section(name). The lazy builder receives the tab. The first tab is created immediately. Search, favorites, and export can build all tabs.
+- Create a section with `tab:Section("Title", {Width="Full", Shape="Round"})` to span the content width. Width also accepts Column, while Shape accepts Square, Soft, or Round. Full-width sections appear above the columns and remain in the shared scrolling area.
 - Section supports Toggle, Checkbox, Slider, RangeSlider, NumberInput, Dropdown, MultiDropdown, Segmented, RadioGroup, SubTabs, Input, TextArea, ColorPicker, Keybind, Button, ConfirmButton, ButtonGroup, DualToggle, InlineColorPicker, and InlineKeybind. Pass a {min,max} table for ranges, string arrays for choices, and an array of selected strings for multiple selection. Use :DependsOn(control,expected) for conditional controls. Multiple conditions are combined with AND.
 - Label, Paragraph, CodeBox, ProgressBar, Graph, List, Table, Image, Avatar, Spinner, Separator, Status, Badge, and Breadcrumbs display data. Table spaces its rows. SubTabs and RadioGroup use Segmented. Use DependsOn for conditional content. Custom(label,height,builder) passes a container and control to the builder. A function returned by the builder runs on unload.
+- Dropdown and MultiDropdown support SetOptions(options, silent) to replace available choices. Keybind accepts nil or "None" for an unbound key. Press Backspace while assigning a key to clear it.
 - Value controls support Get(), Set(value,silent), Id(key), Reset(), and Transient(). Do not modify the array returned by Get() in place. Pass a new array to Set(). Tooltip(message) adds a description. ColorPicker accepts Color3. OnAlpha(fn) and SetAlpha(0..1) control opacity. Sections support Pin, Focus, Accordion, and Reset.
 - Appearance methods include SetTheme, SetAccent, Surface, SetFont, SetScale, SetGeometry, SetStyle, SetPerformance, Gradient, and PreviewTheme. PreviewTheme returns a rollback function. Quality, Balanced, and Potato affect the frequency of Every and animation behavior. Every(fn) returns a stop function. Avoid heavy work in pointer-movement handlers.
 - Watermark(enabled,text), DynamicWatermark(provider,seconds), and SetWatermarkStyle(spec) display custom metrics. Notify(text,seconds,kind,action) supports Info, Warning, Error, and Success. Other window methods include Confirm(title,body,callback,yes), RequestUnload(), Destroy(), OnUnload(fn), Diagnostics(), and IsDestroyed(). Release application resources through OnUnload.

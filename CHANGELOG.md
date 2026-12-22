@@ -1,21 +1,23 @@
-# 0.6.4 preview
+# 0.1.4 preview
+
+- Added full-width sections, configurable section corner shapes, dynamic dropdown options, and clearable keybinds.
 
 - Added animated search expansion and optional notification sounds.
 
-# 0.6.3 preview
+# 0.1.3 preview
 
 - Moved search and favorites to the bottom-left corner above the scrolling content.
 
-# 0.6.2 preview
+# 0.1.2 preview
 
 - Fixed the search icon on fonts that lack the magnifying-glass character.
 
-# 0.6.1 preview
+# 0.1.1 preview
 
 - Added compact search, shared section scrolling, and slider handles.
 - Clarified Luau instance types and translated the README into English.
 
-# 0.6.0 preview
+# 0.1.0 preview
 
 - Добавлены загрузчик и управление жизненным циклом интеграций через Mount и Unmount.
 - Исправлены поиск по текущей вкладке, отпускание горячих клавиш и отмена отложенного автосохранения при смене профиля.
