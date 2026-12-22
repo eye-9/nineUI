@@ -63,7 +63,7 @@ local function scroll(parent,size,pos,horizontal)
     return make("ScrollingFrame",parent,{Size=size,Position=pos,BorderSizePixel=0,BackgroundTransparency=1,
         CanvasSize=px(0,0),AutomaticCanvasSize=horizontal and Enum.AutomaticSize.X or Enum.AutomaticSize.Y,
         ScrollingDirection=horizontal and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y,
-        ScrollBarThickness=3,ScrollBarImageColor3=muted})
+        ScrollBarThickness=5,ScrollBarImageColor3=muted})
 end
 
 local themes={
@@ -194,7 +194,7 @@ function UI.CreateWindow(opts)
     local w,h=opts.Width or 1280,opts.Height or 720
     local x,y
     local collapsed,stars=false,false
-    local bar=caption(win,opts.Title or "NineUI",rect(1,-116,0,44),px(16,0))
+    local bar=caption(win,opts.Title or "NineUI",rect(1,-156,0,44),px(16,0))
     bar.TextSize=17
     bar.Active=true
     local body=block("Frame",win,rect(1,-24,1,-62),px(12,44))
@@ -219,11 +219,25 @@ function UI.CreateWindow(opts)
         if searchOpen then search:CaptureFocus() end
     end)
     searchButton.TextSize=22
-    local cols={}
-    for i=1,3 do
-        cols[i]=scroll(body,px(0,0),px(0,46))
-        stack(cols[i],false,10)
+    local content=scroll(body,rect(1,0,1,-46),px(0,46))
+    content.AutomaticCanvasSize=Enum.AutomaticSize.None
+    local cols,columnLayouts={},{}
+    local function updateContentHeight()
+        local height=0
+        for i,col in ipairs(cols) do
+            if col.Visible then height=math.max(height,columnLayouts[i].AbsoluteContentSize.Y) end
+        end
+        content.CanvasSize=px(0,height+10)
+        for _,col in ipairs(cols) do
+            col.Size=UDim2.new(col.Size.X.Scale,col.Size.X.Offset,0,math.max(height,content.AbsoluteSize.Y))
+        end
     end
+    for i=1,3 do
+        cols[i]=block("Frame",content,px(0,0))
+        columnLayouts[i]=stack(cols[i],false,10)
+        columnLayouts[i]:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(updateContentHeight)
+    end
+    content:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateContentHeight)
     local empty=caption(body,"No matches",rect(1,0,0,36),px(8,50))
     empty.Visible=false
     local count=1
@@ -330,9 +344,10 @@ function UI.CreateWindow(opts)
         local k=math.clamp(math.floor((a-14)/342),1,capacity)
         for i,col in ipairs(cols) do
             col.Visible=i<=k
-            col.Size=rect(1/k,-10+10/k,1,-46)
-            col.Position=rect((i-1)/k,10*(i-1)/k,0,46)
+            col.Size=rect(1/k,-10+10/k,0,math.max(1,content.AbsoluteSize.Y))
+            col.Position=rect((i-1)/k,10*(i-1)/k,0,0)
         end
+        updateContentHeight()
         if count~=k then count=k schedule() end
     end
     root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -1266,7 +1281,7 @@ function UI.CreateWindow(opts)
             page:Build()
             stars=false
             search.Text=""
-            for _,col in ipairs(cols) do col.CanvasPosition=Vector2.zero end
+            content.CanvasPosition=Vector2.zero
             refresh()
         end
         page.Button=caption(tabs,name,px(math.max(76,#name*8+22),31),nil,panel,function()
@@ -1409,6 +1424,8 @@ function UI.CreateWindow(opts)
                 local hit=block("Frame",c.Row,rect(1,-28,0,19),px(24,28))
                 local track=block("Frame",hit,rect(1,0,0,5),px(0,7),field,3)
                 local fill=block("Frame",track,px(0,5),nil,accent,3)
+                local knob=block("Frame",track,px(14,14),nil,accent,7)
+                knob.AnchorPoint=Vector2.new(.5,.5)
                 handle(hit,function()
                     return function(p)
                         local t=math.clamp((p.X-hit.AbsolutePosition.X)/math.max(1,hit.AbsoluteSize.X),0,1)
@@ -1417,8 +1434,11 @@ function UI.CreateWindow(opts)
                 end)
                 return bind(c,initial,function(v)
                     number.Text=tostring(v)
-                    fill.Size=UDim2.fromScale((v-lo)/(hi-lo),1)
+                    local fraction=(v-lo)/(hi-lo)
+                    fill.Size=UDim2.fromScale(fraction,1)
                     fill.BackgroundColor3=accent
+                    knob.Position=UDim2.fromScale(fraction,.5)
+                    knob.BackgroundColor3=accent
                 end,callback,function(v)
                     return math.clamp(lo+math.floor((v-lo)/step+.5)*step,lo,hi)
                 end)
