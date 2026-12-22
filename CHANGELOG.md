@@ -1,3 +1,7 @@
+# 0.6.3 preview
+
+- Moved search and favorites to the bottom-left corner above the scrolling content.
+
 # 0.6.2 preview
 
 - Fixed the search icon on fonts that lack the magnifying-glass character.

@@ -1,4 +1,4 @@
-# NineUI 0.6.2 · preview
+# NineUI 0.6.3 · preview
 
 NineUI is a client-side UI library for Roblox scripts written in Luau. Load NineUI.lua with an executor or install it as a ModuleScript. The example and smoke test are separate files.
 
@@ -77,7 +77,7 @@ section:Slider("Volume",0,100,1,50,print):Id("audio.volume")
 
 Creating another window with the same ID destroys the previous one. When another copy of the module is loaded, it also removes the matching ScreenGui by default. Pass `AutoCleanup=false` to disable that behavior, or `AutoCleanup=true` to enable name-based cleanup for a window without an ID. Give multiple windows different keys.
 
-K toggles visibility. The magnifying-glass button opens search, and tabs scroll horizontally within their strip. Ctrl+K searches all tabs and Ctrl+F limits the search to the current tab. Enter runs a single matching action. Escape closes a popup or clears a filter. Ctrl+Z and Ctrl+Y navigate history. Ctrl+S saves the selected profile or 01. F1 opens a Help tab when present. Right-click a control to reset or favorite it. Closing the window requests confirmation. To use Right Shift for the menu, pass `Key=Enum.KeyCode.RightShift`. The menu key is reserved.
+K toggles visibility. The search and favorites buttons sit at the lower left above the content. The magnifying-glass button opens search, and tabs scroll horizontally within their strip. Ctrl+K searches all tabs and Ctrl+F limits the search to the current tab. Enter runs a single matching action. Escape closes a popup or clears a filter. Ctrl+Z and Ctrl+Y navigate history. Ctrl+S saves the selected profile or 01. F1 opens a Help tab when present. Right-click a control to reset or favorite it. Closing the window requests confirmation. To use Right Shift for the menu, pass `Key=Enum.KeyCode.RightShift`. The menu key is reserved.
 
 ## Project integration
 

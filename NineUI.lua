@@ -1,9 +1,9 @@
--- NineUI 0.6.2 | Client ModuleScript
+-- NineUI 0.6.3 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
-local UI = {Version="0.6.2"}
+local UI = {Version="0.6.3"}
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -211,13 +211,15 @@ function UI.CreateWindow(opts)
     search.Visible=false
     local searchOpen=false
     local layout
-    local searchButton=caption(body,"",px(34,31),rect(1,-74,0,0),field,function()
+    local searchButton=caption(body,"",px(34,31),rect(0,40,1,-34),field,function()
         searchOpen=not searchOpen
         search.Visible=searchOpen
         if not searchOpen then search.Text="" search:ReleaseFocus() end
         layout()
         if searchOpen then search:CaptureFocus() end
     end)
+    searchButton.ZIndex=20
+    search.ZIndex=20
     local lens=block("Frame",searchButton,px(12,12),px(9,7),nil,6)
     make("UIStroke",lens,{Color=ink,Thickness=1.5})
     local handle=block("Frame",searchButton,px(7,2),px(19,19),ink,1)
@@ -327,20 +329,21 @@ function UI.CreateWindow(opts)
             if not dead then refresh() end
         end)
     end
-    favorite=caption(body,"★",px(34,31),rect(1,-34,0,0),field,function()
+    favorite=caption(body,"★",px(34,31),rect(0,0,1,-34),field,function()
         api:BuildAll()
         stars=not stars
         refresh()
     end)
+    favorite.ZIndex=20
     search:GetPropertyChangedSignal("Text"):Connect(function() if search.Text~="" then api:BuildAll() end schedule() end)
     layout=function()
         local v=root.AbsoluteSize / scale
         if v.X<1 or v.Y<1 then return end
         local a,b=math.min(w,math.max(1,v.X-12)),math.min(h,math.max(1,v.Y-12))
         local sw=math.min(230,math.floor(a*.36))
-        tabs.Size=rect(1,searchOpen and -sw-92 or -84,0,31)
+        tabs.Size=rect(1,0,0,31)
         search.Size=px(sw,31)
-        search.Position=rect(1,-sw-82,0,0)
+        search.Position=rect(0,80,1,-34)
         if collapsed then b=44 end
         x=math.clamp(x or (v.X-a)/2,0,v.X-a)
         y=math.clamp(y or (v.Y-b)/2,0,math.max(0,v.Y-b))
