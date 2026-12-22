@@ -1,3 +1,7 @@
+# 0.6.4 preview
+
+- Added animated search expansion and optional notification sounds.
+
 # 0.6.3 preview
 
 - Moved search and favorites to the bottom-left corner above the scrolling content.

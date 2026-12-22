@@ -1,9 +1,9 @@
--- NineUI 0.6.3 | Client ModuleScript
+-- NineUI 0.6.4 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
-local UI = {Version="0.6.3"}
+local UI = {Version="0.6.4"}
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -210,13 +210,33 @@ function UI.CreateWindow(opts)
     search.Font=Enum.Font.Gotham
     search.Visible=false
     local searchOpen=false
+    local searchTween
     local layout
+    search.ClipsDescendants=true
+    local function setSearchOpen(open)
+        if searchTween then searchTween:Cancel(); searchTween=nil end
+        searchOpen=open
+        if not open then search.Text=""; search:ReleaseFocus() end
+        search.Visible=true
+        local width=math.min(230,math.floor(win.AbsoluteSize.X/scale*.36))
+        local target=px(open and width or 0,31)
+        if motion then
+            local tween=Tween:Create(search,TweenInfo.new(.2/state.speed,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=target})
+            searchTween=tween
+            tween.Completed:Once(function(playback)
+                if searchTween~=tween then return end
+                searchTween=nil
+                if playback==Enum.PlaybackState.Completed and not searchOpen then search.Visible=false end
+            end)
+            tween:Play()
+        else
+            search.Size=target
+            search.Visible=open
+        end
+        if open then search:CaptureFocus() end
+    end
     local searchButton=caption(body,"",px(34,31),rect(0,40,1,-34),field,function()
-        searchOpen=not searchOpen
-        search.Visible=searchOpen
-        if not searchOpen then search.Text="" search:ReleaseFocus() end
-        layout()
-        if searchOpen then search:CaptureFocus() end
+        setSearchOpen(not searchOpen)
     end)
     searchButton.ZIndex=20
     search.ZIndex=20
@@ -342,7 +362,7 @@ function UI.CreateWindow(opts)
         local a,b=math.min(w,math.max(1,v.X-12)),math.min(h,math.max(1,v.Y-12))
         local sw=math.min(230,math.floor(a*.36))
         tabs.Size=rect(1,0,0,31)
-        search.Size=px(sw,31)
+        if not searchTween then search.Size=px(searchOpen and sw or 0,31) end
         search.Position=rect(0,80,1,-34)
         if collapsed then b=44 end
         x=math.clamp(x or (v.X-a)/2,0,v.X-a)
@@ -798,7 +818,15 @@ function UI.CreateWindow(opts)
         capacity=math.clamp(math.floor(n),1,3)
         layout()
     end
-    function api:SetAnimations(enabled) motion=enabled end
+    function api:SetAnimations(enabled)
+        motion=enabled
+        if not motion and searchTween then
+            searchTween:Cancel()
+            searchTween=nil
+            search.Visible=searchOpen
+            layout()
+        end
+    end
     function api:SetSize(width,height)
         w,h=math.max(320,width),math.max(240,height)
         layout()
@@ -808,7 +836,9 @@ function UI.CreateWindow(opts)
     feed.ZIndex=25
     local constraint=make("UISizeConstraint",feed,{MaxSize=Vector2.new(390,154)})
     local feedLayout=stack(feed,false,7)
-    local notices={Side="Right",Vertical="Bottom",Duration=3,Limit=3,Margin=16,Width=340}
+    local notices={Side="Right",Vertical="Bottom",Duration=3,Limit=3,Margin=16,Width=340,
+        SoundEnabled=false,SoundId="rbxasset://sounds/electronicpingshort.wav",SoundVolume=0.4}
+    local notificationSound=make("Sound",gui,{Name="NineUINotification"})
     function api:SetNotifications(config)
         for k,v in pairs(config) do notices[k]=v end
         local right=notices.Side~="Left"
@@ -828,6 +858,14 @@ function UI.CreateWindow(opts)
     local function pump()
         if dead or #queue==0 or live>=notices.Limit then return end
         local n=table.remove(queue,1)
+        if notices.SoundEnabled and type(notices.SoundId)=="string" and notices.SoundId~="" then
+            pcall(function()
+                notificationSound.SoundId=notices.SoundId
+                notificationSound.Volume=math.clamp(tonumber(notices.SoundVolume) or 0.4,0,1)
+                notificationSound.TimePosition=0
+                notificationSound:Play()
+            end)
+        end
         live=live+1
         local done,paused=false,false
         local holder=createBlock("Frame",feed,rect(1,0,0,48))
@@ -1072,9 +1110,7 @@ function UI.CreateWindow(opts)
         if match then match.Run() end
     end)
     function api:Palette(localOnly)
-        searchOpen=true
-        search.Visible=true
-        layout()
+        setSearchOpen(true)
         state.localOnly,state.filter,state.focus=localOnly,nil,nil
         api:SetVisible(true)
         collapsed=false

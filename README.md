@@ -1,4 +1,4 @@
-# NineUI 0.6.3 · preview
+# NineUI 0.6.4 · preview
 
 NineUI is a client-side UI library for Roblox scripts written in Luau. Load NineUI.lua with an executor or install it as a ModuleScript. The example and smoke test are separate files.
 
@@ -23,7 +23,7 @@ if ready then w:Notify("Ready",3,"Success") else warn(err) end
 w:SetNotifications({Side="Right",Vertical="Bottom"})
 ```
 
-SetAnimationSpeed accepts values from 0.5 to 2. SetBorder(color,width) changes the border color and thickness. SetNotifications updates only the fields supplied. Side is Left or Right, Vertical is Top or Bottom, Limit is 1–6, and Duration is in seconds. NotificationPosition is also available.
+SetAnimationSpeed accepts values from 0.5 to 2. SetBorder(color,width) changes the border color and thickness. SetNotifications updates only the fields supplied. Side is Left or Right, Vertical is Top or Bottom, Limit is 1–6, and Duration is in seconds. NotificationPosition is also available. Set Notifications.SoundEnabled to true to play a notification sound. SoundId and SoundVolume can be supplied to customize it. Mute hides notifications, while SoundEnabled controls only audio.
 
 ## Loading in an executor
 
