@@ -1,12 +1,12 @@
--- NineUI 0.6.6 | Client ModuleScript
+-- NineUI 0.6.7 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.6",
-    ReleaseNotes="• Added a settings page, theme preview, and high-contrast themes.\n• Improved keyboard navigation, keybinds, and config validation.\n• Added sortable tables, event logs, and safer cleanup."
+    Version="0.6.7",
+    ReleaseNotes="• Added a separate bottom toolbar for search and favorites.\n• Kept controls visible without covering the scrolling sections."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -238,7 +238,10 @@ function UI.CreateWindow(opts)
     local tabs=scroll(body,rect(0.58,-6,0,36),px(0,0),true)
     stack(tabs,true,5)
     tabs.ClipsDescendants=true
-    local search=block("TextBox",body,rect(.42,-42,0,31),rect(.58,0,0,0),field,6)
+    local toolbar=block("Frame",body,rect(1,0,0,42),rect(0,0,1,-42),base,6)
+    toolbar.Name="BottomToolbar"
+    toolbar.ZIndex=15
+    local search=block("TextBox",toolbar,px(0,31),px(80,5),field,6)
     search.PlaceholderText="Search all tabs"
     search.ClearTextOnFocus=false
     search.Text=""
@@ -272,7 +275,7 @@ function UI.CreateWindow(opts)
         end
         if open then search:CaptureFocus() end
     end
-    local searchButton=caption(body,"",px(34,31),rect(0,40,1,-34),field,function()
+    local searchButton=caption(toolbar,"",px(34,31),px(40,5),field,function()
         setSearchOpen(not searchOpen)
     end)
     searchButton.ZIndex=20
@@ -281,7 +284,7 @@ function UI.CreateWindow(opts)
     local lensStroke=make("UIStroke",lens,{Color=ink,Thickness=1.5})
     local lensHandle=block("Frame",searchButton,px(7,2),px(19,19),ink,1)
     lensHandle.Rotation=45
-    local content=scroll(body,rect(1,0,1,-46),px(0,46))
+    local content=scroll(body,rect(1,0,1,-92),px(0,46))
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
     content.VerticalScrollBarPosition=Enum.VerticalScrollBarPosition.Right
     local cols,columnLayouts={},{}
@@ -399,7 +402,7 @@ function UI.CreateWindow(opts)
             if not dead then refresh() end
         end)
     end
-    favorite=caption(body,"★",px(34,31),rect(0,0,1,-34),field,function()
+    favorite=caption(toolbar,"★",px(34,31),px(0,5),field,function()
         api:BuildAll()
         stars=not stars
         refresh()
@@ -413,7 +416,7 @@ function UI.CreateWindow(opts)
         local sw=math.min(230,math.floor(a*.36))
         tabs.Size=rect(1,0,0,31)
         if not searchTween then search.Size=px(searchOpen and sw or 0,31) end
-        search.Position=rect(0,80,1,-34)
+        search.Position=px(80,5)
         if collapsed then b=44 end
         x=math.clamp(x or (v.X-a)/2,0,v.X-a)
         y=math.clamp(y or (v.Y-b)/2,0,math.max(0,v.Y-b))

@@ -1,3 +1,7 @@
+# 0.6.7 preview
+
+- Added a dedicated bottom toolbar for search and favorites.
+
 # 0.6.6 preview
 
 - Added an optional settings page, reversible theme preview, and high-contrast themes.
