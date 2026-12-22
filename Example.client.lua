@@ -1,7 +1,8 @@
 -- LocalScript, StarterPlayerScripts
 local UI = require(game:GetService("ReplicatedStorage"):WaitForChild("NineUI"))
 local window = UI.CreateWindow({
-    ID="example", Title="Audio Lab", Language="ru", Theme="Midnight",
+    ID="example", DeferOpen=true, AnimationSpeed=1,
+    Notifications={Side="Right",Vertical="Bottom",Limit=3,Duration=4}, Title="Audio Lab", Language="ru", Theme="Midnight",
     Translations={Audio="Звук", Music="Музыка", Volume="Громкость", Enabled="Включить",
         Output="Выход", Speakers="Динамики", Headphones="Наушники", Help="Справка",
         Reset="Сброс", Close="Выгрузить", ["Enable music first"]="Сначала включите музыку"}
@@ -25,3 +26,7 @@ window:Tab("Help",function(tab)
 end)
 local link=script.Destroying:Connect(function() window:Destroy() end)
 window:OnUnload(function() link:Disconnect() end)
+
+local ready,reason=window:Start()
+if ready then window:Notify("NineUI  /  "..UI.Version,3,"Success")
+else warn(reason) end
