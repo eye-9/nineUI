@@ -221,11 +221,12 @@ function UI.CreateWindow(opts)
     searchButton.TextSize=22
     local content=scroll(body,rect(1,0,1,-46),px(0,46))
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
+    content.VerticalScrollBarPosition=Enum.VerticalScrollBarPosition.Right
     local cols,columnLayouts={},{}
     local function updateContentHeight()
         local height=0
         for i,col in ipairs(cols) do
-            if col.Visible then height=math.max(height,columnLayouts[i].AbsoluteContentSize.Y) end
+            if col.Visible and columnLayouts[i] then height=math.max(height,columnLayouts[i].AbsoluteContentSize.Y) end
         end
         content.CanvasSize=px(0,height+10)
         for _,col in ipairs(cols) do
@@ -344,7 +345,7 @@ function UI.CreateWindow(opts)
         local k=math.clamp(math.floor((a-14)/342),1,capacity)
         for i,col in ipairs(cols) do
             col.Visible=i<=k
-            col.Size=rect(1/k,-10+10/k,0,math.max(1,content.AbsoluteSize.Y))
+            col.Size=rect(1/k,-10+4/k,0,math.max(1,content.AbsoluteSize.Y))
             col.Position=rect((i-1)/k,10*(i-1)/k,0,0)
         end
         updateContentHeight()

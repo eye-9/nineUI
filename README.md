@@ -1,12 +1,12 @@
 # NineUI 0.6.0 · preview
 
-Клиентская UI-библиотека для Roblox-скриптов на Luau. NineUI.lua можно загрузить через экзекутор или подключить как ModuleScript. Файлы примера и проверки используются отдельно.
+NineUI is a client-side UI library for Roblox scripts written in Luau. Load NineUI.lua with an executor or install it as a ModuleScript. The example and smoke test are separate files.
 
-## Возможности интерфейса
+## Interface
 
-Зажмите вкладку или ручку с точками в секции. Перенос начинается после движения на 6 пикселей. Подсвеченная область показывает место вставки. Отпустите кнопку для подтверждения. Esc, потеря фокуса и отпускание за пределами допустимой зоны отменяют перенос. Перенос секций временно отключён в поиске, избранном и фильтрах. Порядок записывается в Export. Используйте уникальные имена вкладок и секций. Угол изменения размера выделен двумя линиями, активна вся область 28 × 28.
+Drag a tab or a section's dotted handle to reorder it. Dragging begins after six pixels of movement and the highlighted area shows the insertion point. Escape, losing focus, or releasing outside the allowed area cancels the move. Section dragging is disabled while search, favorites, or filters are active. Export saves the order. Use unique tab and section names. The resize grip has a 28 by 28 pixel hit area.
 
-Для предварительной сборки передайте DeferOpen=true и вызовите Start после описания вкладок. Без Start библиотека по умолчанию сохраняет отложенное создание вкладок. Демо само вызывает Start. Круг и полоса показываются после создания каркаса. Каждый этап имеет одинаковый вес. Паузы для показа фиктивного прогресса нет. За ожидание ресурсов приложения отвечают функции этапов. Они могут приостанавливаться и должны завершиться или вызвать error. Если этап завершился с ошибкой, Start возвращает false и причину, окно остаётся скрытым. Уничтожьте его перед повторным созданием.
+Use `DeferOpen=true` and call `Start` after defining tabs to build the interface before opening it. Without Start, tab builders remain lazy by default. The demo calls Start itself. A spinner and progress bar appear after the window frame is created. Each stage has equal weight. Initialization functions can yield and must return or raise an error. On failure Start returns false and the error, and the window remains hidden. Destroy it before creating another one.
 
 ```lua
 local w = UI.CreateWindow({
@@ -17,17 +17,17 @@ local w = UI.CreateWindow({
 local group=w:Tab("Main"):Section("Display")
 group:Toggle("Motion",true,function(v) w:SetAnimations(v) end)
 local ready,err=w:Start({
-    {"Profile",function() --[[ загрузите данные проекта здесь ]] end}
+    {"Profile",function() --[[ Load project data here. ]] end}
 })
 if ready then w:Notify("Ready",3,"Success") else warn(err) end
 w:SetNotifications({Side="Right",Vertical="Bottom"})
 ```
 
-SetAnimationSpeed принимает 0.5–2. SetBorder(color,width) меняет цвет и толщину контура. SetNotifications обновляет только переданные поля. Side — Left или Right, Vertical — Top или Bottom, Limit — 1–6, Duration в секундах. Старая функция NotificationPosition остаётся доступной.
+SetAnimationSpeed accepts values from 0.5 to 2. SetBorder(color,width) changes the border color and thickness. SetNotifications updates only the fields supplied. Side is Left or Right, Vertical is Top or Bottom, Limit is 1–6, and Duration is in seconds. NotificationPosition is also available.
 
-## Запуск через экзекутор
+## Loading in an executor
 
-Вставь этот пример в скрипт экзекутора. Обработчики кнопок и переключателей вызывают твои функции.
+Paste this example into an executor script. Replace the callback bodies with your own functions.
 
 ```lua
 local url = "https://raw.githubusercontent.com/eye-9/nineeyes/main/NineUI.lua"
@@ -40,76 +40,74 @@ local window = UI.CreateWindow({
     ID = "my-script",
     Title = "My Script",
     Theme = "Midnight",
+    Language = "en",
     DeferOpen = true
 })
 local section = window:Tab("Main"):Section("Controls")
 
 local function setFeature(enabled)
     print("Feature enabled:", enabled)
-    -- Добавь здесь свою логику.
+    -- Add your own logic here.
 end
 
 section:Toggle("Feature", false, setFeature)
 section:Button("Run", function()
     print("Button pressed")
-    -- Добавь здесь свою функцию.
+    -- Add your own function here.
 end)
 
 local ok, reason = window:Start()
 if not ok then warn(reason) end
 ```
 
-Экзекутор должен поддерживать `game:HttpGet`, `loadstring` и клиентский Roblox API. K открывает и скрывает окно. Для очистки собственных соединений и задач используй `window:Mount` и `window:OnUnload`, описанные ниже. `loader.lua` содержит готовый пример запуска.
+The executor must support `game:HttpGet`, `loadstring`, and the Roblox client API. K shows or hides the window. Use `window:Mount` and `window:OnUnload`, described below, to clean up your own connections and tasks. See loader.lua for another runnable example.
 
-## Запуск в Roblox Studio
+## Loading in Roblox Studio
 
-Для быстрого просмотра вызовите `UI.Demo()` явно после загрузки библиотеки.
+Call `UI.Demo()` explicitly after loading the library to see the demo.
 
-Для своего проекта создайте ModuleScript NineUI в ReplicatedStorage. Вставьте в него содержимое NineUI.lua, а Example.client.lua поместите в отдельный LocalScript в StarterPlayerScripts. Не запускайте обе демонстрации одновременно. Пример выводит значение громкости и не управляет игровым звуком.
+For your own project, create a NineUI ModuleScript in ReplicatedStorage and paste the contents of NineUI.lua into it. Place Example.client.lua in a separate LocalScript in StarterPlayerScripts. The example prints the volume value and does not control game audio.
 
 ```lua
 local UI = require(game.ReplicatedStorage:WaitForChild("NineUI"))
-local w = UI.CreateWindow({ID="sample",Title="Settings",Language="ru",Theme="Iris",
-    Translations={Audio="Аудио",Volume="Громкость"}})
+local w = UI.CreateWindow({ID="sample",Title="Settings",Language="en",Theme="Iris"})
 local section = w:Tab("Audio"):Section("Audio")
 section:Slider("Volume",0,100,1,50,print):Id("audio.volume")
 ```
 
-Повторное создание окна с тем же ID выгружает прежнее. При загрузке новой копии модуля автоматически удаляется одноимённый ScreenGui. Для отключения этой очистки в новой копии передайте `AutoCleanup=false`. Для окон без ID очистка по имени включается через `AutoCleanup=true`. Для нескольких окон назначьте разные Key. K переключает видимость. Кнопка с лупой раскрывает поиск, вкладки прокручиваются горизонтально и остаются в пределах своей области. Ctrl+K открывает поиск, Ctrl+F ограничивает его текущей вкладкой. Enter запускает единственное найденное действие. Esc закрывает всплывающую панель или отменяет фильтр. Ctrl+Z и Ctrl+Y управляют историей. Ctrl+S сохраняет выбранный профиль либо 01. F1 открывает вкладку Help при её наличии. ПКМ по полю открывает сброс и избранное. Кнопка закрытия запрашивает подтверждение. После выгрузки потребуется повторный запуск. Передайте Key=Enum.KeyCode.RightShift для прежней клавиши. Если компоненту нужна K, задайте окну другую Key. Клавиша меню зарезервирована.
+Creating another window with the same ID destroys the previous one. When another copy of the module is loaded, it also removes the matching ScreenGui by default. Pass `AutoCleanup=false` to disable that behavior, or `AutoCleanup=true` to enable name-based cleanup for a window without an ID. Give multiple windows different keys.
 
-## Подключение проекта
+K toggles visibility. The magnifying-glass button opens search, and tabs scroll horizontally within their strip. Ctrl+K searches all tabs and Ctrl+F limits the search to the current tab. Enter runs a single matching action. Escape closes a popup or clears a filter. Ctrl+Z and Ctrl+Y navigate history. Ctrl+S saves the selected profile or 01. F1 opens a Help tab when present. Right-click a control to reset or favorite it. Closing the window requests confirmation. To use Right Shift for the menu, pass `Key=Enum.KeyCode.RightShift`. The menu key is reserved.
 
-- CreateWindow принимает Parent, ID, Title, Width, Height, Key, Accent, Columns, Compact, Animations, Theme, Language, Translations, Snap, Store и Fetch. Подписи хранятся по постоянному английскому ключу. Русские переводы передавайте в Translations. При отсутствии перевода отображается ключ.
-- Tab(name, builder) возвращает вкладку с Select(), Build(), Section(name). Отложенный builder получает вкладку. Первая вкладка создаётся сразу. Поиск, избранное и экспорт могут построить все вкладки.
-- Section поддерживает Toggle, Checkbox, Slider, RangeSlider, NumberInput, Dropdown, MultiDropdown, Segmented, RadioGroup, SubTabs, Input, TextArea, ColorPicker, Keybind, Button, ConfirmButton, ButtonGroup, DualToggle, InlineColorPicker, InlineKeybind. Для диапазона передавайте {min,max}. Для выбора передавайте массив строк и начальное значение. Для множественного выбора нужно передать массив выбранных строк. Зависимые элементы связываются через :DependsOn(control,expected). Несколько условий объединяются через И.
-- Label, Paragraph, CodeBox, ProgressBar, Graph, List, Table, Image, Avatar, Spinner, Separator, Status, Badge и Breadcrumbs показывают данные. Table выводит строки с интервалами. SubTabs и RadioGroup используют Segmented. Для показа зависимых содержимых примените DependsOn. Custom(label,height,builder) передаёт контейнер и контрол. Функция, возвращённая builder, вызывается при выгрузке.
-- Вызовы Get(), Set(value,silent), Id(key), Reset(), Transient() доступны у контролов со значением. Не изменяйте массив из Get() на месте. Передавайте новый массив в Set(). Tooltip(message) добавляет описание. ColorPicker принимает Color3. Методы OnAlpha(fn) и SetAlpha(0..1) управляют непрозрачностью. Секции поддерживают Pin, Focus, Accordion и Reset.
-- SetTheme, SetAccent, Surface, SetFont, SetScale, SetGeometry, SetStyle, SetPerformance, Gradient, PreviewTheme. Последний возвращает функцию отката. Режимы Quality, Balanced, Potato меняют частоту Every и включение анимаций. Every(fn) возвращает функцию остановки. Не делайте тяжёлых операций в обработчике движения.
-- Watermark(enabled,text), DynamicWatermark(provider,seconds) и SetWatermarkStyle(spec) позволяют показывать собственные метрики. Notify(text,seconds,kind,action) поддерживает Info, Warning, Error, Success. Confirm(title,body,callback,yes), RequestUnload(), Destroy(), OnUnload(fn), Diagnostics(), IsDestroyed(). Освобождайте ресурсы приложения через OnUnload.
+## Project integration
 
-## Профили и обновление
+- CreateWindow accepts Parent, ID, Title, Width, Height, Key, Accent, Columns, Compact, Animations, Theme, Language, Translations, Snap, Store, and Fetch. Labels use stable English keys. Supply Russian translations through Translations. Missing translations fall back to the key.
+- Tab(name, builder) returns a tab with Select(), Build(), and Section(name). The lazy builder receives the tab. The first tab is created immediately. Search, favorites, and export can build all tabs.
+- Section supports Toggle, Checkbox, Slider, RangeSlider, NumberInput, Dropdown, MultiDropdown, Segmented, RadioGroup, SubTabs, Input, TextArea, ColorPicker, Keybind, Button, ConfirmButton, ButtonGroup, DualToggle, InlineColorPicker, and InlineKeybind. Pass a {min,max} table for ranges, string arrays for choices, and an array of selected strings for multiple selection. Use :DependsOn(control,expected) for conditional controls. Multiple conditions are combined with AND.
+- Label, Paragraph, CodeBox, ProgressBar, Graph, List, Table, Image, Avatar, Spinner, Separator, Status, Badge, and Breadcrumbs display data. Table spaces its rows. SubTabs and RadioGroup use Segmented. Use DependsOn for conditional content. Custom(label,height,builder) passes a container and control to the builder. A function returned by the builder runs on unload.
+- Value controls support Get(), Set(value,silent), Id(key), Reset(), and Transient(). Do not modify the array returned by Get() in place. Pass a new array to Set(). Tooltip(message) adds a description. ColorPicker accepts Color3. OnAlpha(fn) and SetAlpha(0..1) control opacity. Sections support Pin, Focus, Accordion, and Reset.
+- Appearance methods include SetTheme, SetAccent, Surface, SetFont, SetScale, SetGeometry, SetStyle, SetPerformance, Gradient, and PreviewTheme. PreviewTheme returns a rollback function. Quality, Balanced, and Potato affect the frequency of Every and animation behavior. Every(fn) returns a stop function. Avoid heavy work in pointer-movement handlers.
+- Watermark(enabled,text), DynamicWatermark(provider,seconds), and SetWatermarkStyle(spec) display custom metrics. Notify(text,seconds,kind,action) supports Info, Warning, Error, and Success. Other window methods include Confirm(title,body,callback,yes), RequestUnload(), Destroy(), OnUnload(fn), Diagnostics(), and IsDestroyed(). Release application resources through OnUnload.
 
-Export() возвращает JSON схемы 1. Import(json,true) подавляет обычные обработчики значений. Загружайте только проверенные данные. Импорт не атомарен. Обрабатывайте ошибки через pcall. Сохраняйте резервную копию перед обновлением. Названия вкладки, секции и поля образуют ID по умолчанию. При смене названий укажите старый ключ через Id(). Для несовместимых изменений типа значения потребуется миграция приложения.
+## Profiles and updates
 
-SaveProfile(name), LoadProfile(name), DeleteProfile(name), Profiles(), CopyProfile(from,to,move), Diff(name), Backup(name), AutoSave(name). По умолчанию профили существуют только в памяти окна. Для внешнего хранения задайте Store(name,jsonOrNil) и Fetch(name) при создании. nil при записи означает удаление. За права доступа, обработку сбоев и постоянное хранение отвечает приложение. Не храните конфиденциальные данные в полях.
+Export() returns JSON using schema 1. Import(json,true) suppresses ordinary value callbacks. Import is not atomic. Handle errors with pcall and keep a backup before updating. Tab, section, and control names form the default ID. Preserve an old key with Id() when renaming controls. Incompatible value type changes require an application migration.
 
-Разместите файлы в корне репозитория. До обновления проверьте Smoke.client.lua в своём проекте, сравните копию старого профиля и зафиксируйте проверенную версию тегом. Автоматического обновления нет.
+SaveProfile(name), LoadProfile(name), DeleteProfile(name), Profiles(), CopyProfile(from,to,move), Diff(name), Backup(name), and AutoSave(name) manage profiles. Profiles are kept in the window's memory by default. Supply Store(name,jsonOrNil) and Fetch(name) at window creation for persistent storage. A nil value passed to Store means deletion. The application handles storage permissions and failures. Avoid storing secrets in fields.
 
-## Проверка и ограничения
+Keep the files in the repository root. Before an update, run Smoke.client.lua in your project, compare a copy of an old profile, and tag a verified version. Automatic updates are not provided.
 
-В среде разработки выполнены проверки Lua 5.4 с имитацией API, включая перенос структуры профиля 0.3.0. В этой имитации JSON передавался таблицами. Реальный JSON, шрифты, события ввода, цвета, касания, масштабирование и производительность требуют проверки в Roblox. Smoke.client.lua запускается отдельно от демо и проверяет в том числе реальную сериализацию.
+## Verification and limitations
 
-Проверьте при 1, 2 и 3 колонках открытие списка возле нижней границы, выбор цвета, русские подписи, смену темы и отмену выгрузки. Убедитесь, что после подтверждения K не возвращает окно. Для проверки очистки повторите создание и удаление окна несколько раз.
+Previous development checks used a Lua 5.4 Roblox API mock and included a profile migration from version 0.3.0. The mock passed JSON as tables. Actual JSON, fonts, input events, colors, touch, scaling, and performance require Roblox testing. Run Smoke.client.lua separately from the demo to check real serialization.
 
-В выпуске нет полного редактора всех отдельных цветов и состояний, библиотеки графических значков, автоматического сбора игровых метрик, полной навигации с клавиатуры, полного перевода пользовательских компонентов и измерений FPS. Часть свойств оформления задаётся только через API. Изменения внешних обработчиков не отменяются автоматически.
+Test one, two, and three columns, dropdowns near the lower edge, color selection, Russian labels, theme changes, and unload cancellation. After confirming unload, verify that K cannot reopen the window. Repeat window creation and destruction to check cleanup.
 
+The release does not provide a complete editor for every individual color and state, an icon library, automatic game metrics, complete keyboard navigation, complete translation of user components, or FPS measurement. Some appearance properties are available only through the API. External callbacks are not automatically undone.
 
-## Загрузка из строки и интеграции
+## Dynamic loading and integrations
 
-В рантайме с HTTP и `loadstring` запусти `loader.lua`. В нём уже указан адрес опубликованной библиотеки.
-Загрузчик выполняет свежий исходник при каждом запуске. Для последующих загрузок
-`UI.Load(url)` использует кэш `getgenv().NineUI_Cache`, когда доступен `getgenv`.
-В обычном Roblox LocalScript подключай библиотеку через `require`.
+In a runtime with HTTP and `loadstring`, run loader.lua. It already points to the published library. The loader executes fresh source on each run. Subsequent `UI.Load(url)` calls use `getgenv().NineUI_Cache` when `getgenv` is available. In a regular Roblox LocalScript, use `require`.
 
 ```lua
 local RunService = game:GetService("RunService")
@@ -124,15 +122,6 @@ end)
 window:Unmount("audio")
 ```
 
-`Mount(id, init)` возвращает scope. ID уникален в пределах окна. Ошибка
-`init` освобождает уже зарегистрированные ресурсы и передаётся вызывающему коду.
-Регистрируй соединения через `scope:Connect`, задачи через `scope:Spawn` и
-`scope:Delay`, а остальные ресурсы через `scope:OnCleanup`. Длительную
-инициализацию запускай через `scope:Spawn`. Код, который сам выгружает свою
-интеграцию, завершает текущий вызов. Для кооперативной остановки внутри него
-доступен `scope:IsMounted()`.
+Mount(id, init) returns a scope. IDs are unique within a window. An error in init releases registered resources and propagates to the caller. Register connections with scope:Connect, tasks with scope:Spawn and scope:Delay, and other resources with scope:OnCleanup. Use scope:Spawn for long initialization. Code that unmounts its own integration finishes its current call and can use scope:IsMounted() for cooperative cancellation.
 
-`Unmount(id)` возвращает `true` при выгрузке и `false`, если ID уже отсутствует.
-При уничтожении окна все соединения и задачи освобождаются перед вызовами
-очистки, затем интеграции выгружаются в обратном порядке регистрации.
-Колбэки `OnUnload` окна выполняются последними.
+Unmount(id) returns true when an integration is removed and false if it is already absent. When the window is destroyed, all connections and tasks are released before cleanup callbacks. Integrations are cleaned up in reverse registration order, followed by the window's OnUnload callbacks.
