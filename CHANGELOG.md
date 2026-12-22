@@ -1,3 +1,7 @@
+# 0.6.2 preview
+
+- Fixed the search icon on fonts that lack the magnifying-glass character.
+
 # 0.6.1 preview
 
 - Added compact search, shared section scrolling, and slider handles.

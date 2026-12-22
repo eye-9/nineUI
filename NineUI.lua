@@ -1,9 +1,9 @@
--- NineUI 0.6.1 | Client ModuleScript
+-- NineUI 0.6.2 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
-local UI = {Version="0.6.1"}
+local UI = {Version="0.6.2"}
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -211,14 +211,17 @@ function UI.CreateWindow(opts)
     search.Visible=false
     local searchOpen=false
     local layout
-    local searchButton=caption(body,"⌕",px(34,31),rect(1,-74,0,0),field,function()
+    local searchButton=caption(body,"",px(34,31),rect(1,-74,0,0),field,function()
         searchOpen=not searchOpen
         search.Visible=searchOpen
         if not searchOpen then search.Text="" search:ReleaseFocus() end
         layout()
         if searchOpen then search:CaptureFocus() end
     end)
-    searchButton.TextSize=22
+    local lens=block("Frame",searchButton,px(12,12),px(9,7),nil,6)
+    make("UIStroke",lens,{Color=ink,Thickness=1.5})
+    local handle=block("Frame",searchButton,px(7,2),px(19,19),ink,1)
+    handle.Rotation=45
     local content=scroll(body,rect(1,0,1,-46),px(0,46))
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
     content.VerticalScrollBarPosition=Enum.VerticalScrollBarPosition.Right
