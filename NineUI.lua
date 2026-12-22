@@ -1,0 +1,1710 @@
+-- NineUI 0.4.0 | Client ModuleScript
+local Input = game:GetService("UserInputService")
+local Tween=game:GetService("TweenService")
+local JSON=game:GetService("HttpService")
+local UI = {Version="0.4.0"}
+local px, rect, rgb = UDim2.fromOffset, UDim2.new, Color3.fromRGB
+local base, panel, field = rgb(17,18,23), rgb(28,30,37), rgb(42,45,55)
+local ink, muted = rgb(238,240,249), rgb(171,177,196)
+local function make(class,parent,props)
+    local obj = Instance.new(class)
+    for k,v in pairs(props) do obj[k]=v end
+    obj.Parent=parent
+    return obj
+end
+local function block(class,parent,size,pos,color,radius)
+    local obj=make(class,parent,{Size=size,Position=pos or px(0,0),BorderSizePixel=0,
+        BackgroundColor3=color or base,BackgroundTransparency=color and 0 or 1})
+    if radius then make("UICorner",obj,{CornerRadius=UDim.new(0,radius)}) end
+    return obj
+end
+local function caption(parent,title,size,pos,color,fn)
+    local obj=block(fn and "TextButton" or "TextLabel",parent,size,pos,color,color and 6)
+    obj.Text=title
+    obj.TextColor3=ink
+    obj.Font=Enum.Font.GothamMedium
+    obj.TextSize=13
+    obj.TextTruncate=Enum.TextTruncate.AtEnd
+    if fn then obj.Activated:Connect(fn) else obj.TextXAlignment=Enum.TextXAlignment.Left end
+    return obj
+end
+local function stack(parent,horizontal,gap)
+    return make("UIListLayout",parent,{Padding=UDim.new(0,gap),SortOrder=Enum.SortOrder.LayoutOrder,
+        FillDirection=horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical})
+end
+local function scroll(parent,size,pos,horizontal)
+    return make("ScrollingFrame",parent,{Size=size,Position=pos,BorderSizePixel=0,BackgroundTransparency=1,
+        CanvasSize=px(0,0),AutomaticCanvasSize=horizontal and Enum.AutomaticSize.X or Enum.AutomaticSize.Y,
+        ScrollingDirection=horizontal and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y,
+        ScrollBarThickness=3,ScrollBarImageColor3=muted})
+end
+
+local themes={
+    Crimson={"150E11","26171B","40242C","FF526B"},
+    Midnight={"0B0B14","171727","29293B","886BFF"},
+    Sakura={"181216","291F26","42313C","FFB6D5"},
+    Toxic={"10140D","1C2717","324326","ADFF57"},
+    Gold={"16140E","272417","403821","F5C45A"},
+    OLED={"000000","0D0D0D","212121","FFFFFF"},
+    Ocean={"08131D","112437","20394D","36BFFF"},
+    Snow={"F4F5F8","FFFFFF","DFE3EB","5865F2"},
+    Espresso={"191410","2C221B","433429","D5AA82"},
+    Amethyst={"130F1C","251934","3E2956","CB91FF"},
+    Iris={"111217","1C1E25","2A2D37","B5A3FF"},
+    Carbon={"101010","1D1D1D","303030","EEEEEE"},
+    Lagoon={"071718","11292A","203F40","68E5CC"},
+    Ember={"1A1213","291E20","403034","FFAC84"},
+    Arctic={"0C1523","14253A","243B57","8FCBFF"}
+}
+local function foreground(v)
+    return v.R*.299+v.G*.587+v.B*.114>.56 and rgb(15,16,20) or ink
+end
+UI.Themes={"Iris","Lagoon","Ember","Arctic","Carbon","Crimson","Midnight","Sakura","Toxic","Gold","OLED","Ocean","Snow","Espresso","Amethyst"}
+local instances={}
+function UI.CreateWindow(opts)
+    opts=opts or {}
+    if opts.ID and instances[opts.ID] then instances[opts.ID]:Destroy() end
+    local menuKey=opts.Key or Enum.KeyCode.K
+    local lang=opts.Language or "ru"
+    local words=opts.Translations or {}
+    local function tr(k)
+        return lang=="ru" and words[k] or k
+    end
+    local fonts,scale,history,profiles={},1,{},{}
+    local face=Enum.Font.GothamMedium
+    local theme="Iris"
+    local palette={base,panel,field}
+    local surfaces={}
+    local function remember(obj,color)
+        for i,col in ipairs({base,panel,field}) do
+            if color==col then
+                surfaces[obj]=i
+                obj.BackgroundColor3=palette[i]
+                break
+            end
+        end
+        return obj
+    end
+    local createBlock,createCaption=block,caption
+    local block=function(kind,parent,size,pos,color,r)
+        return remember(createBlock(kind,parent,size,pos,color,r),color)
+    end
+    local caption=function(parent,title,size,pos,color,fn)
+        local obj=remember(createCaption(parent,title,size,pos,color,fn),color)
+        fonts[obj]=true
+        obj.Font=face
+        obj.TextColor3=foreground(palette[surfaces[obj] or 2])
+        return obj
+    end
+    local shortcuts,capture={},nil
+    local motion=opts.Animations~=false
+    local compact=opts.Compact~=false
+    local capacity=math.clamp(math.floor(opts.Columns or 3),1,3)
+    local gui=make("ScreenGui",opts.Parent or game.Players.LocalPlayer:WaitForChild("PlayerGui"),
+        {Name="NineUI",ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+    local root=block("Frame",gui,UDim2.fromScale(1,1))
+    gui.DisplayOrder=20
+    local win=block("Frame",root,px(640,420),nil,base,12)
+    make("UIStroke",win,{Color=field})
+    local api={Gui=gui,Version=UI.Version}
+    if opts.ID then instances[opts.ID]=api end
+    local zoom=make("UIScale",win,{Scale=1})
+    local tip=caption(root,"",px(282,48),nil,field)
+    tip.Visible=false
+    tip.TextWrapped=true
+    tip.ZIndex=20
+    tip.TextXAlignment=Enum.TextXAlignment.Center
+    local mark=caption(root,"NineUI   /   0.4",px(248,28),rect(1,-258,1,-36),panel)
+    mark.TextXAlignment=Enum.TextXAlignment.Center
+    mark.Visible=false
+    mark.ZIndex=6
+    local pages,sections,controls,connections={},{},{},{}
+    local active,drag,pointer,dead
+    local state={undo={},redo={},hooks={},logs={},errors={},changes={},recent={},saved={},started=os.clock(),style="Modern",performance="Balanced"}
+    local function bounded(t,v)
+        table.insert(t,v)
+        if #t>80 then table.remove(t,1) end
+    end
+    local function safe(fn,...)
+        local ok,err=pcall(fn,...)
+        if not ok then bounded(state.errors,tostring(err)) warn(err) end
+    end
+    local function closeFloat()
+        local last=state.close
+        state.close,state.modal,state.nav=nil,nil,nil
+        if last then last() end
+        tip.Visible=false
+    end
+    local accent=opts.Accent or rgb(181,163,255)
+    local w,h=opts.Width or 1280,opts.Height or 720
+    local x,y
+    local collapsed,stars=false,false
+    local bar=caption(win,opts.Title or "NineUI",rect(1,-116,0,44),px(16,0))
+    bar.TextSize=17
+    bar.Active=true
+    local body=block("Frame",win,rect(1,-24,1,-62),px(12,44))
+    local tabs=scroll(body,rect(0.58,-6,0,36),px(0,0),true)
+    stack(tabs,true,5)
+    local search=block("TextBox",body,rect(.42,-42,0,31),rect(.58,0,0,0),field,6)
+    search.PlaceholderText="Search all tabs"
+    search.ClearTextOnFocus=false
+    search.Text=""
+    search.TextColor3=ink
+    search.TextSize=13
+    search.Font=Enum.Font.Gotham
+    local cols={}
+    for i=1,3 do
+        cols[i]=scroll(body,px(0,0),px(0,46))
+        stack(cols[i],false,10)
+    end
+    local empty=caption(body,"No matches",rect(1,0,0,36),px(8,50))
+    empty.Visible=false
+    local count=1
+    local favorite
+    local function fold(text)
+        local result={}
+        for _,n in utf8.codes(string.lower(text)) do
+            if n>=1040 and n<=1071 then n=n+32 elseif n==1025 then n=1105 end
+            result[#result+1]=utf8.char(n)
+        end
+        return table.concat(result)
+    end
+    local function translate()
+        search.PlaceholderText=lang=="ru" and "Поиск   Ctrl+K" or "Search   Ctrl+K"
+        for _,p in ipairs(pages) do
+            p.Button.Text=tr(p.Name)
+            p.Button.Size=px(math.max(76,(utf8.len(tr(p.Name)) or 10)*9+24),31)
+        end
+        for _,c in ipairs(controls) do
+            c.LocalIndex=fold(tr(c.Group.Page.Name).." "..tr(c.Group.Name).." "..tr(c.Name))
+            if c.Caption then c.Caption.Text=tr(c.Name) end
+            if c.Translate then c.Translate() end
+        end
+    end
+    local map={}
+    local eng="qwertyuiop[]asdfghjkl;'zxcvbnm,."
+    local i=0
+    for _,code in utf8.codes("йцукенгшщзхъфывапролджэячсмитьбю") do
+        i=i+1
+        map[utf8.char(code)]=eng:sub(i,i)
+        map[eng:sub(i,i)]=utf8.char(code)
+    end
+    function state.swap(q)
+        local out={}
+        for _,code in utf8.codes(q) do
+            local ch=utf8.char(code)
+            out[#out+1]=map[ch] or ch
+        end
+        return table.concat(out)
+    end
+    local function refresh()
+        local q=fold(search.Text)
+        local swapped=state.swap(q)
+        local global=stars or q~="" or state.filter~=nil
+        favorite.TextColor3=stars and accent or muted
+        for _,p in ipairs(pages) do
+            local selected=p==active and not global
+            p.Button.BackgroundColor3=selected and accent or palette[2]
+            p.Button.TextColor3=selected and foreground(accent) or ink
+        end
+        local n=0
+        for _,s in ipairs(sections) do
+            local found=false
+            for _,c in ipairs(s.Items) do
+                local show=(not state.focus or state.focus==s) and (not state.filter or state.filter(c)) and (not state.localOnly or s.Page==active) and (not c.Condition or c.Condition()) and (global or active==s.Page) and (not stars or c.Favorite)
+                    and (string.find(c.Index,q,1,true)~=nil or string.find(c.LocalIndex,q,1,true)~=nil or string.find(c.Hint or "",q,1,true)~=nil or string.find(c.Index,swapped,1,true)~=nil or c.RU:find(swapped,1,true)~=nil or c.RU:find(q,1,true)~=nil)
+                c.Row.Visible=show and (global or not s.Closed)
+                c.Star.Visible=c.Favorite==true or c.Hover==true
+                c.Star.TextColor3=c.Favorite and accent or muted
+                found=found or show
+            end
+            s.Frame.Visible=found
+            if found then
+                n=n+1
+                local target=cols[s.Column and math.min(count,s.Column) or (n-1)%count+1]
+                if s.Frame.Parent~=target then s.Frame.Parent=target end
+                s.Header.Text=(s.Closed and not global and "+  " or "−  ")..
+                    (global and tr(s.Page.Name).." / " or "")..tr(s.Name)
+                s.Header.TextColor3=accent
+            end
+        end
+        empty.Visible=n==0
+        empty.Text=lang=="ru" and (stars and "Нет избранного" or "Нет совпадений") or (stars and "No favorites found" or "No matches")
+    end
+    local queued=false
+    local function schedule()
+        if queued then return end
+        queued=true
+        task.defer(function()
+            queued=false
+            if not dead then refresh() end
+        end)
+    end
+    favorite=caption(body,"★",px(34,31),rect(1,-34,0,0),field,function()
+        api:BuildAll()
+        stars=not stars
+        refresh()
+    end)
+    search:GetPropertyChangedSignal("Text"):Connect(function() if search.Text~="" then api:BuildAll() end schedule() end)
+    local function layout()
+        local v=root.AbsoluteSize / scale
+        if v.X<1 or v.Y<1 then return end
+        local a,b=math.min(w,math.max(1,v.X-12)),math.min(h,math.max(1,v.Y-12))
+        local sw=math.min(230,math.floor(a*.36))
+        tabs.Size=rect(1,-sw-52,0,36)
+        search.Size=px(sw,31)
+        search.Position=rect(1,-sw-42,0,0)
+        if collapsed then b=44 end
+        x=math.clamp(x or (v.X-a)/2,0,v.X-a)
+        y=math.clamp(y or (v.Y-b)/2,0,math.max(0,v.Y-b))
+        win.Position,win.Size=px(x,y),px(a,b)
+        local k=math.clamp(math.floor((a-14)/342),1,capacity)
+        for i,col in ipairs(cols) do
+            col.Visible=i<=k
+            col.Size=rect(1/k,-10+10/k,1,-46)
+            col.Position=rect((i-1)/k,10*(i-1)/k,0,46)
+        end
+        if count~=k then count=k schedule() end
+    end
+    root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+    layout()
+    task.defer(function() if not dead then layout() end end)
+    local function listen(signal,fn)
+        table.insert(connections,signal:Connect(fn))
+    end
+    local function handle(obj,start)
+        obj.Active=true
+        obj.InputBegan:Connect(function(e)
+            if pointer or (e.UserInputType~=Enum.UserInputType.MouseButton1 and
+                e.UserInputType~=Enum.UserInputType.Touch) then return end
+            pointer=e
+            drag=start(e.Position)
+            drag(e.Position)
+        end)
+    end
+    handle(bar,function(p)
+        local left,top=x or 0,y or 0
+        return function(t)
+            x,y=left+(t.X-p.X)/scale,top+(t.Y-p.Y)/scale
+            if opts.Snap~=false then
+                local edge=(root.AbsoluteSize-win.AbsoluteSize)/scale
+                if x<9 then x=0 elseif x>edge.X-9 then x=edge.X end
+                if y<9 then y=0 elseif y>edge.Y-9 then y=edge.Y end
+            end
+            layout()
+        end
+    end)
+    local grip=caption(win,"/",px(20,18),rect(1,-20,1,-19))
+    grip.TextColor3=muted
+    handle(grip,function(p)
+        local size=win.AbsoluteSize / scale
+        return function(t)
+            w=math.max(320,size.X+(t.X-p.X)/scale)
+            h=math.max(240,size.Y+(t.Y-p.Y)/scale)
+            layout()
+        end
+    end)
+    listen(Input.InputChanged,function(e)
+        if drag and (e==pointer or (pointer.UserInputType==Enum.UserInputType.MouseButton1
+            and e.UserInputType==Enum.UserInputType.MouseMovement)) then drag(e.Position) end
+    end)
+    local function release() pointer,drag=nil,nil end
+    listen(Input.InputEnded,function(e) if e==pointer then release() end end)
+    listen(Input.WindowFocusReleased,release)
+    function api:SetVisible(value)
+        release()
+        if capture then capture.Paint() capture=nil end
+        closeFloat()
+        win.Visible=value
+        tip.Visible=false
+    end
+    listen(Input.InputBegan,function(e,used)
+        if e.UserInputType~=Enum.UserInputType.Keyboard then return end
+        if state.close then
+            if e.KeyCode==Enum.KeyCode.Escape then closeFloat()
+            elseif state.nav then state.nav(e.KeyCode) end
+            return
+        end
+        if Input:GetFocusedTextBox() then
+            if Input:GetFocusedTextBox()==search and e.KeyCode==Enum.KeyCode.Escape then search.Text="" search:ReleaseFocus() end
+            return
+        end
+        local key=e.KeyCode
+        if capture then
+            local c=capture
+            capture=nil
+            if key~=Enum.KeyCode.Escape and key~=Enum.KeyCode.Unknown and key~=menuKey then
+                for _,other in ipairs(shortcuts) do
+                    if other~=c and other:Get()==key.Name then
+                        api:Notify(lang=="ru" and "Клавиша уже занята" or "Key in use",2,"Warning")
+                        c.Paint()
+                        return
+                    end
+                end
+                c:Set(key.Name)
+            end
+            c.Paint()
+            return
+        end
+        if Input:IsKeyDown(Enum.KeyCode.LeftControl) or Input:IsKeyDown(Enum.KeyCode.RightControl) then
+            if key==Enum.KeyCode.K or key==Enum.KeyCode.F then api:Palette() state.localOnly=key==Enum.KeyCode.F
+            elseif win.Visible and key==Enum.KeyCode.Z then api:Undo()
+            elseif win.Visible and key==Enum.KeyCode.Y then api:Redo()
+            elseif win.Visible and key==Enum.KeyCode.S then api:SaveProfile(state.profile or "01") end
+            return
+        end
+        if key==Enum.KeyCode.Escape and win.Visible then
+            search.Text=""
+            state.filter,state.focus,state.localOnly=nil,nil,nil
+            stars=false
+            refresh()
+            return
+        end
+        if key==Enum.KeyCode.F1 and win.Visible then
+            for _,p in ipairs(pages) do if p.Name=="Help" then p:Select() return end end
+        end
+        if used then return end
+        if key==menuKey then
+            api:SetVisible(not win.Visible)
+            return
+        end
+        for _,c in ipairs(shortcuts) do
+            if key.Name==c:Get() then task.spawn(c.Action,key) end
+        end
+    end)
+    caption(win,"−",px(34,28),rect(1,-82,0,8),panel,function()
+        collapsed=not collapsed
+        body.Visible,grip.Visible=not collapsed,not collapsed
+        layout()
+    end)
+    caption(win,"×",px(34,28),rect(1,-42,0,8),panel,function() api:RequestUnload() end)
+    local function cleanup()
+        if dead then return end
+        dead=true
+        closeFloat()
+        if opts.ID and instances[opts.ID]==api then instances[opts.ID]=nil end
+        for _,c in ipairs(controls) do if c.Tween then c.Tween:Cancel() end end
+        for i=#state.hooks,1,-1 do safe(state.hooks[i]) end
+        release()
+        for _,conn in ipairs(connections) do conn:Disconnect() end
+    end
+    gui.Destroying:Connect(cleanup)
+    function api:Destroy()
+        if not dead then cleanup() gui:Destroy() end
+    end
+    function api:OnUnload(fn) table.insert(state.hooks,fn) end
+    function api:IsDestroyed() return dead==true end
+    local function popup(anchor,width,height,onClose)
+        closeFloat()
+        local layer=createBlock("TextButton",root,UDim2.fromScale(1,1),nil,base)
+        layer.Text=""
+        layer.AutoButtonColor=false
+        layer.BackgroundTransparency=anchor and 1 or .35
+        layer.ZIndex=50
+        local bounds=root.AbsoluteSize
+        width=math.min(width,bounds.X-12)
+        height=math.min(height,bounds.Y-12)
+        local left,top=(bounds.X-width)/2,(bounds.Y-height)/2
+        if anchor then
+            local pos,size=anchor.AbsolutePosition,anchor.AbsoluteSize
+            left=pos.X-root.AbsolutePosition.X+size.X-width
+            top=pos.Y-root.AbsolutePosition.Y+size.Y+4
+            if top+height>bounds.Y then top=top-size.Y-height-8 end
+        end
+        local box=createBlock("Frame",layer,px(width,height),px(math.clamp(left,0,math.max(0,bounds.X-width)),math.clamp(top,0,math.max(0,bounds.Y-height))),palette[2],9)
+        box.Active=true
+        make("UIStroke",box,{Color=accent,Thickness=1,Transparency=.45})
+        layer.Activated:Connect(closeFloat)
+        state.close=function()
+            if onClose then onClose() end
+            layer:Destroy()
+        end
+        return box
+    end
+    function api:Confirm(title,description,fn,yes)
+        local box=popup(nil,424,202)
+        state.modal=true
+        local header=createCaption(box,title,rect(1,-36,0,32),px(18,12))
+        header.TextSize=17
+        local info=createCaption(box,description,rect(1,-36,0,92),px(18,45))
+        info.TextWrapped=true
+        info.TextTruncate=Enum.TextTruncate.None
+        header.TextColor3=foreground(palette[2])
+        info.TextColor3=header.TextColor3
+        createCaption(box,lang=="ru" and "Отмена" or "Cancel",rect(.5,-24,0,34),px(16,151),field,closeFloat)
+        createCaption(box,yes or "OK",rect(.5,-24,0,34),rect(.5,8,0,151),rgb(170,53,71),function()
+            closeFloat()
+            fn()
+        end)
+    end
+    function api:RequestUnload()
+        local ru=lang=="ru"
+        api:Confirm(ru and "Выгрузить NineUI?" or "Unload NineUI?",
+            ru and "Меню и горячие клавиши отключатся. Профили в памяти будут потеряны. Для повторного открытия потребуется заново запустить скрипт."
+            or "The menu and hotkeys will be removed. In-memory profiles will be lost. Run the script again to reopen the menu.",
+            function() api:Destroy() end,ru and "Выгрузить" or "Unload")
+    end
+    function api:ContextMenu(anchor,items)
+        local box=popup(anchor,212,12+32*#items)
+        for i,v in ipairs(items) do
+            createCaption(box,v[1],rect(1,-12,0,29),px(6,6+(i-1)*32),field,function()
+                closeFloat()
+                v[2]()
+            end)
+        end
+    end
+
+    function api:SetAccent(value)
+        accent=value
+        if stars then favorite.TextColor3=accent end
+        if active and not stars and search.Text=="" then
+            active.Button.BackgroundColor3=accent
+            active.Button.TextColor3=foreground(accent)
+        end
+        for _,s in ipairs(sections) do s.Header.TextColor3=accent end
+        for _,c in ipairs(controls) do
+            if c.Favorite then c.Star.TextColor3=accent end
+            if c.Tinted then c.Paint() end
+        end
+    end
+    function api:SetTheme(name)
+        local t=assert(themes[name],"Unknown theme")
+        theme=name
+        for i=1,3 do palette[i]=Color3.fromHex(t[i]) end
+        for obj,i in pairs(surfaces) do obj.BackgroundColor3=palette[i] end
+        for obj in pairs(fonts) do obj.TextColor3=foreground(palette[surfaces[obj] or 2]) end
+        for obj,i in pairs(surfaces) do if obj:IsA("TextBox") then obj.TextColor3=foreground(palette[i]) end end
+        for _,c in ipairs(controls) do if c.Alpha then c.Paint() end end
+        search.TextColor3=foreground(palette[3])
+        api:SetAccent(Color3.fromHex(t[4]))
+        refresh()
+    end
+    function api:SetCompact(enabled)
+        compact=enabled
+        for _,s in ipairs(sections) do s.Stack.Padding=UDim.new(0,compact and 3 or 9) end
+    end
+    function api:SetColumns(n)
+        capacity=math.clamp(math.floor(n),1,3)
+        layout()
+    end
+    function api:SetAnimations(enabled) motion=enabled end
+    function api:SetSize(width,height)
+        w,h=math.max(320,width),math.max(240,height)
+        layout()
+    end
+    local feed=block("Frame",root,rect(.9,0,0,154),rect(.5,0,1,-168))
+    feed.AnchorPoint=Vector2.new(.5,0)
+    feed.ZIndex=25
+    make("UISizeConstraint",feed,{MaxSize=Vector2.new(390,154)})
+    stack(feed,false,5)
+    local queue,live={},0
+    local colors={Error=rgb(233,92,102),Success=rgb(92,210,157),Warning=rgb(255,191,85),Info=rgb(110,174,255)}
+    local function pump()
+        if dead or #queue==0 or live>=3 then return end
+        local n=table.remove(queue,1)
+        live=live+1
+        local done,paused=false,false
+        local node=createBlock("Frame",feed,rect(1,0,0,44),nil,panel,6)
+        local function finish()
+            if done or dead then return end
+            done=true
+            node:Destroy()
+            live=live-1
+            pump()
+        end
+        createCaption(node,n.text,rect(1,-42,1,-4),px(6,0),nil,function()
+            finish()
+            if n.action then safe(n.action) end
+        end)
+        createCaption(node,"x",px(30,34),rect(1,-34,0,4),nil,finish)
+        local line=createBlock("Frame",node,rect(1,0,0,2),rect(0,0,1,-2),colors[n.kind] or accent)
+        node.MouseEnter:Connect(function() paused=true end)
+        node.MouseLeave:Connect(function() paused=false end)
+        local remaining=n.duration
+        local function tickNotice()
+            if done or dead then return end
+            if not paused then remaining=remaining-.1 end
+            if remaining<=0 then finish() return end
+            if motion then line.Size=rect(remaining/n.duration,0,0,2) end
+            task.delay(.1,tickNotice)
+        end
+        task.delay(.1,tickNotice)
+    end
+    function api:Notify(message,seconds,kind,action)
+        if dead or state.muted then return end
+        local last=state.logs[#state.logs]
+        if last and last.text==message and os.clock()-last.at<.5 then return end
+        local n={text=tostring(message),duration=seconds or 3,kind=kind or "Info",at=os.clock(),action=action}
+        bounded(state.logs,n)
+        bounded(queue,n)
+        pump()
+    end
+    function api:NotificationPosition(position,anchor)
+        feed.Position=position
+        feed.AnchorPoint=anchor or Vector2.zero
+    end
+    function api:Mute(v) state.muted=v end
+    function api:SetHotkey(key)
+        for _,c in ipairs(shortcuts) do assert(c:Get()~=key.Name,"Key in use") end
+        menuKey=key
+    end
+    function api:OnShortcut(key,fn,hold)
+        listen(Input.InputBegan,function(e,used)
+            if not used and not state.close and not capture and not Input:GetFocusedTextBox() and e.KeyCode==key then fn(true) end
+        end)
+        if hold then listen(Input.InputEnded,function(e) if e.KeyCode==key then fn(false) end end) end
+    end
+    function api:Diagnostics()
+        return {controls=#controls,sections=#sections,tabs=#pages,connections=#connections,
+            uptime=os.clock()-state.started,changes=state.changes,errors=state.errors,notifications=state.logs}
+    end
+    local function replay(from,to,index)
+        local change=table.remove(from)
+        if not change then return end
+        state.replay=true
+        safe(change[1].Set,change[1],change[index])
+        state.replay=false
+        bounded(to,change)
+    end
+    function api:Undo() replay(state.undo,state.redo,2) end
+    function api:Redo() replay(state.redo,state.undo,3) end
+    function api:ResetLayout()
+        x,y=nil,nil
+        w,h=opts.Width or 1280,opts.Height or 720
+        state.focus,state.filter=nil,nil
+        for i,s in ipairs(sections) do s.Column=nil s.Closed=false s.Frame.LayoutOrder=i end
+        layout()
+        refresh()
+    end
+    function api:Filter(predicate)
+        api:BuildAll()
+        state.filter=predicate
+        refresh()
+    end
+    function api:LockLayout(v) state.lock=v end
+    function api:SetStyle(name)
+        local spec=assert(({Modern={8,13,5},Classic={1,13,4},Minimal={4,13,3},Compact={4,12,1},Soft={12,14,9}})[name])
+        state.style=name
+        for obj in pairs(surfaces) do
+            local corner=obj:FindFirstChildOfClass("UICorner")
+            if corner then corner.CornerRadius=UDim.new(0,spec[1]) end
+        end
+        for obj in pairs(fonts) do if obj~=bar then obj.TextSize=spec[2] end end
+        for _,s in ipairs(sections) do s.Stack.Padding=UDim.new(0,spec[3]) end
+    end
+    function api:SetPerformance(name)
+        state.performance=name
+        motion=name~="Potato"
+        state.interval=({Quality=.1,Balanced=.25,Potato=1})[name]
+    end
+    function api:Every(fn)
+        local stopped=false
+        local function step()
+            if dead or stopped then return end
+            if win.Visible and not collapsed then safe(fn) end
+            task.delay(state.interval or .25,step)
+        end
+        step()
+        return function() stopped=true end
+    end
+    function api:AutoSave(name)
+        state.autosave=name and function()
+            state.seq=(state.seq or 0)+1
+            local seq=state.seq
+            task.delay(1,function()
+                if not dead and seq==state.seq and state.autosave then api:SaveProfile(name) end
+            end)
+        end or nil
+    end
+    function api:CopyProfile(src,dst,move)
+        profiles[dst]=assert(profiles[src],"Unknown profile")
+        if opts.Store then safe(opts.Store,dst,profiles[dst]) end
+        if move and src~=dst then api:DeleteProfile(src) end
+    end
+    function api:Backup(name) return state.saved[name] end
+    function api:Diff(name)
+        assert(profiles[name],"Unknown profile")
+        local a=JSON:JSONDecode(profiles[name]).values
+        local b=JSON:JSONDecode(api:Export()).values
+        local list={}
+        for k,v in pairs(b) do if JSON:JSONEncode(v)~=JSON:JSONEncode(a[k]) then table.insert(list,k) end end
+        return list
+    end
+
+    function api:BuildAll()
+        for _,p in ipairs(pages) do p:Build() end
+    end
+    function api:SetLanguage(code)
+        assert(code=="ru" or code=="en")
+        lang=code
+        translate()
+        refresh()
+    end
+    search.FocusLost:Connect(function(enter)
+        if not enter or search.Text=="" then return end
+        refresh()
+        local match
+        for _,c in ipairs(controls) do
+            if c.Run and c.Row.Visible then
+                if match then
+                    api:Notify(lang=="ru" and "Уточни запрос" or "Refine the search")
+                    return
+                end
+                match=c
+            end
+        end
+        if match then match.Run() end
+    end)
+    function api:Palette()
+        state.localOnly,state.filter,state.focus=nil,nil,nil
+        api:SetVisible(true)
+        collapsed=false
+        body.Visible=true
+        grip.Visible=true
+        layout()
+        api:BuildAll()
+        stars=false
+        search.Text=""
+        search:CaptureFocus()
+        refresh()
+    end
+    function api:SetScale(v)
+        scale=math.clamp(v,.7,1.4)
+        zoom.Scale=scale
+        layout()
+    end
+    function api:SetFont(name)
+        face=Enum.Font[name]
+        for obj in pairs(fonts) do obj.Font=face end
+    end
+    function api:DynamicWatermark(provider,seconds)
+        local token={}
+        state.clock=token
+        local function sample()
+            if dead or state.clock~=token then return end
+            if mark.Visible then mark.Text=tostring(provider()) end
+            task.delay(math.max(.1,seconds or 1),sample)
+        end
+        sample()
+        return function() if state.clock==token then state.clock=nil end end
+    end
+    function api:Watermark(enabled,title)
+        mark.Text=title or "NineUI   /   0.4"
+        mark.Visible=enabled
+    end
+    local stripe=block("Frame",win,rect(1,-30,0,3),px(15,1),rgb(255,255,255),2)
+    local gradient=make("UIGradient",stripe,{})
+    stripe.Visible=false
+    function api:Gradient(enabled,a,b,angle)
+        gradient.Color=ColorSequence.new(a,b)
+        gradient.Rotation=angle
+        stripe.Visible=enabled
+    end
+    function api:Surface(index,color)
+        palette[index]=color
+        for obj,i in pairs(surfaces) do
+            if i==index then
+                obj.BackgroundColor3=color
+                if obj:IsA("TextBox") or obj:IsA("TextButton") then obj.TextColor3=foreground(color) end
+            end
+        end
+        if index==2 then
+            for obj in pairs(fonts) do if not surfaces[obj] then obj.TextColor3=foreground(color) end end
+        end
+        api:SetAccent(accent)
+        refresh()
+    end
+    function api:ThemeSnapshot()
+        return {palette[1],palette[2],palette[3],accent}
+    end
+    function api:ApplyPalette(colors)
+        for i=1,3 do api:Surface(i,colors[i]) end
+        api:SetAccent(colors[4])
+    end
+    function api:PreviewTheme(name)
+        local old,colors=theme,api:ThemeSnapshot()
+        api:SetTheme(name)
+        return function() api:SetTheme(old) api:ApplyPalette(colors) end
+    end
+    function api:SetGeometry(spec)
+        if spec.gap then for _,s in ipairs(sections) do s.Stack.Padding=UDim.new(0,spec.gap) end end
+        if spec.radius then
+            for obj in pairs(surfaces) do
+                local corner=obj:FindFirstChildOfClass("UICorner")
+                if corner then corner.CornerRadius=UDim.new(0,spec.radius) end
+            end
+        end
+        if spec.text then for obj in pairs(fonts) do obj.TextSize=spec.text end end
+        if spec.stripe then stripe.Size=rect(1,-30,0,spec.stripe) end
+        if spec.opacity then win.BackgroundTransparency=1-spec.opacity end
+        if spec.border then win:FindFirstChildOfClass("UIStroke").Thickness=spec.border end
+    end
+    function api:SetWatermarkStyle(spec)
+        if spec.offset then mark.Position=spec.offset end
+        if spec.width then mark.Size=px(spec.width,30) end
+        if spec.color then mark.TextColor3=spec.color end
+        if spec.opacity then mark.BackgroundTransparency=1-spec.opacity end
+        if spec.fontSize then mark.TextSize=spec.fontSize end
+    end
+    handle(mark,function(start)
+        local pos=mark.AbsolutePosition
+        return function(p)
+            mark.AnchorPoint=Vector2.zero
+            mark.Position=px(math.clamp(pos.X+p.X-start.X,0,math.max(0,root.AbsoluteSize.X-mark.AbsoluteSize.X)),
+                math.clamp(pos.Y+p.Y-start.Y,0,math.max(0,root.AbsoluteSize.Y-mark.AbsoluteSize.Y)))
+        end
+    end)
+    function api:SaveProfile(name)
+        state.profile=name
+        state.saved[name]={backup=profiles[name],time=os.time()}
+        profiles[name]=api:Export()
+        if opts.Store then safe(opts.Store,name,profiles[name]) end
+        api:Notify((lang=="ru" and "Сохранено · " or "Saved · ")..name)
+    end
+    function api:LoadProfile(name)
+        if not profiles[name] and opts.Fetch then profiles[name]=opts.Fetch(name) end
+        if profiles[name] then state.profile=name api:Import(profiles[name]) api:Notify(name)
+        else api:Notify(lang=="ru" and "Профиль пуст" or "Empty profile") end
+    end
+    function api:DeleteProfile(name)
+        profiles[name]=nil
+        if opts.Store then safe(opts.Store,name,nil) end
+        api:Notify(lang=="ru" and "Профиль очищен" or "Profile cleared")
+    end
+
+    function api:Profiles()
+        local result={}
+        for name in pairs(profiles) do result[#result+1]=name end
+        table.sort(result)
+        return result
+    end
+    function api:Export()
+        api:BuildAll()
+        local data={opacity={},style=state.style,position={x,y},layout={},colors={palette[1]:ToHex(),palette[2]:ToHex(),palette[3]:ToHex()},language=lang,scale=scale,schema=1,theme=theme,accent=accent:ToHex(),compact=compact,
+            motion=motion,columns=capacity,width=w,height=h,values={},favorites={}}
+        for _,c in ipairs(controls) do
+            if c.Alpha then data.opacity[c.ID]=c.Alpha end
+            if c.Favorite then data.favorites[c.ID]=true end
+            if c.Get and not c.Skip then
+                assert(data.values[c.ID]==nil,"Duplicate id "..c.ID)
+                local v=c:Get()
+                data.values[c.ID]=typeof(v)=="Color3" and v:ToHex() or v
+            end
+        end
+        for _,s in ipairs(sections) do data.layout[s.Page.Name.."/"..s.Name]={s.Column or 0,s.Closed or false} end
+        return JSON:JSONEncode(data)
+    end
+    function api:Import(raw,silent)
+        api:BuildAll()
+        local d=JSON:JSONDecode(raw)
+        assert(d.schema==1 and themes[d.theme] and type(d.values)=="table" and type(d.favorites)=="table")
+        assert(type(d.motion)=="boolean" and type(d.compact)=="boolean")
+        assert(type(d.columns)=="number" and type(d.width)=="number" and type(d.height)=="number")
+        local tint=Color3.fromHex(d.accent)
+        local pending={}
+        for _,c in ipairs(controls) do
+            local v=d.values[c.ID]
+            if c.Get and not c.Skip and v~=nil then
+                if typeof(c:Get())=="Color3" then v=Color3.fromHex(v) end
+                assert(typeof(v)==typeof(c:Get()),"Invalid value "..c.ID)
+                pending[c]=c.Normalize(v)
+            end
+        end
+        if d.style then api:SetStyle(d.style) end
+        api:SetLanguage(d.language or lang)
+        api:SetScale(d.scale or 1)
+        api:SetAnimations(d.motion)
+        api:SetTheme(d.theme)
+        for _,c in ipairs(controls) do
+            if c.Alpha and d.opacity and d.opacity[c.ID] then c:SetAlpha(d.opacity[c.ID]) end
+            c.Favorite=d.favorites[c.ID]==true
+            if pending[c]~=nil then c:Set(pending[c],silent) end
+        end
+        if d.position then x,y=d.position[1],d.position[2] end
+        for _,s in ipairs(sections) do
+            local l=d.layout and d.layout[s.Page.Name.."/"..s.Name]
+            if l then s.Column=l[1]>0 and l[1] or nil s.Closed=l[2] end
+        end
+
+        api:SetSize(d.width,d.height)
+        api:SetColumns(d.columns)
+        api:SetCompact(d.compact)
+        api:SetTheme(d.theme)
+        if d.colors then for i=1,3 do api:Surface(i,Color3.fromHex(d.colors[i])) end end
+        api:SetAccent(tint)
+    end
+
+    function api:Tab(name,builder)
+        local page={Name=name}
+        function page:Build()
+            if builder then
+                local fn=builder
+                builder=nil
+                fn(self)
+                translate()
+            end
+        end
+        function page:Select()
+            state.filter,state.localOnly,state.focus=nil,nil,nil
+            active=page
+            page:Build()
+            stars=false
+            search.Text=""
+            for _,col in ipairs(cols) do col.CanvasPosition=Vector2.zero end
+            refresh()
+        end
+        page.Button=caption(tabs,name,px(math.max(76,#name*8+22),31),nil,panel,page.Select)
+        table.insert(pages,page)
+        active=active or page
+        function page:Section(title)
+            local s={Page=page,Name=title,Items={}}
+            table.insert(sections,s)
+            local f=block("Frame",cols[1],rect(1,-6,0,0),nil,panel,9)
+            s.Frame=f
+            f.LayoutOrder=#sections
+            f.AutomaticSize=Enum.AutomaticSize.Y
+            s.Stack=stack(f,false,compact and 3 or 9)
+            make("UIPadding",f,{PaddingLeft=UDim.new(0,9),PaddingRight=UDim.new(0,9),
+                PaddingBottom=UDim.new(0,9),PaddingTop=UDim.new(0,5)})
+            s.Header=caption(f,title,rect(1,0,0,30),nil,nil,function()
+                if not stars and search.Text=="" then s.Closed=not s.Closed refresh() end
+            end)
+            s.Header.TextXAlignment=Enum.TextXAlignment.Left
+            s.Header.Size=rect(1,-34,0,30)
+            local gripButton=caption(s.Header,"",px(30,28),rect(1,3,0,0),field)
+            gripButton.TextXAlignment=Enum.TextXAlignment.Center
+            for i=0,5 do block("Frame",gripButton,px(3,3),px(10+i%2*7,6+math.floor(i/2)*6),muted,2) end
+            handle(gripButton,function()
+                if state.lock then return function() end end
+                return function(pos)
+                    for i=1,count do
+                        local col=cols[i]
+                        local left=col.AbsolutePosition.X
+                        if pos.X>=left and pos.X<=left+col.AbsoluteSize.X and s.Column~=i then
+                            s.Column=i
+                            refresh()
+                        end
+                    end
+                end
+            end)
+            local function item(label,height)
+                local c={ID=name.."/"..title.."/"..label,Index=string.lower(name.." "..title.." "..label)}
+                c.Row=block("Frame",f,rect(1,0,0,height or 32))
+                c.Star=caption(c.Row,"★",px(22,30),nil,nil,function()
+                    c.Favorite=not c.Favorite
+                    refresh()
+                end)
+                c.Label=caption(c.Row,label,rect(.56,-24,0,30),px(24,0))
+                c.Star.Visible=false
+                c.Row.MouseEnter:Connect(function() c.Hover=true c.Star.Visible=true end)
+                c.Row.MouseLeave:Connect(function() c.Hover=false c.Star.Visible=c.Favorite==true end)
+                c.Name=label
+                c.Group=s
+                c.RU=fold((words[name] or name).." "..(words[title] or title).." "..(words[label] or label))
+                c.LocalIndex=fold(tr(name).." "..tr(title).." "..tr(label))
+                c.Caption=c.Label
+                c.Label.Text=tr(label)
+                function c:Tooltip(message)
+                    self.Hint=fold(message.." "..tr(message))
+                    self.Row.MouseMoved:Connect(function(mx,my)
+                        if state.close then return end
+                        tip.Text=tr(message)
+                        tip.Position=px(math.clamp(mx+10,0,math.max(0,root.AbsoluteSize.X-284)),math.max(0,my-70))
+                        tip.Visible=true
+                    end)
+                    self.Row.MouseLeave:Connect(function() tip.Visible=false end)
+                    return self
+                end
+                function c:DependsOn(source,expected)
+                    source.Watched=true
+                    local previous=self.Condition
+                    self.Condition=function() return (not previous or previous()) and source:Get()==expected end
+                    schedule()
+                    return self
+                end
+                table.insert(s.Items,c)
+                table.insert(controls,c)
+                schedule()
+                return c
+            end
+            local function bind(c,value,paint,callback,normalize)
+                c.Normalize=normalize
+                function c:Transient() c.Skip=true return c end
+                function c:Reset() c:Set(c.Default) end
+                c.Row.InputBegan:Connect(function(e)
+                    if e.UserInputType==Enum.UserInputType.MouseButton2 then
+                        api:ContextMenu(c.Row,{{lang=="ru" and "Сбросить" or "Reset",function() c:Reset() end},
+                        {lang=="ru" and "Избранное" or "Favorite",function() c.Favorite=not c.Favorite refresh() end}})
+                    end
+                end)
+                c.Paint=function() paint(value) end
+                function c:Id(id)
+                    assert(type(id)=="string" and id~="")
+                    self.ID=id
+                    return self
+                end
+                function c:Get() return value end
+                function c:Set(nextValue,silent)
+                    nextValue=normalize(nextValue)
+                    if nextValue==value then return end
+                    if not state.replay and not silent then
+                        local last=state.undo[#state.undo]
+                        if last and last[1]==c and os.clock()-last[4]<.35 then last[3],last[4]=nextValue,os.clock()
+                        else bounded(state.undo,{c,value,nextValue,os.clock()}) end
+                        state.redo={}
+                        c.Changed=os.clock()
+                        bounded(state.changes,c.ID)
+                        if state.autosave then state.autosave() end
+                    end
+                    value=nextValue
+                    c.Paint()
+                    if c.Watched or state.filter then schedule() end
+                    if callback and not silent then callback(value) end
+                end
+                value=normalize(value)
+                c.Default=value
+                c.Paint()
+                return c
+            end
+            function s:Toggle(label,initial,callback)
+                local c=item(label)
+                c.Tinted=true
+                c.Run=function() c:Set(not c:Get()) end
+                local switch=caption(c.Row,"",px(40,22),rect(1,-42,0,4),field,function() c:Set(not c:Get()) end)
+                make("UICorner",block("Frame",switch,px(16,16),nil,ink),{CornerRadius=UDim.new(1,0)})
+                local knob=switch:FindFirstChildOfClass("Frame")
+                return bind(c,initial,function(v)
+                    switch.BackgroundColor3=v and accent or palette[3]
+                    knob.BackgroundColor3=v and foreground(accent) or ink
+                    local target=px(v and 21 or 3,3)
+                    if c.Tween then c.Tween:Cancel() c.Tween=nil end
+                    if motion and c.Last~=nil and c.Last~=v then
+                        c.Tween=Tween:Create(knob,TweenInfo.new(.12),{Position=target})
+                        c.Tween:Play()
+                    else knob.Position=target end
+                    c.Last=v
+                end,callback,function(v) return v==true end)
+            end
+            function s:Slider(label,lo,hi,step,initial,callback)
+                assert(hi>lo and step>0)
+                local c=item(label,49)
+                c.Label.Size=rect(1,-94,0,30)
+                c.Tinted=true
+                local number=caption(c.Row,"",px(68,30),rect(1,-70,0,0))
+                number.TextXAlignment=Enum.TextXAlignment.Right
+                local hit=block("Frame",c.Row,rect(1,-28,0,19),px(24,28))
+                local track=block("Frame",hit,rect(1,0,0,5),px(0,7),field,3)
+                local fill=block("Frame",track,px(0,5),nil,accent,3)
+                handle(hit,function()
+                    return function(p)
+                        local t=math.clamp((p.X-hit.AbsolutePosition.X)/math.max(1,hit.AbsoluteSize.X),0,1)
+                        c:Set(lo+t*(hi-lo))
+                    end
+                end)
+                return bind(c,initial,function(v)
+                    number.Text=tostring(v)
+                    fill.Size=UDim2.fromScale((v-lo)/(hi-lo),1)
+                    fill.BackgroundColor3=accent
+                end,callback,function(v)
+                    return math.clamp(lo+math.floor((v-lo)/step+.5)*step,lo,hi)
+                end)
+            end
+            local function choice(label,options,initial,callback,multi)
+                local c=item(label)
+                local btn
+                local function open()
+                    local searchable=#options>6
+                    local offset=searchable and 40 or 6
+                    local limit=math.min(7,#options)
+                    local box=popup(btn,math.max(188,btn.AbsoluteSize.X),offset+limit*31+(multi and 42 or 6))
+                    local list=scroll(box,rect(1,-12,1,-offset-(multi and 42 or 6)),px(6,offset))
+                    list.AutomaticCanvasSize=Enum.AutomaticSize.None
+                    local rows,items={},{}
+                    local index=1
+                    local function paint()
+                        local first=math.floor(list.CanvasPosition.Y/31)
+                        for i,row in ipairs(rows) do
+                            local j=i+first
+                            local v=items[j]
+                            row.Visible=v~=nil
+                            if v then
+                                row.Position=px(0,(j-1)*31)
+                                local selected=multi and table.find(c:Get(),v) or c:Get()==v
+                                row.Text=(selected and "+   " or "")..tr(v)
+                                row.BackgroundColor3=selected and accent or j==index and rgb(74,77,92) or palette[3]
+                                row.TextColor3=foreground(row.BackgroundColor3)
+                            end
+                        end
+                    end
+                    local function choose(v)
+                        if not v then return end
+                        if not multi then closeFloat() c:Set(v) return end
+                        local copy={table.unpack(c:Get())}
+                        local i=table.find(copy,v)
+                        if i then table.remove(copy,i) else table.insert(copy,v) end
+                        c:Set(copy)
+                        paint()
+                    end
+                    for i=1,limit+1 do
+                        rows[i]=createCaption(list,"",rect(1,-5,0,29),nil,field,function()
+                            choose(items[i+math.floor(list.CanvasPosition.Y/31)])
+                        end)
+                    end
+                    local function filter(q)
+                        items={}
+                        for _,option in ipairs(options) do
+                            if fold(tr(option)):find(fold(q),1,true) then table.insert(items,option) end
+                        end
+                        index=1
+                        list.CanvasSize=px(0,#items*31)
+                        list.CanvasPosition=Vector2.zero
+                        paint()
+                    end
+                    list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
+                    if searchable then
+                        local input=createBlock("TextBox",box,rect(1,-12,0,28),px(6,6),field,5)
+                        input.Text=""
+                        input.TextColor3=ink
+                        input.TextSize=13
+                        input.PlaceholderText=lang=="ru" and "Поиск" or "Search"
+                        input:GetPropertyChangedSignal("Text"):Connect(function() filter(input.Text) end)
+                    end
+                    if multi then
+                        createCaption(box,lang=="ru" and "Все" or "All",rect(.5,-9,0,30),rect(0,6,1,-36),field,function() c:Set(options) paint() end)
+                        createCaption(box,lang=="ru" and "Очистить" or "Clear",rect(.5,-9,0,30),rect(.5,3,1,-36),field,function() c:Set({}) paint() end)
+                    end
+                    state.nav=function(key)
+                        if key==Enum.KeyCode.Return then choose(items[index])
+                        elseif key==Enum.KeyCode.Down or key==Enum.KeyCode.Up then
+                            index=math.clamp(index+(key==Enum.KeyCode.Down and 1 or -1),1,math.max(1,#items))
+                            list.CanvasPosition=Vector2.new(0,math.max(0,index-limit)*31)
+                            paint()
+                        end
+                    end
+                    filter("")
+                end
+                btn=caption(c.Row,"",rect(.44,0,0,28),rect(.56,0,0,1),field,open)
+                for i=1,2 do
+                    local line=block("Frame",btn,px(6,2),rect(1,-21+(i-1)*4,.5,0),muted)
+                    line.Rotation=i==1 and 42 or -42
+                end
+                c.Translate=function() c.Paint() end
+                return bind(c,initial or (multi and {} or options[1]),function(v)
+                    btn.Text=(multi and (#v.." / "..#options) or tr(v)).."    "
+                end,callback,function(v)
+                    if not multi then assert(table.find(options,v),"Unknown choice") return v end
+                    local out={}
+                    for _,key in ipairs(options) do if table.find(v,key) then table.insert(out,key) end end
+                    return out
+                end)
+            end
+            function s:Dropdown(...) return choice(... ) end
+            function s:MultiDropdown(label,options,initial,callback)
+                return choice(label,options,initial,callback,true)
+            end
+
+            function s:Input(label,initial,callback)
+                local c=item(label)
+                local box=block("TextBox",c.Row,rect(.44,0,0,28),rect(.56,0,0,1),field,5)
+                box.ClearTextOnFocus=false
+                box.TextColor3=ink
+                box.TextSize=13
+                box.Font=Enum.Font.Gotham
+                box.ClipsDescendants=true
+                box.FocusLost:Connect(function() c:Set(box.Text) end)
+                return bind(c,initial or "",function(v) box.Text=v end,callback,tostring)
+            end
+            function s:Keybind(label,initial,action)
+                local c=item(label)
+                c.Action=action
+                local btn
+                btn=caption(c.Row,"",rect(.44,0,0,28),rect(.56,0,0,1),field,function()
+                    if capture then capture.Paint() end
+                    capture=c
+                    btn.Text=lang=="ru" and "Клавиша…" or "Press key…"
+                end)
+                table.insert(shortcuts,c)
+                return bind(c,initial,function(v) btn.Text=v end,nil,function(v)
+                    local key=Enum.KeyCode[v]
+                    if key==menuKey and not opts.Key and key==Enum.KeyCode.K then
+                        menuKey=Enum.KeyCode.RightShift
+                    end
+                    assert(key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape
+                        and key~=menuKey,"Reserved key")
+                    return v
+                end)
+            end
+            function s:ColorPicker(label,initial,callback)
+                local c=item(label)
+                local editor=block("Frame",c.Row,rect(1,-24,0,292),px(12,10))
+                editor.Visible=false
+                local previous=initial
+                local btn
+                btn=caption(c.Row,"",rect(.44,0,0,28),rect(.56,0,0,1),nil,function()
+                    previous=c:Get()
+                    local box=popup(btn,326,318,function()
+                        editor.Visible=false
+                        editor.Parent=c.Row
+                        local v=c:Get()
+                        table.insert(history,1,v)
+                        if #history>12 then table.remove(history) end
+                    end)
+                    editor.Parent=box
+                    editor.Visible=true
+                    c.ShowHistory()
+                    c.Paint()
+                end)
+                btn.BackgroundTransparency=0
+                make("UICorner",btn,{CornerRadius=UDim.new(0,6)})
+                local white,black=rgb(255,255,255),rgb(0,0,0)
+                local sv=block("Frame",editor,rect(1,0,0,106),nil,white)
+                local gradient=make("UIGradient",sv,{})
+                local shade=block("Frame",sv,UDim2.fromScale(1,1),nil,black)
+                make("UIGradient",shade,{Rotation=90,Transparency=NumberSequence.new(1,0)})
+                local hue=block("Frame",editor,rect(1,0,0,15),px(0,116),white)
+                local keys={}
+                for i=0,6 do keys[i+1]=ColorSequenceKeypoint.new(i/6,Color3.fromHSV(i/6,1,1)) end
+                make("UIGradient",hue,{Color=ColorSequence.new(keys)})
+                local function marker(parent,width,height)
+                    local dot=block("Frame",parent,px(width,height),nil,white,6)
+                    dot.AnchorPoint=Vector2.new(.5,.5)
+                    make("UIStroke",dot,{Color=black,Thickness=1})
+                    return dot
+                end
+                local cursor=marker(shade,9,9)
+                local tick=marker(hue,5,19)
+                local hex=block("TextBox",editor,rect(.39,0,0,29),px(0,142),field,5)
+                hex.TextColor3=ink
+                hex.Font=Enum.Font.Code
+                hex.TextSize=13
+                hex.ClearTextOnFocus=false
+                local values={}
+                for i=1,3 do
+                    local box=block("TextBox",editor,rect(.2,-4,0,29),rect(.4+.2*(i-1),4,0,142),field,5)
+                    box.TextColor3=ink
+                    box.TextSize=13
+                    box.Font=Enum.Font.Code
+                    values[i]=box
+                    box.FocusLost:Connect(function()
+                        local n=tonumber(box.Text)
+                        if n then
+                            local v=c:Get()
+                            local channels={v.R*255,v.G*255,v.B*255}
+                            channels[i]=math.clamp(math.floor(n+.5),0,255)
+                            c:Set(rgb(channels[1],channels[2],channels[3]))
+                        end
+                        c.Paint()
+                    end)
+                end
+                hex.FocusLost:Connect(function()
+                    if hex.Text:match("^#?%x%x%x%x%x%x$") then c:Set(Color3.fromHex((hex.Text:gsub("#","")))) end
+                    c.Paint()
+                end)
+                local recent={}
+                for i=1,12 do
+                    recent[i]=caption(editor,"",rect(1/12,-2,0,21),rect((i-1)/12,0,0,179),nil,function()
+                        if history[i] then c:Set(history[i]) end
+                    end)
+                    recent[i].BackgroundTransparency=0
+                end
+                function c.ShowHistory()
+                    for i,b in ipairs(recent) do
+                        b.Visible=history[i]~=nil
+                        b.BackgroundColor3=history[i] or palette[3]
+                    end
+                end
+                local H,S,V=initial:ToHSV()
+                local hsv={}
+                local before=caption(editor,"",rect(.23,0,0,26),px(0,242),nil,function() c:Set(previous) end)
+                before.BackgroundTransparency=0
+                local resetColor=caption(editor,"Reset",rect(.23,0,0,26),rect(.26,0,0,242),field,function() c:Reset() end)
+                caption(editor,"+ / -",rect(.23,0,0,26),rect(.52,0,0,242),field,function()
+                    c:Set(Color3.fromHSV((H+.5)%1,S,V))
+                end)
+                caption(editor,"OK",rect(.22,0,0,26),rect(.78,0,0,242),field,closeFloat)
+                for i,key in ipairs({"H","S","V"}) do
+                    local box=block("TextBox",editor,rect(1/3,-22,0,25),rect((i-1)/3,18,0,210),field,4)
+                    caption(editor,key,px(16,25),rect((i-1)/3,0,0,210))
+                    hsv[i]=box
+                    box.TextSize=12
+                    box.TextColor3=ink
+                    box.FocusLost:Connect(function()
+                        local n=tonumber(box.Text)
+                        if n then
+                            local v={H,S,V}
+                            v[i]=math.clamp(n/(i==1 and 360 or 100),0,1)
+                            c:Set(Color3.fromHSV(table.unpack(v)))
+                        end
+                        c.Paint()
+                    end)
+                end
+                local alpha=block("Frame",editor,rect(1,0,0,14),px(0,278),field,5)
+                local opacity=block("Frame",alpha,UDim2.fromScale(1,1),nil,initial,5)
+                c.Alpha=1
+                function c:OnAlpha(fn) c.AlphaCallback=fn return c end
+                function c:SetAlpha(v)
+                    self.Alpha=math.clamp(v,0,1)
+                    opacity.Size=UDim2.fromScale(self.Alpha,1)
+                    if self.AlphaCallback then self.AlphaCallback(self.Alpha) end
+                end
+                handle(alpha,function() return function(p)
+                    c:SetAlpha((p.X-alpha.AbsolutePosition.X)/math.max(1,alpha.AbsoluteSize.X))
+                end end)
+                local editing=false
+                local function draw(v)
+                    resetColor.Text=lang=="ru" and "Сброс" or "Reset"
+                    if not editing then
+                        local nh,ns,nv=v:ToHSV()
+                        if ns>0 then H=nh end
+                        if nv>0 then S=ns end
+                        V=nv
+                    end
+                    before.BackgroundColor3=previous
+                    opacity.BackgroundColor3=v
+                    for i,n in ipairs({H*360,S*100,V*100}) do hsv[i].Text=tostring(math.floor(n+.5)) end
+                    gradient.Color=ColorSequence.new(white,Color3.fromHSV(H,1,1))
+                    cursor.Position=UDim2.fromScale(S,1-V)
+                    tick.Position=UDim2.fromScale(H,.5)
+                    btn.BackgroundColor3=v
+                    btn.TextColor3=foreground(v)
+                    btn.Text="#"..v:ToHex():upper()
+                    hex.Text=btn.Text
+                    for i,n in ipairs({v.R,v.G,v.B}) do values[i].Text=tostring(math.floor(n*255+.5)) end
+                end
+                local function plane(obj,isHue)
+                    handle(obj,function()
+                        return function(p)
+                            local point,size=p-Vector3.new(obj.AbsolutePosition.X,obj.AbsolutePosition.Y,0),obj.AbsoluteSize
+                            local u=math.clamp(point.X/math.max(1,size.X),0,1)
+                            if isHue then H=u else S=u V=1-math.clamp(point.Y/math.max(1,size.Y),0,1) end
+                            editing=true
+                            local color=Color3.fromHSV(H,S,V)
+                            if color==c:Get() then draw(color) else c:Set(color) end
+                            editing=false
+                        end
+                    end)
+                end
+                plane(hue,true)
+                plane(shade,false)
+                return bind(c,initial,draw,callback,function(v) assert(typeof(v)=="Color3") return v end)
+            end
+
+            function s:Button(label,callback)
+                local c=item(label)
+                c.Label.Visible=false
+                c.Run=callback
+                c.Caption=caption(c.Row,tr(label),rect(1,-24,0,30),px(24,0),field,callback)
+                return c
+            end
+            function s:Label(label)
+                local c=item(label)
+                c.Label.Size=rect(1,-24,0,30)
+                function c:Set(v) c.Caption=nil c.Label.Text=tostring(v) end
+                return c
+            end
+            function s:Custom(label,height,build)
+                local c=item(label,height)
+                c.Caption=nil
+                c.Label.Visible=false
+                local holder=block("Frame",c.Row,rect(1,-24,1,0),px(24,0))
+                local fn=build(holder,c)
+                if fn then api:OnUnload(fn) end
+                return c
+            end
+            function s:Reset()
+                for _,c in ipairs(s.Items) do if c.Reset then c:Reset() end end
+            end
+            function s:Focus(on) state.focus=on and self or nil refresh() end
+            function s:Pin(on) self.Frame.LayoutOrder=on and -1 or table.find(sections,self) end
+            function s:Accordion(closed) self.Closed=closed refresh() end
+            function s:ConfirmButton(label,description,fn)
+                local c=self:Button(label,function() api:Confirm(tr(label),tr(description),fn) end)
+                c.Run=nil
+                return c
+            end
+            function s:Checkbox(label,initial,callback)
+                local c=item(label)
+                c.Run=function() c:Set(not c:Get()) end
+                local box=caption(c.Row,"",px(26,26),rect(1,-28,0,2),field,c.Run)
+                return bind(c,initial,function(v) box.Text=v and "X" or "" end,callback,function(v) return v==true end)
+            end
+            function s:NumberInput(label,lo,hi,step,initial,callback)
+                local c=item(label)
+                local v=block("TextBox",c.Row,rect(.44,-56,0,28),rect(.56,28,0,1),field,4)
+                v.TextColor3=foreground(palette[3])
+                v.TextSize=13
+                caption(c.Row,"-",px(25,28),rect(.56,0,0,1),field,function() c:Set(c:Get()-step) end)
+                caption(c.Row,"+",px(25,28),rect(1,-25,0,1),field,function() c:Set(c:Get()+step) end)
+                v.FocusLost:Connect(function() c:Set(tonumber(v.Text) or c:Get()) c.Paint() end)
+                return bind(c,initial,function(n) v.Text=tostring(n) end,callback,function(n)
+                    return math.clamp(lo+math.floor((n-lo)/step+.5)*step,lo,hi)
+                end)
+            end
+            function s:RangeSlider(label,lo,hi,step,initial,callback)
+                local c=item(label,53)
+                local read=caption(c.Row,"",rect(.44,0,0,30),rect(.56,0,0,0))
+                read.TextXAlignment=Enum.TextXAlignment.Right
+                local rail=block("Frame",c.Row,rect(1,-30,0,12),px(24,33),field,5)
+                local fill=block("Frame",rail,px(0,12),nil,accent,5)
+                local function number(p) return lo+(hi-lo)*(p.X-rail.AbsolutePosition.X)/math.max(1,rail.AbsoluteSize.X) end
+                handle(rail,function(start)
+                    local a,b=table.unpack(c:Get())
+                    local lower=number(start)<(a+b)/2
+                    return function(p)
+                        local n=number(p)
+                        c:Set(lower and {math.min(n,b),b} or {a,math.max(n,a)})
+                    end
+                end)
+                c.Tinted=true
+                return bind(c,initial,function(v)
+                    read.Text=v[1].." – "..v[2]
+                    fill.BackgroundColor3=accent
+                    fill.Position=rect((v[1]-lo)/(hi-lo),0,0,0)
+                    fill.Size=rect((v[2]-v[1])/(hi-lo),0,1,0)
+                end,callback,function(v)
+                    local function snap(n) return math.clamp(lo+math.floor(.5+(n-lo)/step)*step,lo,hi) end
+                    return {snap(math.min(v[1],v[2])),snap(math.max(v[1],v[2]))}
+                end)
+            end
+            function s:Segmented(label,options,initial,callback)
+                local c=item(label,63)
+                local buttons={}
+                for i,v in ipairs(options) do
+                    buttons[v]=caption(c.Row,tr(v),rect(1/#options,-4,0,28),rect((i-1)/#options,0,0,31),field,function() c:Set(v) end)
+                end
+                c.Translate=function() c.Paint() end
+                c.Tinted=true
+                return bind(c,initial,function(v)
+                    for key,obj in pairs(buttons) do
+                        obj.Text=tr(key)
+                        obj.BackgroundColor3=key==v and accent or palette[3]
+                        obj.TextColor3=foreground(obj.BackgroundColor3)
+                    end
+                end,callback,function(v) assert(buttons[v]) return v end)
+            end
+            s.RadioGroup=s.Segmented
+            s.SubTabs=s.Segmented
+            function s:ButtonGroup(label,entries)
+                local c=item(label,63)
+                for i,v in ipairs(entries) do
+                    caption(c.Row,tr(v[1]),rect(1/#entries,-4,0,28),rect((i-1)/#entries,0,0,31),field,v[2])
+                end
+                return c
+            end
+            function s:DualToggle(a,b)
+                local c=item(a[1].." / "..b[1])
+                c.Caption=nil
+                c.Label.Visible=false
+                local buttons={}
+                for i,v in ipairs({a,b}) do
+                    buttons[i]=caption(c.Row,v[1],rect(.5,-16,0,28),rect((i-1)/2,i==1 and 24 or 14,0,1),field,function()
+                        local pair={table.unpack(c:Get())}
+                        pair[i]=not pair[i]
+                        c:Set(pair)
+                    end)
+                end
+                c.Tinted=true
+                return bind(c,{a[2],b[2]},function(v)
+                    for i,obj in ipairs(buttons) do
+                        obj.BackgroundColor3=v[i] and accent or palette[3]
+                        obj.TextColor3=foreground(obj.BackgroundColor3)
+                    end
+                end,function(v) if a[3] then a[3](v[1]) end if b[3] then b[3](v[2]) end end,
+                    function(v) return {v[1]==true,v[2]==true} end)
+            end
+            function s:ProgressBar(label,value)
+                local c=item(label,42)
+                local fill=block("Frame",c.Row,px(0,5),px(24,31),accent,3)
+                function c:Set(v) fill.Size=rect(math.clamp(v,0,1),-24*math.clamp(v,0,1),0,5) end
+                c:Set(value)
+                return c
+            end
+            function s:Badge(label,text,color)
+                local c=item(label)
+                local pill=caption(c.Row,text,rect(.42,0,0,24),rect(.58,0,0,3),color or accent, function() end)
+                pill.AutoButtonColor=false
+                pill.TextColor3=foreground(color or accent)
+                function c:Set(v) pill.Text=tostring(v) end
+                return c
+            end
+            s.Status=s.Badge
+            function s:Paragraph(text,height)
+                local c=self:Label(text)
+                c.Row.Size=rect(1,0,0,height or 62)
+                c.Label.Size=rect(1,-24,1,0)
+                c.Label.TextWrapped=true
+                c.Label.TextTruncate=Enum.TextTruncate.None
+                return c
+            end
+            function s:TextArea(label,initial,callback)
+                local c=item(label,118)
+                local box=block("TextBox",c.Row,rect(1,-24,0,84),px(24,30),field,4)
+                box.MultiLine=true
+                box.ClearTextOnFocus=false
+                box.TextWrapped=true
+                box.ClipsDescendants=true
+                box.TextSize=13
+                box.TextColor3=foreground(palette[3])
+                box.TextXAlignment=Enum.TextXAlignment.Left
+                box.TextYAlignment=Enum.TextYAlignment.Top
+                box.FocusLost:Connect(function() c:Set(box.Text) end)
+                c.Box=box
+                return bind(c,initial,function(v) box.Text=v end,callback,tostring)
+            end
+            function s:CodeBox(label,code)
+                local c=self:TextArea(label,code)
+                c.Box.Font=Enum.Font.Code
+                c.Box.TextEditable=false
+                return c:Transient()
+            end
+            function s:Separator(label)
+                local c=self:Label(label or "")
+                block("Frame",c.Row,rect(1,-24,0,1),px(24,30),field)
+                return c
+            end
+            function s:Image(label,url,height)
+                local c=item(label,32+height)
+                local img=block("ImageLabel",c.Row,rect(1,-24,0,height),px(24,31))
+                img.ScaleType=Enum.ScaleType.Fit
+                function c:Set(src) img.Image=src end
+                c:Set(url)
+                return c
+            end
+            function s:Avatar(label,id)
+                return self:Image(label,"rbxthumb://type=AvatarHeadShot&id="..id.."&w=150&h=150",76)
+            end
+            function s:Graph(label,data)
+                local c=item(label,110)
+                local bars={}
+                function c:Set(values)
+                    local n=math.min(48,#values)
+                    local max=.001
+                    for i=1,n do max=math.max(max,values[#values-n+i]) end
+                    for i=1,math.max(n,#bars) do
+                        bars[i]=bars[i] or block("Frame",c.Row,px(0,0),nil,accent)
+                        local bar=bars[i]
+                        bar.Visible=i<=n
+                        if i<=n then
+                            local height=math.max(1,72*values[#values-n+i]/max)
+                            bar.Size=rect(1/n,-2,0,height)
+                            bar.Position=rect((i-1)/n,0,0,105-height)
+                        end
+                    end
+                end
+                c:Set(data)
+                return c
+            end
+            function s:List(label,data)
+                local c=item(label,156)
+                local list=scroll(c.Row,rect(1,-24,0,122),px(24,32))
+                local pool={}
+                list.AutomaticCanvasSize=Enum.AutomaticSize.None
+                local function paint()
+                    local first=math.floor(list.CanvasPosition.Y/24)
+                    for i=1,7 do
+                        local v=data[first+i]
+                        local row=pool[i]
+                        row.Position=px(0,(first+i-1)*24)
+                        row.Text=type(v)=="table" and table.concat(v,"    ") or tostring(v or "")
+                    end
+                end
+                for i=1,7 do pool[i]=caption(list,"",rect(1,-6,0,24)) end
+                function c:Set(values) data=values list.CanvasSize=px(0,#values*24) paint() end
+                list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
+                c:Set(data)
+                return c
+            end
+            s.Table=s.List
+            function s:Breadcrumbs(parts) return self:Label(table.concat(parts,"   /   ")) end
+            function s:Spinner(label)
+                local c=self:Badge(label,"...",accent)
+                local index=0
+                c.Stop=api:Every(function()
+                    if self.Frame.Visible then index=index%3+1 c:Set(string.rep(".",index)) end
+                end)
+                return c
+            end
+            function s:InlineColorPicker(label,enabled,color,onToggle,onColor)
+                local toggle=self:Toggle(label,enabled,onToggle)
+                local picker=self:ColorPicker(label.." RGB",color,onColor)
+                toggle.Label.Size=rect(.45,-24,0,30)
+                picker.Label.Visible=false
+                picker.Row.Parent=toggle.Row
+                picker.Row.Position=rect(.45,0,0,0)
+                picker.Row.Size=rect(.55,-52,0,30)
+                picker.Star.Size=px(0,0)
+                return toggle,picker
+            end
+            function s:InlineKeybind(label,enabled,key,onToggle,action)
+                local toggle=self:Toggle(label,enabled,onToggle)
+                local binding=self:Keybind(label.." Key",key,action)
+                toggle.Label.Size=rect(.42,-24,0,30)
+                binding.Row.Parent=toggle.Row
+                binding.Row.Position=rect(.42,0,0,0)
+                binding.Row.Size=rect(.58,-52,0,30)
+                binding.Label.Visible=false
+                binding.Star.Size=px(0,0)
+                return toggle,binding
+            end
+
+            return s
+        end
+        if active==page then page:Build() end
+        translate()
+        schedule()
+        return page
+    end
+    translate()
+    api:SetTheme(opts.Theme or "Iris")
+    if opts.Accent then api:SetAccent(opts.Accent) end
+    return api
+end
+function UI.Demo()
+    local ru={
+        Geometry="Геометрия",Corner="Скругление",Border="Контур",Spacing="Интервал",Thickness="Толщина",Opacity="Непрозрачность",
+        ["Profile name"]="Имя профиля",["Save as"]="Сохранить как",["Load by name"]="Загрузить по имени",
+        ["Delete profile?"]="Удалить профиль?",["Delete"]="Удалить",["Text size"]="Размер текста",["Unload NineUI"]="Выгрузить NineUI",
+        ["Preview marker"]="Предпросмотр подписи",["Tools"]="Инструменты",Appearance="Вид",Style="Стиль",Performance="Режим",["Lock layout"]="Закрепить секции",Mute="Без уведомлений",["Reset theme"]="Сброс темы",History="История",Undo="Отменить",Redo="Повторить",Changed="Изменённые",Diagnostics="Диагностика",Unload="Выгрузить",Components="Компоненты",Range="Диапазон",Value="Значение",Sample="Пример",Design="Оформление",Workspace="Интерфейс",Profiles="Профили",Help="Справка",
+        Language="Язык",Theme="Тема",Accent="Акцент",Canvas="Фон",Panels="Панели",
+        Inputs="Поля",Palette="Палитра",Layout="Размещение",Columns="Колонки",
+        Compact="Компактно",Animations="Анимации",Scale="Масштаб (%)",Font="Шрифт",
+        Gradient="Градиент",Enabled="Включить",Start="Начало",Finish="Конец",Angle="Угол",
+        Watermark="Подпись",Title="Заголовок",Show="Показать",Version="Версия",
+        Date="Дата",Time="Время",Details="Состав",Preview="Пример",Shortcut="Клавиша",
+        Save="Сохранить",Restore="Загрузить",Clear="Очистить",Slot="Профиль",
+        ["Session only"]="До закрытия окна",["Reset size"]="Сбросить размер",
+        ["Drag the dotted grip to another column"]="Перетащи секцию за точки в другую колонку",
+        ["Close the picker to remember a color"]="Закрой палитру, чтобы запомнить цвет",
+        ["Ctrl + K   /   search commands"]="Ctrl + K   /   поиск команд",
+        ["K   /   hide or show"]="K   /   скрыть или открыть",
+        ["Esc   /   cancel key capture"]="Esc   /   отменить назначение",
+        ["Click a star to pin a setting"]="Звёздочка добавляет в избранное",
+        ["Maximum number of columns. Narrow windows adapt automatically."]="Максимум колонок. Узкое окно подстроится автоматически.",
+        ["Saved in memory until the window closes"]="Сохраняется в памяти до закрытия окна",
+        ["Live preview"]="Обновить подпись",["Back to Design"]="К оформлению"
+    }
+    local w=UI.CreateWindow({Title="NineUI    /    0.4",Translations=ru})
+    local main=w:Tab("Design")
+    local a=main:Section("Palette")
+    a:Dropdown("Language",{"Русский","English"},"Русский",function(v)
+        w:SetLanguage(v=="English" and "en" or "ru")
+    end)
+    local picks={}
+    local themeChoice=a:Dropdown("Theme",UI.Themes,"Iris",function(v)
+        w:SetTheme(v)
+        for i,p in ipairs(picks) do p:Set(Color3.fromHex(themes[v][i]),true) end
+    end)
+    for i,k in ipairs({"Canvas","Panels","Inputs","Accent"}) do
+        picks[i]=a:ColorPicker(k,Color3.fromHex(themes.Iris[i]),function(v)
+            if i==4 then w:SetAccent(v) else w:Surface(i,v) end
+        end):Tooltip("Close the picker to remember a color")
+    end
+    local b=main:Section("Layout")
+    b:Slider("Scale",70,140,5,100,function(v) w:SetScale(v/100) end)
+    b:Slider("Columns",1,3,1,3,function(v) w:SetColumns(v) end):Tooltip("Maximum number of columns. Narrow windows adapt automatically.")
+    b:Toggle("Compact",true,function(v) w:SetCompact(v) end)
+    b:Toggle("Animations",true,function(v) w:SetAnimations(v) end)
+    b:Dropdown("Font",{"GothamMedium","Gotham","Code","SourceSans","Arial"},"GothamMedium",function(v) w:SetFont(v) end)
+    b:Button("Reset size",function() w:ResetLayout() end)
+    local g=main:Section("Gradient")
+    local enabled,left,right,angle
+    local function draw()
+        w:Gradient(enabled:Get(),left:Get(),right:Get(),angle:Get())
+    end
+    enabled=g:Toggle("Enabled",true,draw)
+    left=g:ColorPicker("Start",rgb(124,239,212),draw):DependsOn(enabled,true)
+    right=g:ColorPicker("Finish",rgb(176,143,255),draw):DependsOn(enabled,true)
+    angle=g:Slider("Angle",0,360,5,0,draw):DependsOn(enabled,true)
+    draw()
+    w:Tab("Workspace",function(page)
+        local m=page:Section("Watermark")
+        local show,title,details
+        local function update(preview)
+            local parts={title:Get()}
+            for _,key in ipairs(details:Get()) do
+                table.insert(parts,key=="Version" and UI.Version or os.date(key=="Date" and "%d.%m" or "%H:%M"))
+            end
+            local text=table.concat(parts," · ")
+            w:Watermark(show:Get(),text)
+            if preview=="preview" then w:Notify(text,4) end
+        end
+        show=m:Toggle("Show",false,update)
+        title=m:Input("Title","NineUI",update)
+        details=m:MultiDropdown("Details",{"Version","Date","Time"},{"Version"},update)
+        local previewLabel=m:Label("Preview marker")
+        m:Button("Live preview",function()
+            update("preview")
+            previewLabel:Set(title:Get().."   /   "..table.concat(details:Get()," · "))
+        end)
+        w:DynamicWatermark(function()
+            local parts={title:Get()}
+            for _,key in ipairs(details:Get()) do
+                table.insert(parts,key=="Version" and UI.Version or os.date(key=="Date" and "%d.%m" or "%H:%M"))
+            end
+            return table.concat(parts," · ")
+        end)
+        m:Keybind("Shortcut","P",function() update("preview") end)
+        local p=page:Section("Profiles")
+        local slot=p:Dropdown("Slot",{"01","02","03","04","05"},"01")
+        local save=p:Button("Save",function() w:SaveProfile(slot:Get()) end):Tooltip("Saved in memory until the window closes")
+        save.Run=nil
+        p:Button("Restore",function() w:LoadProfile(slot:Get()) end)
+        local clear=p:ConfirmButton("Clear","Delete profile?",function() w:DeleteProfile(slot:Get()) end)
+        local name=p:Input("Profile name","Custom"):Transient()
+        p:Button("Save as",function() w:SaveProfile(name:Get()) end).Run=nil
+        p:Button("Load by name",function() w:LoadProfile(name:Get()) end)
+        p:ConfirmButton("Delete","Delete profile?",function() w:DeleteProfile(name:Get()) end)
+        local geometry=page:Section("Geometry")
+        for _,v in ipairs({{"Corner","radius",0,16,8},{"Border","border",0,4,1},{"Spacing","gap",0,14,3},{"Thickness","stripe",1,8,3},{"Text size","text",11,18,13}}) do
+            geometry:Slider(v[1],v[3],v[4],1,v[5],function(n) w:SetGeometry({[v[2]]=n}) end)
+        end
+        geometry:Slider("Opacity",30,100,1,100,function(n) w:SetGeometry({opacity=n/100}) end)
+        geometry:Button("Unload NineUI",function() w:RequestUnload() end)
+        clear.Run=nil
+        p:Label("Session only")
+    end)
+    w:Tab("Help",function(page)
+        local s=page:Section("Help")
+        for _,key in ipairs({"Ctrl + K   /   search commands","K   /   hide or show","Esc   /   cancel key capture","Click a star to pin a setting","Drag the dotted grip to another column"}) do
+            s:Label(key):Tooltip(key)
+        end
+        s:Button("Back to Design",function() main:Select() end)
+    end)
+    w:Tab("Tools",function(p)
+        local a=p:Section("Appearance")
+        a:Dropdown("Style",{"Modern","Classic","Soft","Compact","Minimal"},"Modern",function(v) w:SetStyle(v) end)
+        a:Dropdown("Performance",{"Quality","Balanced","Potato"},"Balanced",function(v) w:SetPerformance(v) end)
+        a:Toggle("Lock layout",false,function(v) w:LockLayout(v) end)
+        a:Toggle("Mute",false,function(v) w:Mute(v) end)
+        a:Button("Reset theme",function()
+            themeChoice:Set("Iris",true)
+            w:SetTheme("Iris")
+            for i,pick in ipairs(picks) do pick:Set(Color3.fromHex(themes.Iris[i]),true) end
+        end)
+        local b=p:Section("History")
+        b:Button("Undo",function() w:Undo() end)
+        b:Button("Redo",function() w:Redo() end)
+        b:Button("Changed",function() w:Filter(function(c) return c.Changed~=nil end) end)
+        b:Button("Enabled",function() w:Filter(function(c) return c.Get and c:Get()==true end) end)
+        local info=b:Label("Diagnostics")
+        b:Button("Diagnostics",function()
+            local d=w:Diagnostics()
+            info:Set(d.tabs.." / "..d.sections.." / "..d.controls.." / "..#d.errors)
+        end)
+        b:Button("Unload",function() w:RequestUnload() end)
+        local c=p:Section("Components")
+        c:RangeSlider("Range",0,100,1,{20,80})
+        c:NumberInput("Value",0,100,1,35)
+        c:Checkbox("Preview",true)
+        c:Graph("Sample",{10,18,16,24,32,28,44,32,25,30,22,18,24,36,29})
+    end)
+
+    main:Select()
+    return w
+end
+
+if script and script:IsA("LocalScript") then
+    local demo=UI.Demo()
+    script.Destroying:Connect(function() demo:Destroy() end)
+end
+return UI
