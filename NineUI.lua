@@ -1,8 +1,35 @@
--- NineUI 0.5.0 | Client ModuleScript
+-- NineUI 0.6.0 | Client ModuleScript
 local Input = game:GetService("UserInputService")
+local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
-local UI = {Version="0.5.0"}
+local UI = {Version="0.6.0"}
+local function sharedEnvironment()
+    if type(getgenv)~="function" then return nil end
+    local ok,env=pcall(getgenv)
+    if ok and type(env)=="table" then return env end
+end
+function UI.IsDynamic()
+    return script==nil or sharedEnvironment()~=nil
+end
+function UI.Load(url)
+    assert(type(url)=="string" and url~="","Expected a NineUI URL")
+    local env=sharedEnvironment()
+    local cache
+    if env then
+        if type(env.NineUI_Cache)~="table" then env.NineUI_Cache={} end
+        cache=env.NineUI_Cache
+        if cache[url] then return cache[url] end
+    end
+    assert(type(loadstring)=="function","NineUI.Load requires loadstring in this runtime")
+    local chunk,reason=loadstring(game:HttpGet(url),url)
+    assert(chunk,reason)
+    if cache and cache[url] then return cache[url] end
+    local module=chunk()
+    assert(type(module)=="table" and type(module.CreateWindow)=="function","URL did not return a NineUI module")
+    if cache then cache[url]=cache[url] or module return cache[url] end
+    return module
+end
 local px, rect, rgb = UDim2.fromOffset, UDim2.new, Color3.fromRGB
 local base, panel, field = rgb(17,18,23), rgb(28,30,37), rgb(42,45,55)
 local ink, muted = rgb(238,240,249), rgb(171,177,196)
@@ -63,7 +90,21 @@ UI.Themes={"Iris","Lagoon","Ember","Arctic","Carbon","Crimson","Midnight","Sakur
 local instances={}
 function UI.CreateWindow(opts)
     opts=opts or {}
-    if opts.ID and instances[opts.ID] then instances[opts.ID]:Destroy() end
+    local initialTheme=opts.Theme or "Iris"
+    assert(themes[initialTheme],"Unknown theme")
+    local id=opts.ID
+    local parent=opts.Parent
+    if not parent then
+        local player=assert(Players.LocalPlayer,"NineUI requires a local player or opts.Parent")
+        parent=player:WaitForChild("PlayerGui")
+    end
+    local guiName=id and ("NineUI_"..id) or "NineUI"
+    if id and instances[id] then instances[id]:Destroy() end
+    if opts.AutoCleanup==true or (id and opts.AutoCleanup~=false) then
+        for _,previous in ipairs(parent:GetChildren()) do
+            if previous.Name==guiName and previous:IsA("ScreenGui") then previous:Destroy() end
+        end
+    end
     local menuKey=opts.Key or Enum.KeyCode.K
     local lang=opts.Language or "ru"
     local words=opts.Translations or {}
@@ -100,22 +141,22 @@ function UI.CreateWindow(opts)
     local motion=opts.Animations~=false
     local compact=opts.Compact~=false
     local capacity=math.clamp(math.floor(opts.Columns or 3),1,3)
-    local gui=make("ScreenGui",opts.Parent or game.Players.LocalPlayer:WaitForChild("PlayerGui"),
-        {Name="NineUI",ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+    local gui=make("ScreenGui",parent,
+        {Name=guiName,ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
     local root=block("Frame",gui,UDim2.fromScale(1,1))
     gui.DisplayOrder=20
     local win=block("Frame",root,px(640,420),nil,base,12)
     local border=make("UIStroke",win,{Color=opts.BorderColor or rgb(126,132,156),Thickness=opts.BorderWidth or 2})
     win.Visible=opts.DeferOpen~=true
     local api={Gui=gui,Version=UI.Version}
-    if opts.ID then instances[opts.ID]=api end
+    if id then instances[id]=api end
     local zoom=make("UIScale",win,{Scale=1})
     local tip=caption(root,"",px(282,48),nil,field)
     tip.Visible=false
     tip.TextWrapped=true
     tip.ZIndex=20
     tip.TextXAlignment=Enum.TextXAlignment.Center
-    local mark=caption(root,"NineUI   /   0.5",px(248,28),rect(1,-258,1,-36),panel)
+    local mark=caption(root,"NineUI   /   "..UI.Version,px(248,28),rect(1,-258,1,-36),panel)
     mark.TextXAlignment=Enum.TextXAlignment.Center
     mark.Visible=false
     mark.ZIndex=6
@@ -330,7 +371,22 @@ function UI.CreateWindow(opts)
             layout()
         end
     end)
-    listen(Input.InputChanged,function(e)
+    local lastTextInput=-math.huge
+    local focusedTextBox
+    listen(Input.TextBoxFocused,function(box) focusedTextBox=box end)
+    listen(Input.TextBoxFocusReleased,function(box)
+        if focusedTextBox==box then focusedTextBox=nil end
+    end)
+    local function textFocus()
+        return Input:GetFocusedTextBox() or (focusedTextBox and focusedTextBox.Parent and focusedTextBox)
+    end
+    local function recentTextInput()
+        return os.clock()-lastTextInput<.2
+    end
+    listen(Input.InputChanged,function(e,used)
+        if e.UserInputType==Enum.UserInputType.Keyboard and (used or textFocus()) then
+            lastTextInput=os.clock()
+        end
         if drag and (e==pointer or (pointer.UserInputType==Enum.UserInputType.MouseButton1
             and e.UserInputType==Enum.UserInputType.MouseMovement)) then drag(e.Position) end
     end)
@@ -441,6 +497,7 @@ function UI.CreateWindow(opts)
         tip.Visible=false
     end
     listen(Input.InputBegan,function(e,used)
+        if dead or gui.Parent==nil then return end
         if state.loading or e.UserInputType~=Enum.UserInputType.Keyboard then return end
         if state.drop then
             if e.KeyCode==Enum.KeyCode.Escape then release(false) end
@@ -451,15 +508,19 @@ function UI.CreateWindow(opts)
             elseif state.nav then state.nav(e.KeyCode) end
             return
         end
-        if Input:GetFocusedTextBox() then
-            if Input:GetFocusedTextBox()==search and e.KeyCode==Enum.KeyCode.Escape then search.Text="" search:ReleaseFocus() end
+        local focused=textFocus()
+        if focused then
+            if focused==search and e.KeyCode==Enum.KeyCode.Escape then search.Text="" search:ReleaseFocus() end
             return
         end
         local key=e.KeyCode
+        if used or recentTextInput() then return end
         if capture then
             local c=capture
             capture=nil
-            if key~=Enum.KeyCode.Escape and key~=Enum.KeyCode.Unknown and key~=menuKey then
+            if key==menuKey then
+                api:Notify("Key reserved for menu: "..menuKey.Name,2,"Warning")
+            elseif key~=Enum.KeyCode.Escape and key~=Enum.KeyCode.Unknown then
                 for _,other in ipairs(shortcuts) do
                     if other~=c and other:Get()==key.Name then
                         api:Notify(lang=="ru" and "Клавиша уже занята" or "Key in use",2,"Warning")
@@ -473,7 +534,7 @@ function UI.CreateWindow(opts)
             return
         end
         if Input:IsKeyDown(Enum.KeyCode.LeftControl) or Input:IsKeyDown(Enum.KeyCode.RightControl) then
-            if key==Enum.KeyCode.K or key==Enum.KeyCode.F then api:Palette() state.localOnly=key==Enum.KeyCode.F
+            if key==Enum.KeyCode.K or key==Enum.KeyCode.F then api:Palette(key==Enum.KeyCode.F)
             elseif win.Visible and key==Enum.KeyCode.Z then api:Undo()
             elseif win.Visible and key==Enum.KeyCode.Y then api:Redo()
             elseif win.Visible and key==Enum.KeyCode.S then api:SaveProfile(state.profile or "01") end
@@ -489,13 +550,12 @@ function UI.CreateWindow(opts)
         if key==Enum.KeyCode.F1 and win.Visible then
             for _,p in ipairs(pages) do if p.Name=="Help" then p:Select() return end end
         end
-        if used then return end
         if key==menuKey then
             api:SetVisible(not win.Visible)
             return
         end
         for _,c in ipairs(shortcuts) do
-            if key.Name==c:Get() then task.spawn(c.Action,key) end
+            if c.Action and key.Name==c:Get() then task.spawn(c.Action,key) end
         end
     end)
     caption(win,"−",px(34,28),rect(1,-82,0,8),panel,function()
@@ -504,19 +564,104 @@ function UI.CreateWindow(opts)
         layout()
     end)
     caption(win,"×",px(34,28),rect(1,-42,0,8),panel,function() api:RequestUnload() end)
-    local function cleanup()
+    local integrations,integrationOrder={},{}
+    local function detachIntegration(entry)
+        entry.active=false
+        integrations[entry.id]=nil
+        table.remove(integrationOrder,table.find(integrationOrder,entry))
+        for _,connection in ipairs(entry.connections) do connection:Disconnect() end
+        local current=coroutine.running()
+        for thread in pairs(entry.tasks) do
+            -- A task may unload its own window. Let that call finish.
+            if thread~=current and coroutine.status(thread)~="dead" then safe(task.cancel,thread) end
+        end
+        table.clear(entry.connections)
+        table.clear(entry.tasks)
+    end
+    local function runIntegrationCleanups(entry)
+        for i=#entry.cleanups,1,-1 do safe(entry.cleanups[i]) end
+        table.clear(entry.cleanups)
+    end
+    function api:Mount(integrationId,init)
+        assert(not dead,"Window unavailable")
+        assert(type(integrationId)=="string" and integrationId~="","Expected an integration ID")
+        assert(type(init)=="function","Expected an integration initializer")
+        assert(not integrations[integrationId],"Integration already mounted: "..integrationId)
+        local entry={id=integrationId,active=true,connections={},tasks={},cleanups={}}
+        local scope={}
+        function scope:IsMounted()
+            return entry.active and not dead and gui.Parent~=nil
+        end
+        local function newTask(fn)
+            assert(scope:IsMounted(),"Integration is unmounted: "..integrationId)
+            assert(type(fn)=="function","Expected a task callback")
+            local thread=coroutine.create(function(...)
+                if scope:IsMounted() then safe(fn,...) end
+                entry.tasks[coroutine.running()]=nil
+            end)
+            entry.tasks[thread]=true
+            return thread
+        end
+        function scope:Spawn(fn,...)
+            return task.spawn(newTask(fn),...)
+        end
+        function scope:Delay(seconds,fn,...)
+            assert(type(seconds)=="number","Expected a delay in seconds")
+            return task.delay(seconds,newTask(fn),...)
+        end
+        function scope:Connect(signal,fn)
+            assert(scope:IsMounted(),"Integration is unmounted: "..integrationId)
+            assert(type(fn)=="function","Expected a signal callback")
+            local connection=signal:Connect(function(...)
+                if scope:IsMounted() then scope:Spawn(fn,...) end
+            end)
+            table.insert(entry.connections,connection)
+            return connection
+        end
+        function scope:OnCleanup(fn)
+            assert(scope:IsMounted(),"Integration is unmounted: "..integrationId)
+            assert(type(fn)=="function","Expected a cleanup callback")
+            table.insert(entry.cleanups,fn)
+        end
+        integrations[integrationId]=entry
+        table.insert(integrationOrder,entry)
+        local ok,reason=pcall(init,scope,self)
+        if not ok then
+            if entry.active then
+                detachIntegration(entry)
+                runIntegrationCleanups(entry)
+            end
+            error(reason,0)
+        end
+        if not scope:IsMounted() then return nil,"Integration was unmounted during initialization" end
+        return scope
+    end
+    function api:Unmount(integrationId)
+        local entry=integrations[integrationId]
+        if not entry then return false end
+        detachIntegration(entry)
+        runIntegrationCleanups(entry)
+        return true
+    end
+    local function cleanup(guiDestroying)
         if dead then return end
         dead=true
-        closeFloat()
-        if opts.ID and instances[opts.ID]==api then instances[opts.ID]=nil end
+        safe(closeFloat)
+        if id and instances[id]==api then instances[id]=nil end
         for _,c in ipairs(controls) do if c.Tween then c.Tween:Cancel() end end
-        for i=#state.hooks,1,-1 do safe(state.hooks[i]) end
-        release()
+        safe(release)
         for _,conn in ipairs(connections) do conn:Disconnect() end
+        if not guiDestroying then gui:Destroy() end
+        local mounted=table.clone(integrationOrder)
+        for i=#mounted,1,-1 do detachIntegration(mounted[i]) end
+        for i=#mounted,1,-1 do runIntegrationCleanups(mounted[i]) end
+        for i=#state.hooks,1,-1 do safe(state.hooks[i]) end
+        table.clear(state.hooks)
     end
-    gui.Destroying:Connect(cleanup)
+    gui.Destroying:Once(function() cleanup(true) end)
     function api:Destroy()
-        if not dead then cleanup() gui:Destroy() end
+        if dead then return end
+        cleanup()
     end
     function api:OnUnload(fn) table.insert(state.hooks,fn) end
     function api:IsDestroyed() return dead==true end
@@ -660,12 +805,14 @@ function UI.CreateWindow(opts)
             done=true
             animate(node,.14,{Position=rect(notices.Side=="Left" and -1 or 1,0,0,0)})
             task.delay(motion and .14/state.speed or 0,function()
+                if dead or gui.Parent==nil then return end
                 holder:Destroy()
                 live=live-1
                 pump()
             end)
         end
         createCaption(node,n.text,rect(1,-42,1,-4),px(6,0),nil,function()
+            if done or dead then return end
             finish()
             if n.action then safe(n.action) end
         end)
@@ -675,7 +822,7 @@ function UI.CreateWindow(opts)
         node.MouseLeave:Connect(function() paused=false end)
         local remaining=n.duration
         local function tickNotice()
-            if done or dead then return end
+            if done or dead or gui.Parent==nil then return end
             if not paused then remaining=remaining-.1 end
             if remaining<=0 then finish() return end
             if motion then line.Size=rect(remaining/n.duration,0,0,2) end
@@ -684,9 +831,9 @@ function UI.CreateWindow(opts)
         task.delay(.1,tickNotice)
     end
     function api:Notify(message,seconds,kind,action)
-        if dead or state.muted then return end
+        if dead or gui.Parent==nil or state.muted then return end
         local last=state.logs[#state.logs]
-        if last and last.text==message and os.clock()-last.at<.5 then return end
+        if last and last.text==tostring(message) and os.clock()-last.at<.5 then return end
         local n={text=tostring(message),duration=seconds or notices.Duration,kind=kind or "Info",at=os.clock(),action=action}
         bounded(state.logs,n)
         bounded(queue,n)
@@ -702,10 +849,21 @@ function UI.CreateWindow(opts)
         menuKey=key
     end
     function api:OnShortcut(key,fn,hold)
+        local pressed=false
         listen(Input.InputBegan,function(e,used)
-            if not used and not state.close and not capture and not Input:GetFocusedTextBox() and e.KeyCode==key then fn(true) end
+            if dead or gui.Parent==nil or state.loading or state.drop or used or state.close or capture
+                or textFocus() or recentTextInput() or e.KeyCode~=key then return end
+            pressed=hold==true
+            fn(true)
         end)
-        if hold then listen(Input.InputEnded,function(e) if e.KeyCode==key then fn(false) end end) end
+        if hold then
+            listen(Input.InputEnded,function(e)
+                if pressed and e.KeyCode==key then
+                    pressed=false
+                    fn(false)
+                end
+            end)
+        end
     end
     function api:Diagnostics()
         return {controls=#controls,sections=#sections,tabs=#pages,connections=#connections,
@@ -763,8 +921,9 @@ function UI.CreateWindow(opts)
         return function() stopped=true end
     end
     function api:AutoSave(name)
+        state.seq=(state.seq or 0)+1
         state.autosave=name and function()
-            state.seq=(state.seq or 0)+1
+            state.seq=state.seq+1
             local seq=state.seq
             task.delay(1,function()
                 if not dead and seq==state.seq and state.autosave then api:SaveProfile(name) end
@@ -825,19 +984,19 @@ function UI.CreateWindow(opts)
             for i,job in ipairs(stages) do
                 if dead then return end
                 label.Text=tr(job[1]).."   "..(i-1).." / "..#stages
-                game:GetService("RunService").Heartbeat:Wait()
+                task.wait()
                 if dead then return end
                 job[2]()
                 if dead then return end
                 fill.Size=UDim2.fromScale(i/#stages,1)
             end
             label.Text=lang=="ru" and "Готово   100%" or "Ready   100%"
-            game:GetService("RunService").Heartbeat:Wait()
+            task.wait()
         end
         local ok,err=pcall(prepare)
         if spin then spin:Cancel() end
         state.loading=false
-        if dead then return false end
+        if dead then return false,"Window destroyed during startup" end
         card:Destroy()
         if not ok then
             bounded(state.errors,tostring(err))
@@ -878,8 +1037,8 @@ function UI.CreateWindow(opts)
         end
         if match then match.Run() end
     end)
-    function api:Palette()
-        state.localOnly,state.filter,state.focus=nil,nil,nil
+    function api:Palette(localOnly)
+        state.localOnly,state.filter,state.focus=localOnly,nil,nil
         api:SetVisible(true)
         collapsed=false
         body.Visible=true
@@ -1355,6 +1514,13 @@ function UI.CreateWindow(opts)
                 return bind(c,initial or "",function(v) box.Text=v end,callback,tostring)
             end
             function s:Keybind(label,initial,action)
+                local function normalize(v)
+                    local key=Enum.KeyCode[v]
+                    if key==menuKey then error("Key reserved for menu: "..menuKey.Name) end
+                    assert(key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape,"Reserved key")
+                    return v
+                end
+                normalize(initial)
                 local c=item(label)
                 c.Action=action
                 local btn
@@ -1364,15 +1530,7 @@ function UI.CreateWindow(opts)
                     btn.Text=lang=="ru" and "Клавиша…" or "Press key…"
                 end)
                 table.insert(shortcuts,c)
-                return bind(c,initial,function(v) btn.Text=v end,nil,function(v)
-                    local key=Enum.KeyCode[v]
-                    if key==menuKey and not opts.Key and key==Enum.KeyCode.K then
-                        menuKey=Enum.KeyCode.RightShift
-                    end
-                    assert(key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape
-                        and key~=menuKey,"Reserved key")
-                    return v
-                end)
+                return bind(c,initial,function(v) btn.Text=v end,nil,normalize)
             end
             function s:ColorPicker(label,initial,callback)
                 local c=item(label)
@@ -1795,7 +1953,7 @@ function UI.CreateWindow(opts)
         return page
     end
     translate()
-    api:SetTheme(opts.Theme or "Iris")
+    api:SetTheme(initialTheme)
     if opts.Accent then api:SetAccent(opts.Accent) end
     return api
 end
@@ -1824,7 +1982,7 @@ function UI.Demo()
         ["Saved in memory until the window closes"]="Сохраняется в памяти до закрытия окна",
         ["Live preview"]="Обновить подпись",["Back to Design"]="К оформлению"
     }
-    local w=UI.CreateWindow({Title="NineUI    /    0.5",Translations=ru,DeferOpen=true})
+    local w=UI.CreateWindow({Title="NineUI    /    "..UI.Version,Translations=ru,DeferOpen=true})
     local main=w:Tab("Design")
     local a=main:Section("Palette")
     a:Dropdown("Language",{"Русский","English"},"Русский",function(v)
@@ -1949,15 +2107,11 @@ function UI.Demo()
         n:Dropdown("Position",{"Bottom","Top"},"Bottom",function(v) w:SetNotifications({Vertical=v}) end)
         n:Slider("Limit",1,6,1,3,function(v) w:SetNotifications({Limit=v}) end)
         n:Slider("Duration",1,10,1,3,function(v) w:SetNotifications({Duration=v}) end)
-        n:Button("Test",function() w:Notify("NineUI  /  0.5.0",nil,"Success") end)
+        n:Button("Test",function() w:Notify("NineUI  /  "..UI.Version,nil,"Success") end)
     end)
     main:Select()
     w:Start()
     return w
 end
 
-if script and script:IsA("LocalScript") then
-    local demo=UI.Demo()
-    script.Destroying:Connect(function() demo:Destroy() end)
-end
 return UI
