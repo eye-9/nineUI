@@ -200,6 +200,7 @@ function UI.CreateWindow(opts)
     local body=block("Frame",win,rect(1,-24,1,-62),px(12,44))
     local tabs=scroll(body,rect(0.58,-6,0,36),px(0,0),true)
     stack(tabs,true,5)
+    tabs.ClipsDescendants=true
     local search=block("TextBox",body,rect(.42,-42,0,31),rect(.58,0,0,0),field,6)
     search.PlaceholderText="Search all tabs"
     search.ClearTextOnFocus=false
@@ -207,6 +208,17 @@ function UI.CreateWindow(opts)
     search.TextColor3=ink
     search.TextSize=13
     search.Font=Enum.Font.Gotham
+    search.Visible=false
+    local searchOpen=false
+    local layout
+    local searchButton=caption(body,"⌕",px(34,31),rect(1,-74,0,0),field,function()
+        searchOpen=not searchOpen
+        search.Visible=searchOpen
+        if not searchOpen then search.Text="" search:ReleaseFocus() end
+        layout()
+        if searchOpen then search:CaptureFocus() end
+    end)
+    searchButton.TextSize=22
     local cols={}
     for i=1,3 do
         cols[i]=scroll(body,px(0,0),px(0,46))
@@ -303,14 +315,14 @@ function UI.CreateWindow(opts)
         refresh()
     end)
     search:GetPropertyChangedSignal("Text"):Connect(function() if search.Text~="" then api:BuildAll() end schedule() end)
-    local function layout()
+    layout=function()
         local v=root.AbsoluteSize / scale
         if v.X<1 or v.Y<1 then return end
         local a,b=math.min(w,math.max(1,v.X-12)),math.min(h,math.max(1,v.Y-12))
         local sw=math.min(230,math.floor(a*.36))
-        tabs.Size=rect(1,-sw-52,0,36)
+        tabs.Size=rect(1,searchOpen and -sw-92 or -84,0,31)
         search.Size=px(sw,31)
-        search.Position=rect(1,-sw-42,0,0)
+        search.Position=rect(1,-sw-82,0,0)
         if collapsed then b=44 end
         x=math.clamp(x or (v.X-a)/2,0,v.X-a)
         y=math.clamp(y or (v.Y-b)/2,0,math.max(0,v.Y-b))
@@ -1038,6 +1050,9 @@ function UI.CreateWindow(opts)
         if match then match.Run() end
     end)
     function api:Palette(localOnly)
+        searchOpen=true
+        search.Visible=true
+        layout()
         state.localOnly,state.filter,state.focus=localOnly,nil,nil
         api:SetVisible(true)
         collapsed=false
