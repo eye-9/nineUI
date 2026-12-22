@@ -1,11 +1,12 @@
--- NineUI 0.6.5 | Client ModuleScript
+-- NineUI 0.6.6 | Client ModuleScript
 local Input = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.5",
-    ReleaseNotes="• Added section shapes and full-width cards.\n• Added animated search and optional notification sounds.\n• Added editable dropdown options and clearable keybinds."
+    Version="0.6.6",
+    ReleaseNotes="• Added a settings page, theme preview, and high-contrast themes.\n• Improved keyboard navigation, keybinds, and config validation.\n• Added sortable tables, event logs, and safer cleanup."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -14,6 +15,18 @@ local function sharedEnvironment()
 end
 function UI.IsDynamic()
     return script==nil or sharedEnvironment()~=nil
+end
+function UI.GetCapabilities()
+    local ok,httpGet=pcall(function() return game.HttpGet end)
+    return {
+        http=ok and type(httpGet)=="function",
+        dynamicCode=type(loadstring)=="function",
+        sharedEnvironment=sharedEnvironment()~=nil,
+        fileRead=type(readfile)=="function",
+        fileWrite=type(writefile)=="function",
+        drawing=type(Drawing)=="table" and type(Drawing.new)=="function",
+        fpsCap=type(setfpscap)=="function",
+    }
 end
 function UI.Load(url)
     assert(type(url)=="string" and url~="","Expected a NineUI URL")
@@ -46,6 +59,7 @@ local function block(class,parent,size,pos,color,radius)
     local obj=make(class,parent,{Size=size,Position=pos or px(0,0),BorderSizePixel=0,
         BackgroundColor3=color or base,BackgroundTransparency=color and 0 or 1})
     if radius then make("UICorner",obj,{CornerRadius=UDim.new(0,radius)}) end
+    if class=="TextBox" then obj.Selectable=true end
     return obj
 end
 local function caption(parent,title,size,pos,color,fn)
@@ -55,7 +69,12 @@ local function caption(parent,title,size,pos,color,fn)
     obj.Font=Enum.Font.GothamMedium
     obj.TextSize=13
     obj.TextTruncate=Enum.TextTruncate.AtEnd
-    if fn then obj.Activated:Connect(fn) else obj.TextXAlignment=Enum.TextXAlignment.Left end
+    if fn then
+        obj.Selectable=true
+        obj.Activated:Connect(fn)
+    else
+        obj.TextXAlignment=Enum.TextXAlignment.Left
+    end
     return obj
 end
 local function stack(parent,horizontal,gap)
@@ -82,14 +101,17 @@ local themes={
     Amethyst={"130F1C","251934","3E2956","CB91FF"},
     Iris={"111217","1C1E25","2A2D37","B5A3FF"},
     Carbon={"101010","1D1D1D","303030","EEEEEE"},
+    Graphite={"101318","1B2028","29313B","9CC4E8"},
     Lagoon={"071718","11292A","203F40","68E5CC"},
     Ember={"1A1213","291E20","403034","FFAC84"},
-    Arctic={"0C1523","14253A","243B57","8FCBFF"}
+    Arctic={"0C1523","14253A","243B57","8FCBFF"},
+    ContrastDark={"000000","111111","262626","FFFF00"},
+    ContrastLight={"FFFFFF","F5F5F5","DEDEDE","003B99"}
 }
 local function foreground(v)
     return v.R*.299+v.G*.587+v.B*.114>.56 and rgb(15,16,20) or ink
 end
-UI.Themes={"Iris","Lagoon","Ember","Arctic","Carbon","Crimson","Midnight","Sakura","Toxic","Gold","OLED","Ocean","Snow","Espresso","Amethyst"}
+UI.Themes={"Iris","Lagoon","Ember","Arctic","Carbon","Crimson","Midnight","Sakura","Toxic","Gold","OLED","Ocean","Snow","Espresso","Amethyst","Graphite","ContrastDark","ContrastLight"}
 local instances={}
 function UI.CreateWindow(opts)
     opts=opts or {}
@@ -110,7 +132,7 @@ function UI.CreateWindow(opts)
     end
     local menuKey=opts.Key or Enum.KeyCode.K
     local lang=opts.Language or "ru"
-    local words=opts.Translations or {}
+    local words=table.clone(opts.Translations or {})
     local function tr(k)
         return lang=="ru" and words[k] or k
     end
@@ -141,6 +163,7 @@ function UI.CreateWindow(opts)
         return obj
     end
     local shortcuts,capture={},nil
+    local heldShortcuts={}
     local motion=opts.Animations~=false
     local compact=opts.Compact~=false
     local capacity=math.clamp(math.floor(opts.Columns or 3),1,3)
@@ -165,11 +188,15 @@ function UI.CreateWindow(opts)
     mark.ZIndex=6
     local pages,sections,controls,connections={},{},{},{}
     local active,drag,pointer,dead
-    local state={undo={},redo={},hooks={},logs={},errors={},changes={},recent={},saved={},started=os.clock(),style="Modern",performance="Balanced"}
+    local state={undo={},redo={},hooks={},logs={},errors={},changes={},recent={},saved={},started=os.clock(),style="Modern",performance="Balanced",geometry={}}
     state.speed=math.clamp(opts.AnimationSpeed or 1,.5,2)
+    local activeAnimations={}
     local function animate(obj,duration,props)
         if motion then
-            Tween:Create(obj,TweenInfo.new(duration/state.speed,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),props):Play()
+            local tween=Tween:Create(obj,TweenInfo.new(duration/state.speed,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),props)
+            activeAnimations[tween]={object=obj,properties=props}
+            tween.Completed:Once(function() activeAnimations[tween]=nil end)
+            tween:Play()
         else
             for k,v in pairs(props) do obj[k]=v end
         end
@@ -177,7 +204,10 @@ function UI.CreateWindow(opts)
     function api:SetAnimationSpeed(v) state.speed=math.clamp(v,.5,2) end
     function api:SetBorder(color,width)
         border.Color=color
-        if width then border.Thickness=math.clamp(width,0,5) end
+        if width then
+            border.Thickness=math.clamp(width,0,5)
+            state.geometry.border=nil
+        end
     end
     local function bounded(t,v)
         table.insert(t,v)
@@ -189,7 +219,11 @@ function UI.CreateWindow(opts)
     end
     local function closeFloat()
         local last=state.close
-        state.close,state.modal,state.nav=nil,nil,nil
+        local layer=state.popupLayer
+        if layer and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(layer) then
+            GuiService.SelectedObject=nil
+        end
+        state.close,state.modal,state.nav,state.popupLayer=nil,nil,nil,nil
         if last then last() end
         tip.Visible=false
     end
@@ -244,9 +278,9 @@ function UI.CreateWindow(opts)
     searchButton.ZIndex=20
     search.ZIndex=20
     local lens=block("Frame",searchButton,px(12,12),px(9,7),nil,6)
-    make("UIStroke",lens,{Color=ink,Thickness=1.5})
-    local handle=block("Frame",searchButton,px(7,2),px(19,19),ink,1)
-    handle.Rotation=45
+    local lensStroke=make("UIStroke",lens,{Color=ink,Thickness=1.5})
+    local lensHandle=block("Frame",searchButton,px(7,2),px(19,19),ink,1)
+    lensHandle.Rotation=45
     local content=scroll(body,rect(1,0,1,-46),px(0,46))
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
     content.VerticalScrollBarPosition=Enum.VerticalScrollBarPosition.Right
@@ -322,7 +356,7 @@ function UI.CreateWindow(opts)
         for _,p in ipairs(pages) do
             local selected=p==active and not global
             p.Button.BackgroundColor3=selected and accent or palette[2]
-            p.Button.TextColor3=selected and foreground(accent) or ink
+            p.Button.TextColor3=selected and foreground(accent) or foreground(palette[2])
         end
         local n,columnCount=0,0
         for _,s in ipairs(sections) do
@@ -557,14 +591,65 @@ function UI.CreateWindow(opts)
         return update
     end
 
-    listen(Input.InputEnded,function(e) if e==pointer or (pointer and e.UserInputType==Enum.UserInputType.MouseButton1 and pointer.UserInputType==e.UserInputType) then release(true) end end)
-    listen(Input.WindowFocusReleased,release)
+    local function releaseHeldKeybinds(key)
+        for _,control in ipairs(shortcuts) do
+            if control.Pressed and (not key or control.Pressed==key) then
+                local released=control.Pressed
+                control.Pressed=nil
+                if control.Action then task.spawn(safe,control.Action,false,released) end
+            end
+        end
+    end
+    listen(Input.InputEnded,function(e)
+        if e==pointer or (pointer and e.UserInputType==Enum.UserInputType.MouseButton1 and pointer.UserInputType==e.UserInputType) then release(true) end
+        releaseHeldKeybinds(e.KeyCode)
+    end)
+    listen(Input.WindowFocusReleased,function()
+        release()
+        releaseHeldKeybinds()
+    end)
     function api:SetVisible(value)
         release()
         if capture then capture.Paint() capture=nil end
         closeFloat()
         win.Visible=value
+        if not value and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(win) then
+            GuiService.SelectedObject=nil
+        end
         tip.Visible=false
+    end
+    local function selectNextControl(backward,container)
+        container=container or win
+        local choices={}
+        for _,object in ipairs(container:GetDescendants()) do
+            if (object:IsA("GuiButton") or object:IsA("TextBox")) and object.Selectable then
+                local visible=true
+                local node=object
+                while node and node~=container do
+                    if node:IsA("GuiObject") and not node.Visible then visible=false; break end
+                    node=node.Parent
+                end
+                if visible and node==container then table.insert(choices,object) end
+            end
+        end
+        if #choices==0 then return end
+        local current=table.find(choices,GuiService.SelectedObject)
+        local index
+        if current then
+            index=((current-1+(backward and -1 or 1)) % #choices)+1
+        else
+            index=backward and #choices or 1
+        end
+        local selected=choices[index]
+        GuiService.SelectedObject=selected
+        if selected:IsDescendantOf(content) then
+            local top=selected.AbsolutePosition.Y-content.AbsolutePosition.Y
+            local bottom=top+selected.AbsoluteSize.Y
+            local delta=top<0 and top or (bottom>content.AbsoluteSize.Y and bottom-content.AbsoluteSize.Y or 0)
+            if delta~=0 then
+                content.CanvasPosition=Vector2.new(content.CanvasPosition.X,math.max(0,content.CanvasPosition.Y+delta))
+            end
+        end
     end
     listen(Input.InputBegan,function(e,used)
         if dead or gui.Parent==nil then return end
@@ -574,11 +659,25 @@ function UI.CreateWindow(opts)
             return
         end
         if state.close then
-            if e.KeyCode==Enum.KeyCode.Escape then closeFloat()
-            elseif state.nav then state.nav(e.KeyCode) end
+            if e.KeyCode==Enum.KeyCode.Escape then
+                closeFloat()
+            elseif not used and e.KeyCode==Enum.KeyCode.Tab and state.popupLayer then
+                local focused=Input:GetFocusedTextBox()
+                if focused and focused:IsDescendantOf(state.popupLayer) then focused:ReleaseFocus() end
+                local backward=Input:IsKeyDown(Enum.KeyCode.LeftShift) or Input:IsKeyDown(Enum.KeyCode.RightShift)
+                selectNextControl(backward,state.popupLayer)
+            elseif state.nav then
+                state.nav(e.KeyCode)
+            end
             return
         end
         local focused=textFocus()
+        if not used and e.KeyCode==Enum.KeyCode.Tab and win.Visible and not collapsed and not state.close then
+            if focused then focused:ReleaseFocus() end
+            local backward=Input:IsKeyDown(Enum.KeyCode.LeftShift) or Input:IsKeyDown(Enum.KeyCode.RightShift)
+            selectNextControl(backward)
+            return
+        end
         if focused then
             if focused==search and e.KeyCode==Enum.KeyCode.Escape then search.Text="" search:ReleaseFocus() end
             return
@@ -589,7 +688,7 @@ function UI.CreateWindow(opts)
             local c=capture
             capture=nil
             if key==menuKey then
-                api:Notify("Key reserved for menu: "..menuKey.Name,2,"Warning")
+                api:Notify((lang=="ru" and "Клавиша меню: " or "Menu key: ")..menuKey.Name,2,"Warning")
             elseif key==Enum.KeyCode.Backspace then
                 c:Set("None")
             elseif key~=Enum.KeyCode.Escape and key~=Enum.KeyCode.Unknown then
@@ -607,6 +706,10 @@ function UI.CreateWindow(opts)
         end
         if Input:IsKeyDown(Enum.KeyCode.LeftControl) or Input:IsKeyDown(Enum.KeyCode.RightControl) then
             if key==Enum.KeyCode.K or key==Enum.KeyCode.F then api:Palette(key==Enum.KeyCode.F)
+            elseif win.Visible and (key==Enum.KeyCode.PageUp or key==Enum.KeyCode.PageDown) and #pages>0 then
+                local current=table.find(pages,active) or 1
+                local direction=key==Enum.KeyCode.PageUp and -1 or 1
+                pages[((current-1+direction)%#pages)+1]:Select()
             elseif win.Visible and key==Enum.KeyCode.Z then api:Undo()
             elseif win.Visible and key==Enum.KeyCode.Y then api:Redo()
             elseif win.Visible and key==Enum.KeyCode.S then api:SaveProfile(state.profile or "01") end
@@ -627,7 +730,16 @@ function UI.CreateWindow(opts)
             return
         end
         for _,c in ipairs(shortcuts) do
-            if c.Action and key.Name==c:Get() then task.spawn(c.Action,key) end
+            if c.Action and key.Name==c:Get() then
+                if c.Hold then
+                    if not c.Pressed then
+                        c.Pressed=key
+                        task.spawn(safe,c.Action,true,key)
+                    end
+                else
+                    task.spawn(safe,c.Action,key)
+                end
+            end
         end
     end)
     caption(win,"−",px(34,28),rect(1,-82,0,8),panel,function()
@@ -640,8 +752,9 @@ function UI.CreateWindow(opts)
     local function detachIntegration(entry)
         entry.active=false
         integrations[entry.id]=nil
-        table.remove(integrationOrder,table.find(integrationOrder,entry))
-        for _,connection in ipairs(entry.connections) do connection:Disconnect() end
+        local index=table.find(integrationOrder,entry)
+        if index then table.remove(integrationOrder,index) end
+        for _,connection in ipairs(entry.connections) do safe(connection.Disconnect,connection) end
         local current=coroutine.running()
         for thread in pairs(entry.tasks) do
             -- A task may unload its own window. Let that call finish.
@@ -718,11 +831,16 @@ function UI.CreateWindow(opts)
     local function cleanup(guiDestroying)
         if dead then return end
         dead=true
+        releaseHeldKeybinds()
+        for _,releaseShortcut in ipairs(heldShortcuts) do safe(releaseShortcut) end
+        table.clear(heldShortcuts)
         safe(closeFloat)
         if id and instances[id]==api then instances[id]=nil end
-        for _,c in ipairs(controls) do if c.Tween then c.Tween:Cancel() end end
+        for _,c in ipairs(controls) do if c.Tween then safe(c.Tween.Cancel,c.Tween) end end
+        for tween in pairs(table.clone(activeAnimations)) do safe(tween.Cancel,tween) end
+        table.clear(activeAnimations)
         safe(release)
-        for _,conn in ipairs(connections) do conn:Disconnect() end
+        for _,conn in ipairs(connections) do safe(conn.Disconnect,conn) end
         if not guiDestroying then gui:Destroy() end
         local mounted=table.clone(integrationOrder)
         for i=#mounted,1,-1 do detachIntegration(mounted[i]) end
@@ -735,11 +853,16 @@ function UI.CreateWindow(opts)
         if dead then return end
         cleanup()
     end
-    function api:OnUnload(fn) table.insert(state.hooks,fn) end
+    function api:OnUnload(fn)
+        assert(not dead,"Window unavailable")
+        assert(type(fn)=="function","Expected an unload callback")
+        table.insert(state.hooks,fn)
+    end
     function api:IsDestroyed() return dead==true end
     local function popup(anchor,width,height,onClose)
         closeFloat()
         local layer=createBlock("TextButton",root,UDim2.fromScale(1,1),nil,base)
+        state.popupLayer=layer
         layer.Text=""
         layer.AutoButtonColor=false
         layer.BackgroundTransparency=anchor and 1 or .35
@@ -825,10 +948,13 @@ function UI.CreateWindow(opts)
         for obj,i in pairs(surfaces) do if obj:IsA("TextBox") then obj.TextColor3=foreground(palette[i]) end end
         for _,c in ipairs(controls) do if c.Alpha then c.Paint() end end
         search.TextColor3=foreground(palette[3])
+        lensStroke.Color=foreground(palette[3])
+        lensHandle.BackgroundColor3=foreground(palette[3])
         api:SetAccent(Color3.fromHex(t[4]))
         refresh()
     end
     function api:SetCompact(enabled)
+        state.geometry.gap=nil
         compact=enabled
         for _,s in ipairs(sections) do s.Stack.Padding=UDim.new(0,compact and 3 or 9) end
     end
@@ -838,11 +964,27 @@ function UI.CreateWindow(opts)
     end
     function api:SetAnimations(enabled)
         motion=enabled
-        if not motion and searchTween then
-            searchTween:Cancel()
-            searchTween=nil
-            search.Visible=searchOpen
-            layout()
+        if not motion then
+            if searchTween then
+                searchTween:Cancel()
+                searchTween=nil
+                search.Visible=searchOpen
+                layout()
+            end
+            for tween,entry in pairs(table.clone(activeAnimations)) do
+                safe(tween.Cancel,tween)
+                activeAnimations[tween]=nil
+                pcall(function()
+                    for key,value in pairs(entry.properties) do entry.object[key]=value end
+                end)
+            end
+            for _,control in ipairs(controls) do
+                if control.Tween then
+                    safe(control.Tween.Cancel,control.Tween)
+                    control.Tween=nil
+                    if control.Paint then safe(control.Paint) end
+                end
+            end
         end
     end
     function api:SetSize(width,height)
@@ -944,20 +1086,76 @@ function UI.CreateWindow(opts)
             if dead or gui.Parent==nil or state.loading or state.drop or used or state.close or capture
                 or textFocus() or recentTextInput() or e.KeyCode~=key then return end
             pressed=hold==true
-            fn(true)
+            safe(fn,true)
         end)
         if hold then
-            listen(Input.InputEnded,function(e)
-                if pressed and e.KeyCode==key then
+            local function releaseShortcut()
+                if pressed then
                     pressed=false
-                    fn(false)
+                    safe(fn,false)
                 end
+            end
+            table.insert(heldShortcuts,releaseShortcut)
+            listen(Input.InputEnded,function(e)
+                if e.KeyCode==key then releaseShortcut() end
             end)
+            listen(Input.WindowFocusReleased,releaseShortcut)
         end
     end
     function api:Diagnostics()
-        return {controls=#controls,sections=#sections,tabs=#pages,connections=#connections,
-            uptime=os.clock()-state.started,changes=state.changes,errors=state.errors,notifications=state.logs}
+        local activeConnections,activeTasks=0,0
+        local mounted={}
+        for _,connection in ipairs(connections) do
+            if connection.Connected then activeConnections=activeConnections+1 end
+        end
+        for id,entry in pairs(integrations) do
+            table.insert(mounted,id)
+            for _,connection in ipairs(entry.connections) do
+                if connection.Connected then activeConnections=activeConnections+1 end
+            end
+            for thread in pairs(entry.tasks) do
+                if coroutine.status(thread)~="dead" then activeTasks=activeTasks+1 end
+            end
+        end
+        table.sort(mounted)
+        return {controls=#controls,sections=#sections,tabs=#pages,connections=activeConnections,
+            tasks=activeTasks,integrations=mounted,uptime=os.clock()-state.started,
+            changes=state.changes,errors=state.errors,notifications=state.logs}
+    end
+    function api:ShowDiagnostics()
+        local d=self:Diagnostics()
+        local environment=UI.GetCapabilities()
+        local unavailable={}
+        for name,available in pairs(environment) do
+            if not available then table.insert(unavailable,name) end
+        end
+        table.sort(unavailable)
+        local format=lang=="ru" and "Вкладки: %d  Разделы: %d  Элементы: %d\nСоединения: %d  Ошибки: %d\nНедоступные API: %s"
+            or "Tabs: %d  Sections: %d  Controls: %d\nConnections: %d  Errors: %d\nUnavailable APIs: %s"
+        local text=string.format(format,tonumber(d.tabs) or 0,tonumber(d.sections) or 0,tonumber(d.controls) or 0,
+            tonumber(d.connections) or 0,#d.errors,#unavailable>0 and table.concat(unavailable,", ") or (lang=="ru" and "нет" or "none"))
+        text=text.."\n"..(lang=="ru" and "Задачи: " or "Tasks: ")..tostring(d.tasks)
+            ..(lang=="ru" and "  Интеграции: " or "  Integrations: ")
+            ..(#d.integrations>0 and table.concat(d.integrations,", ") or (lang=="ru" and "нет" or "none"))
+        if #d.errors>0 then
+            text=text.."\n\n"..(lang=="ru" and "Последние ошибки" or "Recent errors")
+            for i=math.max(1,#d.errors-4),#d.errors do
+                text=text.."\n• "..tostring(d.errors[i]):gsub("[\r\n]+"," "):sub(1,240)
+            end
+        end
+        local box=popup(nil,480,330)
+        state.modal=true
+        local title=createCaption(box,lang=="ru" and "Диагностика" or "Diagnostics",rect(1,-36,0,32),px(18,12))
+        title.TextSize=17
+        title.TextColor3=foreground(palette[2])
+        local details=scroll(box,rect(1,-36,1,-108),px(18,52))
+        local label=createCaption(details,text,rect(1,-10,0,0),px(0,0))
+        label.AutomaticSize=Enum.AutomaticSize.Y
+        label.TextWrapped=true
+        label.TextTruncate=Enum.TextTruncate.None
+        label.TextYAlignment=Enum.TextYAlignment.Top
+        label.TextColor3=foreground(palette[2])
+        createCaption(box,lang=="ru" and "Закрыть" or "Close",rect(1,-36,0,34),rect(0,18,1,-48),field,closeFloat)
     end
     local function replay(from,to,index)
         local change=table.remove(from)
@@ -987,6 +1185,10 @@ function UI.CreateWindow(opts)
     function api:SetStyle(name)
         local spec=assert(({Modern={8,13,5},Classic={1,13,4},Minimal={4,13,3},Compact={4,12,1},Soft={12,14,9}})[name])
         state.style=name
+        state.geometry.radius=nil
+        state.geometry.text=nil
+        state.geometry.gap=nil
+        state.titleSize=nil
         for obj in pairs(surfaces) do
             local corner=obj:FindFirstChildOfClass("UICorner")
             if corner then corner.CornerRadius=UDim.new(0,corner:GetAttribute("NineUISectionShape") or spec[1]) end
@@ -997,7 +1199,7 @@ function UI.CreateWindow(opts)
     end
     function api:SetPerformance(name)
         state.performance=name
-        if name=="Potato" then motion=false end
+        if name=="Potato" then api:SetAnimations(false) end
         state.interval=({Quality=.1,Balanced=.25,Potato=1})[name]
     end
     function api:Every(fn)
@@ -1147,7 +1349,9 @@ function UI.CreateWindow(opts)
         layout()
     end
     function api:SetFont(name)
-        face=Enum.Font[name]
+        local font=Enum.Font[name]
+        assert(font,"Unknown font")
+        face=font
         for obj in pairs(fonts) do obj.Font=face end
         refresh()
     end
@@ -1170,9 +1374,12 @@ function UI.CreateWindow(opts)
     local gradient=make("UIGradient",stripe,{})
     stripe.Visible=false
     function api:Gradient(enabled,a,b,angle)
+        assert(typeof(a)=="Color3" and typeof(b)=="Color3","Expected gradient colors")
+        assert(type(angle)=="number","Expected gradient angle")
         gradient.Color=ColorSequence.new(a,b)
         gradient.Rotation=angle
         stripe.Visible=enabled
+        state.gradient={enabled=enabled==true,start=a:ToHex(),finish=b:ToHex(),angle=angle}
     end
     function api:Surface(index,color)
         palette[index]=color
@@ -1184,6 +1391,10 @@ function UI.CreateWindow(opts)
         end
         if index==2 then
             for obj in pairs(fonts) do if not surfaces[obj] then obj.TextColor3=foreground(color) end end
+        elseif index==3 then
+            search.TextColor3=foreground(color)
+            lensStroke.Color=foreground(color)
+            lensHandle.BackgroundColor3=foreground(color)
         end
         api:SetAccent(accent)
         refresh()
@@ -1200,12 +1411,41 @@ function UI.CreateWindow(opts)
         api:SetTheme(name)
         return function() api:SetTheme(old) api:ApplyPalette(colors) end
     end
+    function api:PreviewThemeWithConfirmation(name)
+        closeFloat()
+        local revert=self:PreviewTheme(name)
+        local accepted=false
+        local box=popup(nil,424,202,function()
+            if not accepted and not dead then revert() end
+            if state.settingsRefresh and not dead then state.settingsRefresh() end
+        end)
+        state.modal=true
+        local title=createCaption(box,lang=="ru" and "Предпросмотр темы" or "Theme preview",rect(1,-36,0,32),px(18,12))
+        title.TextSize=17
+        title.TextColor3=foreground(palette[2])
+        local info=createCaption(box,lang=="ru" and "Сохранить эту тему?" or "Keep this theme?",rect(1,-36,0,80),px(18,45))
+        info.TextWrapped=true
+        info.TextColor3=foreground(palette[2])
+        createCaption(box,lang=="ru" and "Отменить" or "Revert",rect(.5,-24,0,34),px(16,151),field,closeFloat)
+        createCaption(box,lang=="ru" and "Сохранить" or "Keep",rect(.5,-24,0,34),rect(.5,8,0,151),field,function()
+            accepted=true
+            closeFloat()
+        end)
+    end
     function api:SetGeometry(spec)
+        for key,value in pairs(spec) do
+            if key=="gap" or key=="radius" or key=="text" or key=="stripe" or key=="opacity" or key=="border" then
+                assert(type(value)=="number" and value==value and math.abs(value)<math.huge,"Invalid geometry value: "..key)
+            end
+        end
+        for _,key in ipairs({"gap","radius","text","stripe","opacity","border"}) do
+            if spec[key]~=nil then state.geometry[key]=spec[key] end
+        end
         if spec.gap then for _,s in ipairs(sections) do s.Stack.Padding=UDim.new(0,spec.gap) end end
         if spec.radius then
             for obj in pairs(surfaces) do
                 local corner=obj:FindFirstChildOfClass("UICorner")
-                if corner then corner.CornerRadius=UDim.new(0,spec.radius) end
+                if corner then corner.CornerRadius=UDim.new(0,corner:GetAttribute("NineUISectionShape") or spec.radius) end
             end
         end
         if spec.text then for obj in pairs(fonts) do obj.TextSize=spec.text end end
@@ -1257,9 +1497,16 @@ function UI.CreateWindow(opts)
     function api:Export()
         api:BuildAll()
         local data={borderWidth=border.Thickness,borderColor=border.Color:ToHex(),notifications=notices,tabOrder={},speed=state.speed,opacity={},style=state.style,position={x,y},layout={},colors={palette[1]:ToHex(),palette[2]:ToHex(),palette[3]:ToHex()},language=lang,scale=scale,schema=1,theme=theme,accent=accent:ToHex(),compact=compact,
-            motion=motion,columns=capacity,width=w,height=h,values={},favorites={}}
+            motion=motion,columns=capacity,width=w,height=h,values={},favorites={},font=face.Name,
+            geometry=table.clone(state.geometry),gradient=state.gradient,performance=state.performance,
+            locked=state.lock==true,muted=state.muted==true,menuKey=menuKey.Name,
+            watermark={enabled=mark.Visible,text=mark.Text,
+                color=mark.TextColor3:ToHex(),opacity=1-mark.BackgroundTransparency,
+                fontSize=mark.TextSize,width=mark.Size.X.Offset,
+                position={mark.Position.X.Scale,mark.Position.X.Offset,mark.Position.Y.Scale,mark.Position.Y.Offset},
+                anchor={mark.AnchorPoint.X,mark.AnchorPoint.Y}}}
         for _,c in ipairs(controls) do
-            if c.Alpha then data.opacity[c.ID]=c.Alpha end
+            if c.Alpha and not c.Skip then data.opacity[c.ID]=c.Alpha end
             if c.Favorite then data.favorites[c.ID]=true end
             if c.Get and not c.Skip then
                 assert(data.values[c.ID]==nil,"Duplicate id "..c.ID)
@@ -1274,47 +1521,182 @@ function UI.CreateWindow(opts)
     function api:Import(raw,silent)
         api:BuildAll()
         local d=JSON:JSONDecode(raw)
-        assert(d.schema==1 and themes[d.theme] and type(d.values)=="table" and type(d.favorites)=="table")
-        assert(type(d.motion)=="boolean" and type(d.compact)=="boolean")
-        assert(type(d.columns)=="number" and type(d.width)=="number" and type(d.height)=="number")
-        local tint=Color3.fromHex(d.accent)
+        assert(type(d)=="table" and d.schema==1 and themes[d.theme] and type(d.values)=="table" and type(d.favorites)=="table","Invalid config")
+        assert(type(d.motion)=="boolean" and type(d.compact)=="boolean","Invalid config flags")
+        local function number(value,name,minimum,maximum)
+            assert(type(value)=="number" and value==value and value>=minimum and value<=maximum,"Invalid "..name)
+            return value
+        end
+        local function hex(value,name)
+            assert(type(value)=="string" and value:match("^%x%x%x%x%x%x$"),"Invalid "..name)
+            return Color3.fromHex(value)
+        end
+        number(d.columns,"columns",1,3)
+        assert(d.columns%1==0,"Invalid columns")
+        number(d.width,"width",1,10000)
+        number(d.height,"height",1,10000)
+        if d.scale~=nil then number(d.scale,"scale",.1,10) end
+        if d.speed~=nil then number(d.speed,"speed",.1,10) end
+        assert(d.language==nil or d.language=="en" or d.language=="ru","Invalid language")
+        local styles={Modern=true,Classic=true,Minimal=true,Compact=true,Soft=true}
+        assert(d.style==nil or styles[d.style],"Invalid style")
+        assert(d.font==nil or (type(d.font)=="string" and Enum.Font[d.font]),"Invalid font")
+        local performances={Quality=true,Balanced=true,Potato=true}
+        assert(d.performance==nil or performances[d.performance],"Invalid performance")
+        assert(d.locked==nil or type(d.locked)=="boolean","Invalid layout lock")
+        assert(d.muted==nil or type(d.muted)=="boolean","Invalid mute setting")
+        local tint=hex(d.accent,"accent")
+        local decodedColors
+        if d.colors~=nil then
+            assert(type(d.colors)=="table","Invalid colors")
+            decodedColors={}
+            for i=1,3 do decodedColors[i]=hex(d.colors[i],"color") end
+        end
+        local borderColor=d.borderColor and hex(d.borderColor,"border color")
+        if d.borderWidth~=nil then number(d.borderWidth,"border width",0,100) end
+        if d.position~=nil then
+            assert(type(d.position)=="table","Invalid position")
+            if d.position[1]~=nil then number(d.position[1],"position x",-100000,100000) end
+            if d.position[2]~=nil then number(d.position[2],"position y",-100000,100000) end
+        end
+        if d.geometry~=nil then
+            assert(type(d.geometry)=="table","Invalid geometry")
+            local ranges={gap={0,100},radius={0,100},text={1,100},stripe={0,100},opacity={0,1},border={0,100}}
+            for key,range in pairs(ranges) do
+                if d.geometry[key]~=nil then number(d.geometry[key],key,range[1],range[2]) end
+            end
+        end
+        local gradientColors
+        if d.gradient~=nil then
+            assert(type(d.gradient)=="table" and type(d.gradient.enabled)=="boolean","Invalid gradient")
+            gradientColors={hex(d.gradient.start,"gradient start"),hex(d.gradient.finish,"gradient finish")}
+            number(d.gradient.angle,"gradient angle",-3600,3600)
+        end
+        local watermarkColor
+        if d.watermark~=nil then
+            local markData=d.watermark
+            assert(type(markData)=="table" and type(markData.enabled)=="boolean" and type(markData.text)=="string","Invalid watermark")
+            if markData.color~=nil then watermarkColor=hex(markData.color,"watermark color") end
+            if markData.opacity~=nil then number(markData.opacity,"watermark opacity",0,1) end
+            if markData.fontSize~=nil then number(markData.fontSize,"watermark font size",1,100) end
+            if markData.width~=nil then number(markData.width,"watermark width",0,10000) end
+            if markData.position~=nil then
+                assert(type(markData.position)=="table","Invalid watermark position")
+                for i=1,4 do number(markData.position[i],"watermark position",-100000,100000) end
+            end
+            if markData.anchor~=nil then
+                assert(type(markData.anchor)=="table","Invalid watermark anchor")
+                for i=1,2 do number(markData.anchor[i],"watermark anchor",-1000,1000) end
+            end
+        end
+        if d.notifications~=nil then
+            assert(type(d.notifications)=="table","Invalid notifications")
+            local n=d.notifications
+            assert(n.Side==nil or n.Side=="Left" or n.Side=="Right","Invalid notification side")
+            assert(n.Vertical==nil or n.Vertical=="Top" or n.Vertical=="Bottom","Invalid notification position")
+            if n.Limit~=nil then number(n.Limit,"notification limit",1,6) end
+            if n.Duration~=nil then number(n.Duration,"notification duration",-100000,100000) end
+            if n.Margin~=nil then number(n.Margin,"notification margin",0,1000) end
+            if n.Width~=nil then number(n.Width,"notification width",1,5000) end
+            if n.SoundVolume~=nil then number(n.SoundVolume,"sound volume",-100000,100000) end
+            assert(n.SoundEnabled==nil or type(n.SoundEnabled)=="boolean","Invalid sound setting")
+            assert(n.SoundId==nil or type(n.SoundId)=="string","Invalid sound ID")
+        end
+        assert(d.opacity==nil or type(d.opacity)=="table","Invalid control opacity")
+        assert(d.tabOrder==nil or type(d.tabOrder)=="table","Invalid tab order")
+        assert(d.layout==nil or type(d.layout)=="table","Invalid layout")
+        for _,value in pairs(d.opacity or {}) do number(value,"control opacity",0,1) end
+        for _,value in pairs(d.tabOrder or {}) do
+            number(value,"tab order",-100000,100000)
+            assert(value%1==0,"Invalid tab order")
+        end
+        for _,value in pairs(d.layout or {}) do
+            assert(type(value)=="table" and type(value[2])=="boolean","Invalid section layout")
+            number(value[1],"section column",0,3)
+            assert(value[1]%1==0,"Invalid section column")
+            if value[3]~=nil then
+                number(value[3],"section order",-100000,100000)
+                assert(value[3]%1==0,"Invalid section order")
+            end
+        end
+        local newKey
+        if d.menuKey~=nil then
+            assert(type(d.menuKey)=="string" and Enum.KeyCode[d.menuKey],"Invalid menu key")
+            newKey=Enum.KeyCode[d.menuKey]
+        end
         local pending={}
         for _,c in ipairs(controls) do
             local v=d.values[c.ID]
             if c.Get and not c.Skip and v~=nil then
-                if typeof(c:Get())=="Color3" then v=Color3.fromHex(v) end
+                if typeof(c:Get())=="Color3" then v=hex(v,"control color") end
                 assert(typeof(v)==typeof(c:Get()),"Invalid value "..c.ID)
-                pending[c]=c.Normalize(v)
+                pending[c]=c.Normalize(v,newKey,true)
             end
         end
+        local usedKeys,duplicateKeys={},{}
+        for _,c in ipairs(shortcuts) do
+            local key=pending[c] or c:Get()
+            if key~="None" then
+                if usedKeys[key] then duplicateKeys[key]=true end
+                usedKeys[key]=true
+            end
+            if newKey then assert(key~=newKey.Name,"Menu key is in use") end
+        end
+        for key in pairs(duplicateKeys) do
+            local message="Duplicate key in config: "..key
+            bounded(state.errors,message)
+            warn(message)
+        end
+
         if d.style then api:SetStyle(d.style) end
         api:SetLanguage(d.language or lang)
         api:SetScale(d.scale or 1)
+        if d.performance then api:SetPerformance(d.performance) end
         api:SetAnimations(d.motion)
         api:SetTheme(d.theme)
+        if d.font then api:SetFont(d.font) end
         for _,c in ipairs(controls) do
-            if c.Alpha and d.opacity and d.opacity[c.ID] then c:SetAlpha(d.opacity[c.ID]) end
+            if c.Alpha and not c.Skip and d.opacity and d.opacity[c.ID]~=nil then c:SetAlpha(d.opacity[c.ID],silent) end
             c.Favorite=d.favorites[c.ID]==true
-            if pending[c]~=nil then c:Set(pending[c],silent) end
+            if pending[c]~=nil then c:Set(pending[c],silent,newKey,true) end
         end
-        if d.borderColor then api:SetBorder(Color3.fromHex(d.borderColor),d.borderWidth) end
+        if borderColor then api:SetBorder(borderColor,d.borderWidth) end
         if d.notifications then api:SetNotifications(d.notifications) end
         if d.speed then api:SetAnimationSpeed(d.speed) end
         for _,p in ipairs(pages) do
             if d.tabOrder and d.tabOrder[p.Name] then p.Button.LayoutOrder=d.tabOrder[p.Name] end
         end
         if d.position then x,y=d.position[1],d.position[2] end
-        for _,s in ipairs(sections) do
-            local l=d.layout and d.layout[s.Page.Name.."/"..s.Name]
-            if l then s.Column=l[1]>0 and l[1] or nil s.Closed=l[2] s.Frame.LayoutOrder=l[3] or s.Frame.LayoutOrder end
+        for _,section in ipairs(sections) do
+            local sectionLayout=d.layout and d.layout[section.Page.Name.."/"..section.Name]
+            if sectionLayout then
+                section.Column=sectionLayout[1]>0 and sectionLayout[1] or nil
+                section.Closed=sectionLayout[2]
+                section.Frame.LayoutOrder=sectionLayout[3] or section.Frame.LayoutOrder
+            end
         end
-
         api:SetSize(d.width,d.height)
         api:SetColumns(d.columns)
         api:SetCompact(d.compact)
+        if d.geometry then api:SetGeometry(d.geometry) end
         api:SetTheme(d.theme)
-        if d.colors then for i=1,3 do api:Surface(i,Color3.fromHex(d.colors[i])) end end
+        if decodedColors then for i=1,3 do api:Surface(i,decodedColors[i]) end end
         api:SetAccent(tint)
+        if gradientColors then api:Gradient(d.gradient.enabled,gradientColors[1],gradientColors[2],d.gradient.angle) end
+        if d.watermark then
+            api:Watermark(d.watermark.enabled,d.watermark.text)
+            api:SetWatermarkStyle({color=watermarkColor,opacity=d.watermark.opacity,
+                fontSize=d.watermark.fontSize,width=d.watermark.width})
+            if d.watermark.position then
+                local pos=d.watermark.position
+                mark.Position=UDim2.new(pos[1],pos[2],pos[3],pos[4])
+            end
+            if d.watermark.anchor then mark.AnchorPoint=Vector2.new(d.watermark.anchor[1],d.watermark.anchor[2]) end
+        end
+        if d.locked~=nil then api:LockLayout(d.locked) end
+        if d.muted~=nil then api:Mute(d.muted) end
+        if newKey then api:SetHotkey(newKey) end
+        if state.settingsRefresh then state.settingsRefresh() end
     end
 
     function api:Tab(name,builder)
@@ -1397,7 +1779,22 @@ function UI.CreateWindow(opts)
                 c.Label=caption(c.Row,label,rect(.56,-24,0,30),px(24,0))
                 c.Star.Visible=false
                 c.Row.MouseEnter:Connect(function() c.Hover=true c.Star.Visible=true end)
-                c.Row.MouseLeave:Connect(function() c.Hover=false c.Star.Visible=c.Favorite==true end)
+                c.Row.MouseLeave:Connect(function()
+                    c.Hover=false
+                    c.Star.Visible=c.Favorite==true
+                    if not c.Hint then tip.Visible=false end
+                end)
+                c.Row.MouseMoved:Connect(function(mx,my)
+                    if state.close or c.Hint then return end
+                    local textObject=c.Caption or c.Label
+                    if textObject and textObject.Visible and textObject.TextFits==false then
+                        tip.Text=textObject.Text
+                        tip.Position=px(math.clamp(mx+10,0,math.max(0,root.AbsoluteSize.X-284)),math.max(0,my-70))
+                        tip.Visible=true
+                    else
+                        tip.Visible=false
+                    end
+                end)
                 c.Name=label
                 c.Group=s
                 c.RU=fold((words[name] or name).." "..(words[title] or title).." "..(words[label] or label))
@@ -1444,8 +1841,8 @@ function UI.CreateWindow(opts)
                     return self
                 end
                 function c:Get() return value end
-                function c:Set(nextValue,silent)
-                    nextValue=normalize(nextValue)
+                function c:Set(nextValue,silent,keyOverride,skipKeyConflicts)
+                    nextValue=normalize(nextValue,keyOverride,skipKeyConflicts)
                     if nextValue==value then return end
                     if not state.replay and not silent then
                         local last=state.undo[#state.undo]
@@ -1456,10 +1853,21 @@ function UI.CreateWindow(opts)
                         bounded(state.changes,c.ID)
                         if state.autosave then state.autosave() end
                     end
+                    if c.Hold and c.Pressed then
+                        local held=c.Pressed
+                        c.Pressed=nil
+                        if c.Action then task.spawn(safe,c.Action,false,held) end
+                    end
                     value=nextValue
                     c.Paint()
                     if c.Watched or state.filter then schedule() end
-                    if callback and not silent then callback(value) end
+                    if callback and not silent then
+                        local ok,err=pcall(callback,value)
+                        if not ok then
+                            bounded(state.errors,tostring(err))
+                            error(err,0)
+                        end
+                    end
                 end
                 value=normalize(value)
                 c.Default=value
@@ -1517,11 +1925,13 @@ function UI.CreateWindow(opts)
             local function choice(label,options,initial,callback,multi)
                 local c=item(label)
                 local btn
+                local dropdownOpen=false
                 local function open()
                     local searchable=#options>6
                     local offset=searchable and 40 or 6
                     local limit=math.min(7,#options)
-                    local box=popup(btn,math.max(188,btn.AbsoluteSize.X),offset+limit*31+(multi and 42 or 6))
+                    local box=popup(btn,math.max(188,btn.AbsoluteSize.X),offset+limit*31+(multi and 42 or 6),function() dropdownOpen=false end)
+                    dropdownOpen=true
                     local list=scroll(box,rect(1,-12,1,-offset-(multi and 42 or 6)),px(6,offset))
                     list.AutomaticCanvasSize=Enum.AutomaticSize.None
                     local rows,items={},{}
@@ -1569,7 +1979,7 @@ function UI.CreateWindow(opts)
                     if searchable then
                         local input=createBlock("TextBox",box,rect(1,-12,0,28),px(6,6),field,5)
                         input.Text=""
-                        input.TextColor3=ink
+                        input.TextColor3=foreground(palette[3])
                         input.TextSize=13
                         input.PlaceholderText=lang=="ru" and "Поиск" or "Search"
                         input:GetPropertyChangedSignal("Text"):Connect(function() filter(input.Text) end)
@@ -1607,13 +2017,17 @@ function UI.CreateWindow(opts)
                     assert(multi or #newOptions>0,"A dropdown needs at least one option")
                     local replacement=table.clone(newOptions)
                     for _,option in ipairs(replacement) do assert(type(option)=="string","Expected string options") end
+                    if dropdownOpen then closeFloat() end
                     options=replacement
                     local selected=self:Get()
                     if multi then
+                        self.Default=self.Normalize(self.Default)
                         self:Set(selected,silent)
                     elseif not table.find(options,selected) then
+                        if not table.find(options,self.Default) then self.Default=options[1] end
                         self:Set(options[1],silent)
                     else
+                        if not table.find(options,self.Default) then self.Default=options[1] end
                         self.Paint()
                     end
                 end
@@ -1628,24 +2042,33 @@ function UI.CreateWindow(opts)
                 local c=item(label)
                 local box=block("TextBox",c.Row,rect(.44,0,0,28),rect(.56,0,0,1),field,5)
                 box.ClearTextOnFocus=false
-                box.TextColor3=ink
+                box.TextColor3=foreground(palette[3])
                 box.TextSize=13
                 box.Font=Enum.Font.Gotham
                 box.ClipsDescendants=true
                 box.FocusLost:Connect(function() c:Set(box.Text) end)
                 return bind(c,initial or "",function(v) box.Text=v end,callback,tostring)
             end
-            function s:Keybind(label,initial,action)
-                local function normalize(v)
+            function s:Keybind(label,initial,action,options)
+                local c
+                local function normalize(v,keyOverride,skipKeyConflicts)
+                    if typeof(v)=="EnumItem" and v.EnumType==Enum.KeyCode then v=v.Name end
                     if v==nil or v=="None" or v=="" then return "None" end
                     local key=Enum.KeyCode[v]
-                    if key==menuKey then error("Key reserved for menu: "..menuKey.Name) end
+                    local reserved=keyOverride or menuKey
+                    if key==reserved then error("Key reserved for menu: "..reserved.Name) end
                     assert(key and key~=Enum.KeyCode.Unknown and key~=Enum.KeyCode.Escape,"Reserved key")
+                    if not skipKeyConflicts then
+                        for _,other in ipairs(shortcuts) do
+                            assert(other==c or other:Get()~=v,"Key in use: "..v)
+                        end
+                    end
                     return v
                 end
                 normalize(initial)
-                local c=item(label)
+                c=item(label)
                 c.Action=action
+                c.Hold=type(options)=="table" and options.Hold==true
                 local btn
                 btn=caption(c.Row,"",rect(.44,0,0,28),rect(.56,0,0,1),field,function()
                     if capture then capture.Paint() end
@@ -1653,6 +2076,7 @@ function UI.CreateWindow(opts)
                     btn.Text=lang=="ru" and "Клавиша…" or "Press key…"
                 end)
                 table.insert(shortcuts,c)
+                c.Translate=function() c.Paint() end
                 return bind(c,initial or "None",function(v)
                     btn.Text=v=="None" and (lang=="ru" and "Не назначено" or "Unbound") or v
                 end,nil,normalize)
@@ -1697,14 +2121,14 @@ function UI.CreateWindow(opts)
                 local cursor=marker(shade,9,9)
                 local tick=marker(hue,5,19)
                 local hex=block("TextBox",editor,rect(.39,0,0,29),px(0,142),field,5)
-                hex.TextColor3=ink
+                hex.TextColor3=foreground(palette[3])
                 hex.Font=Enum.Font.Code
                 hex.TextSize=13
                 hex.ClearTextOnFocus=false
                 local values={}
                 for i=1,3 do
                     local box=block("TextBox",editor,rect(.2,-4,0,29),rect(.4+.2*(i-1),4,0,142),field,5)
-                    box.TextColor3=ink
+                    box.TextColor3=foreground(palette[3])
                     box.TextSize=13
                     box.Font=Enum.Font.Code
                     values[i]=box
@@ -1750,7 +2174,7 @@ function UI.CreateWindow(opts)
                     caption(editor,key,px(16,25),rect((i-1)/3,0,0,210))
                     hsv[i]=box
                     box.TextSize=12
-                    box.TextColor3=ink
+                    box.TextColor3=foreground(palette[3])
                     box.FocusLost:Connect(function()
                         local n=tonumber(box.Text)
                         if n then
@@ -1765,10 +2189,16 @@ function UI.CreateWindow(opts)
                 local opacity=block("Frame",alpha,UDim2.fromScale(1,1),nil,initial,5)
                 c.Alpha=1
                 function c:OnAlpha(fn) c.AlphaCallback=fn return c end
-                function c:SetAlpha(v)
+                function c:SetAlpha(v,silent)
                     self.Alpha=math.clamp(v,0,1)
                     opacity.Size=UDim2.fromScale(self.Alpha,1)
-                    if self.AlphaCallback then self.AlphaCallback(self.Alpha) end
+                    if self.AlphaCallback and not silent then
+                        local ok,err=pcall(self.AlphaCallback,self.Alpha)
+                        if not ok then
+                            bounded(state.errors,tostring(err))
+                            error(err,0)
+                        end
+                    end
                 end
                 handle(alpha,function() return function(p)
                     c:SetAlpha((p.X-alpha.AbsolutePosition.X)/math.max(1,alpha.AbsoluteSize.X))
@@ -1815,8 +2245,10 @@ function UI.CreateWindow(opts)
             function s:Button(label,callback)
                 local c=item(label)
                 c.Label.Visible=false
-                c.Run=callback
-                c.Caption=caption(c.Row,tr(label),rect(1,-24,0,30),px(24,0),field,callback)
+                if callback then
+                    c.Run=function(...) safe(callback,...) end
+                end
+                c.Caption=caption(c.Row,tr(label),rect(1,-24,0,30),px(24,0),field,c.Run)
                 return c
             end
             function s:Label(label)
@@ -1836,6 +2268,27 @@ function UI.CreateWindow(opts)
             end
             function s:Reset()
                 for _,c in ipairs(s.Items) do if c.Reset then c:Reset() end end
+            end
+            function s:DisableToggles()
+                local disabled={}
+                for _,c in ipairs(s.Items) do
+                    if c.Get and c.Set and c:Get()==true then
+                        table.insert(disabled,c)
+                        local ok,err=pcall(c.Set,c,false)
+                        if not ok then warn(err) end
+                    end
+                end
+                local restored=false
+                return function()
+                    if restored or dead then return end
+                    restored=true
+                    for _,c in ipairs(disabled) do
+                        if c:Get()==false then
+                            local ok,err=pcall(c.Set,c,true)
+                            if not ok then warn(err) end
+                        end
+                    end
+                end
             end
             function s:Focus(on) state.focus=on and self or nil refresh() end
             function s:Pin(on) self.Frame.LayoutOrder=on and -2 or 2*table.find(sections,self) end
@@ -2038,6 +2491,122 @@ function UI.CreateWindow(opts)
                 return c
             end
             s.Table=s.List
+            function s:SortableTable(label,columns,rows)
+                assert(type(columns)=="table" and #columns>0,"Expected table columns")
+                assert(type(rows)=="table","Expected table rows")
+                local c=item(label,184)
+                local header=block("Frame",c.Row,rect(1,-24,0,26),px(24,30))
+                local list=scroll(c.Row,rect(1,-24,0,122),px(24,58))
+                list.AutomaticCanvasSize=Enum.AutomaticSize.None
+                local data,pool,headers={},{},{}
+                local sortColumn,ascending=nil,true
+                local function paint()
+                    local first=math.floor(list.CanvasPosition.Y/24)
+                    for i,row in ipairs(pool) do
+                        local value=data[first+i]
+                        row.Position=px(0,(first+i-1)*24)
+                        row.Visible=value~=nil
+                        if value then
+                            local cells={}
+                            for column=1,#columns do cells[column]=tostring(value[column] or "") end
+                            row.Text=table.concat(cells,"    ")
+                        end
+                    end
+                end
+                local function sortRows()
+                    if not sortColumn then return end
+                    local indexed={}
+                    local numeric=true
+                    for index,row in ipairs(data) do
+                        indexed[index]={row=row,index=index}
+                        local value=row[sortColumn]
+                        if type(value)~="number" or value~=value then numeric=false end
+                    end
+                    table.sort(indexed,function(left,right)
+                        local a,b=left.row[sortColumn],right.row[sortColumn]
+                        if not numeric then
+                            a,b=string.lower(tostring(a or "")),string.lower(tostring(b or ""))
+                        end
+                        if a==b then return left.index<right.index end
+                        if ascending then return a<b end
+                        return a>b
+                    end)
+                    for index,entry in ipairs(indexed) do data[index]=entry.row end
+                end
+                local function paintHeaders()
+                    for index,button in ipairs(headers) do
+                        button.Text=tr(tostring(columns[index]))..(index==sortColumn and (ascending and " ^" or " v") or "")
+                    end
+                end
+                for index,column in ipairs(columns) do
+                    headers[index]=caption(header,tr(tostring(column)),rect(1/#columns,-2,1,0),rect((index-1)/#columns,0,0,0),field,function()
+                        c:SortBy(index)
+                    end)
+                end
+                c.Translate=paintHeaders
+                for index=1,7 do pool[index]=caption(list,"",rect(1,-6,0,24)) end
+                function c:SortBy(index,direction)
+                    assert(type(index)=="number" and index%1==0 and index>=1 and index<=#columns,"Invalid sort column")
+                    assert(direction==nil or type(direction)=="boolean","Expected a sort direction")
+                    if direction==nil then
+                        if sortColumn==index then ascending=not ascending else ascending=true end
+                    else
+                        ascending=direction
+                    end
+                    sortColumn=index
+                    paintHeaders()
+                    sortRows()
+                    list.CanvasPosition=Vector2.zero
+                    paint()
+                end
+                function c:GetRows()
+                    local result={}
+                    for index,row in ipairs(data) do result[index]=table.clone(row) end
+                    return result
+                end
+                function c:Set(values)
+                    assert(type(values)=="table","Expected table rows")
+                    local copy={}
+                    for index,row in ipairs(values) do
+                        assert(type(row)=="table","Expected a row array")
+                        copy[index]=table.clone(row)
+                    end
+                    data=copy
+                    sortRows()
+                    list.CanvasSize=px(0,#data*24)
+                    list.CanvasPosition=Vector2.zero
+                    paint()
+                end
+                list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
+                c:Set(rows)
+                return c
+            end
+            function s:EventLog(label,limit)
+                limit=math.clamp(math.floor(tonumber(limit) or 100),1,1000)
+                local events={}
+                local c=self:List(label,events)
+                local setList=c.Set
+                function c:Set(values)
+                    assert(type(values)=="table","Expected an event array")
+                    local copy={}
+                    for index=math.max(1,#values-limit+1),#values do
+                        table.insert(copy,tostring(values[index]))
+                    end
+                    events=copy
+                    setList(self,events)
+                end
+                function c:Append(value)
+                    table.insert(events,tostring(value))
+                    if #events>limit then table.remove(events,1) end
+                    setList(self,events)
+                end
+                function c:Clear()
+                    table.clear(events)
+                    setList(self,events)
+                end
+                function c:GetEvents() return table.clone(events) end
+                return c
+            end
             function s:Breadcrumbs(parts) return self:Label(table.concat(parts,"   /   ")) end
             function s:Spinner(label)
                 local c=self:Badge(label,"...",accent)
@@ -2077,6 +2646,130 @@ function UI.CreateWindow(opts)
         schedule()
         return page
     end
+    function api:AddSettingsPage(name)
+        assert(not state.settingsRefresh,"Settings page already exists")
+        name=name or "Settings"
+        for _,existing in ipairs(pages) do assert(existing.Name~=name,"Tab already exists: "..name) end
+        local defaults={
+            Settings="Настройки",Appearance="Оформление",Language="Язык",Theme="Тема",
+            ["Preview theme"]="Предпросмотр темы",["Try theme"]="Проверить тему",Style="Стиль",
+            Font="Шрифт",Scale="Масштаб",Columns="Колонки",Compact="Компактно",
+            Animations="Анимации",["Text size"]="Размер текста",Notifications="Уведомления",
+            ["Notification sound"]="Звук уведомлений",Mute="Без уведомлений",Diagnostics="Диагностика",
+            Performance="Производительность",["Animation speed"]="Скорость анимаций",["Corner radius"]="Скругление",
+            ["Border thickness"]="Толщина рамки",Spacing="Интервал",Opacity="Непрозрачность",
+            Side="Сторона",Position="Положение",Limit="Количество",Duration="Длительность",Volume="Громкость",
+            Gradient="Градиент",["Gradient start"]="Начало градиента",["Gradient end"]="Конец градиента",
+            ["Gradient angle"]="Угол градиента",["Window width"]="Ширина окна",["Window height"]="Высота окна",
+            Quality="Качество",Balanced="Баланс",Potato="Экономия",Right="Справа",Left="Слева",Top="Сверху",Bottom="Снизу",
+            Modern="Современный",Classic="Классический",Soft="Мягкий",Minimal="Минималистичный",
+            ["Lock layout"]="Закрепить расположение",["Show watermark"]="Показывать подпись",
+            ["Watermark text"]="Текст подписи",["Sound ID"]="ID звука",
+            Accent="Акцент",Canvas="Фон",Panels="Панели",Inputs="Поля"
+        }
+        for key,value in pairs(defaults) do if words[key]==nil then words[key]=value end end
+        local page=self:Tab(name)
+        local appearance=page:Section("Appearance",{Shape="Round"})
+        local styleRadii={Modern=8,Classic=1,Minimal=4,Compact=4,Soft=12}
+        local styleTextSizes={Modern=13,Classic=13,Minimal=13,Compact=12,Soft=14}
+        local values={}
+        local sync
+        values.language=appearance:Dropdown("Language",{"en","ru"},lang,function(v) self:SetLanguage(v) end):Transient()
+        values.theme=appearance:Dropdown("Theme",UI.Themes,theme,function(v) self:SetTheme(v); sync() end):Transient()
+        local preview=appearance:Dropdown("Preview theme",UI.Themes,theme):Transient()
+        appearance:Button("Try theme",function() self:PreviewThemeWithConfirmation(preview:Get()) end)
+        values.style=appearance:Dropdown("Style",{"Modern","Classic","Soft","Compact","Minimal"},state.style,function(v) self:SetStyle(v); sync() end):Transient()
+        local fontNames={"GothamMedium","Gotham","Code","SourceSans","Arial"}
+        if not table.find(fontNames,face.Name) then table.insert(fontNames,face.Name) end
+        values.font=appearance:Dropdown("Font",fontNames,face.Name,function(v) self:SetFont(v) end):Transient()
+        values.scale=appearance:Slider("Scale",70,140,5,math.floor(scale*100+.5),function(v) self:SetScale(v/100) end):Transient()
+        values.columns=appearance:Slider("Columns",1,3,1,capacity,function(v) self:SetColumns(v) end):Transient()
+        values.width=appearance:Slider("Window width",320,2000,10,w,function(v) self:SetSize(v,h) end):Transient()
+        values.height=appearance:Slider("Window height",240,1400,10,h,function(v) self:SetSize(w,v) end):Transient()
+        values.lock=appearance:Toggle("Lock layout",state.lock==true,function(v) self:LockLayout(v) end):Transient()
+        values.compact=appearance:Toggle("Compact",compact,function(v) self:SetCompact(v) end):Transient()
+        values.animations=appearance:Toggle("Animations",motion,function(v) self:SetAnimations(v) end):Transient()
+        values.performance=appearance:Dropdown("Performance",{"Quality","Balanced","Potato"},state.performance,function(v) self:SetPerformance(v); sync() end):Transient()
+        values.speed=appearance:Slider("Animation speed",50,200,5,math.floor(state.speed*100+.5),function(v) self:SetAnimationSpeed(v/100) end):Transient()
+        values.textSize=appearance:Slider("Text size",11,24,1,state.geometry.text or styleTextSizes[state.style],function(v) self:SetGeometry({text=v}) end):Transient()
+        values.radius=appearance:Slider("Corner radius",0,24,1,state.geometry.radius or styleRadii[state.style],function(v) self:SetGeometry({radius=v}) end):Transient()
+        values.border=appearance:Slider("Border thickness",0,5,1,border.Thickness,function(v) self:SetGeometry({border=v}) end):Transient()
+        values.gap=appearance:Slider("Spacing",0,20,1,state.geometry.gap or appearance.Stack.Padding.Offset,function(v) self:SetGeometry({gap=v}) end):Transient()
+        values.opacity=appearance:Slider("Opacity",30,100,1,math.floor((1-win.BackgroundTransparency)*100+.5),function(v) self:SetGeometry({opacity=v/100}) end):Transient()
+        values.accent=appearance:ColorPicker("Accent",accent,function(v) self:SetAccent(v) end):Transient()
+        local names={"Canvas","Panels","Inputs"}
+        for i,key in ipairs(names) do
+            values[key]=appearance:ColorPicker(key,palette[i],function(v) self:Surface(i,v) end):Transient()
+        end
+        local gradientSettings=page:Section("Gradient")
+        local gradientDefaults=state.gradient or {enabled=false,start="7CEFD4",finish="B08FFF",angle=0}
+        local function applyGradient()
+            self:Gradient(values.gradientEnabled:Get(),values.gradientStart:Get(),values.gradientEnd:Get(),values.gradientAngle:Get())
+        end
+        values.gradientEnabled=gradientSettings:Toggle("Gradient",gradientDefaults.enabled,applyGradient):Transient()
+        values.gradientStart=gradientSettings:ColorPicker("Gradient start",Color3.fromHex(gradientDefaults.start),applyGradient):Transient()
+        values.gradientEnd=gradientSettings:ColorPicker("Gradient end",Color3.fromHex(gradientDefaults.finish),applyGradient):Transient()
+        values.gradientAngle=gradientSettings:Slider("Gradient angle",0,360,5,gradientDefaults.angle,applyGradient):Transient()
+        local watermarkSettings=page:Section("Watermark")
+        values.watermark=watermarkSettings:Toggle("Show watermark",mark.Visible,function(v) self:Watermark(v,mark.Text) end):Transient()
+        values.watermarkText=watermarkSettings:Input("Watermark text",mark.Text,function(v) self:Watermark(mark.Visible,v) end):Transient()
+        local notifications=page:Section("Notifications")
+        values.side=notifications:Dropdown("Side",{"Right","Left"},notices.Side=="Left" and "Left" or "Right",function(v) self:SetNotifications({Side=v}) end):Transient()
+        values.position=notifications:Dropdown("Position",{"Bottom","Top"},notices.Vertical=="Top" and "Top" or "Bottom",function(v) self:SetNotifications({Vertical=v}) end):Transient()
+        values.limit=notifications:Slider("Limit",1,6,1,notices.Limit,function(v) self:SetNotifications({Limit=v}) end):Transient()
+        values.duration=notifications:Slider("Duration",1,15,1,notices.Duration,function(v) self:SetNotifications({Duration=v}) end):Transient()
+        values.sound=notifications:Toggle("Notification sound",notices.SoundEnabled==true,function(v) self:SetNotifications({SoundEnabled=v}) end):Transient()
+        values.soundId=notifications:Input("Sound ID",type(notices.SoundId)=="string" and notices.SoundId or "",function(v) self:SetNotifications({SoundId=v}) end):Transient()
+        values.volume=notifications:Slider("Volume",0,100,5,math.floor((tonumber(notices.SoundVolume) or .4)*100+.5),function(v) self:SetNotifications({SoundVolume=v/100}) end):Transient()
+        values.mute=notifications:Toggle("Mute",state.muted==true,function(v) self:Mute(v) end):Transient()
+        notifications:Button("Diagnostics",function() self:ShowDiagnostics() end)
+        sync=function()
+            values.language:Set(lang,true)
+            values.theme:Set(theme,true)
+            values.style:Set(state.style,true)
+            if not table.find(fontNames,face.Name) then
+                table.insert(fontNames,face.Name)
+                values.font:SetOptions(fontNames,true)
+            end
+            values.font:Set(face.Name,true)
+            values.scale:Set(scale*100,true)
+            values.columns:Set(capacity,true)
+            values.width:Set(w,true)
+            values.height:Set(h,true)
+            values.lock:Set(state.lock==true,true)
+            values.compact:Set(compact,true)
+            values.animations:Set(motion,true)
+            values.performance:Set(state.performance,true)
+            values.speed:Set(state.speed*100,true)
+            values.textSize:Set(state.geometry.text or styleTextSizes[state.style],true)
+            values.radius:Set(state.geometry.radius or styleRadii[state.style],true)
+            values.border:Set(border.Thickness,true)
+            values.gap:Set(state.geometry.gap or appearance.Stack.Padding.Offset,true)
+            values.opacity:Set((1-win.BackgroundTransparency)*100,true)
+            values.accent:Set(accent,true)
+            for i,key in ipairs(names) do values[key]:Set(palette[i],true) end
+            local currentGradient=state.gradient or gradientDefaults
+            values.gradientEnabled:Set(currentGradient.enabled,true)
+            values.gradientStart:Set(Color3.fromHex(currentGradient.start),true)
+            values.gradientEnd:Set(Color3.fromHex(currentGradient.finish),true)
+            values.gradientAngle:Set(currentGradient.angle,true)
+            values.watermark:Set(mark.Visible,true)
+            values.watermarkText:Set(mark.Text,true)
+            values.side:Set(notices.Side=="Left" and "Left" or "Right",true)
+            values.position:Set(notices.Vertical=="Top" and "Top" or "Bottom",true)
+            values.limit:Set(notices.Limit,true)
+            values.duration:Set(notices.Duration,true)
+            values.sound:Set(notices.SoundEnabled==true,true)
+            values.soundId:Set(type(notices.SoundId)=="string" and notices.SoundId or "",true)
+            values.volume:Set((tonumber(notices.SoundVolume) or .4)*100,true)
+            values.mute:Set(state.muted==true,true)
+        end
+        page.Refresh=sync
+        state.settingsRefresh=sync
+        sync()
+        return page
+    end
+
     translate()
     api:SetTheme(initialTheme)
     if opts.Accent then api:SetAccent(opts.Accent) end

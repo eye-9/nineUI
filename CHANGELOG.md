@@ -1,3 +1,10 @@
+# 0.6.6 preview
+
+- Added an optional settings page, reversible theme preview, and high-contrast themes.
+- Improved keyboard navigation, keybind conflict handling, hold mode, and cleanup.
+- Extended config validation and appearance persistence, and added capability diagnostics.
+- Added sortable tables, event logs, and section-wide toggle suspension.
+
 # 0.6.5 preview
 
 - Exposed NineUI release notes for scripts using the library.

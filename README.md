@@ -1,4 +1,4 @@
-# NineUI 0.6.5 · preview
+# NineUI 0.6.6 · preview
 
 `UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 
@@ -79,7 +79,7 @@ section:Slider("Volume",0,100,1,50,print):Id("audio.volume")
 
 Creating another window with the same ID destroys the previous one. When another copy of the module is loaded, it also removes the matching ScreenGui by default. Pass `AutoCleanup=false` to disable that behavior, or `AutoCleanup=true` to enable name-based cleanup for a window without an ID. Give multiple windows different keys.
 
-K toggles visibility. The search and favorites buttons sit at the lower left above the content. The magnifying-glass button opens search, and tabs scroll horizontally within their strip. Ctrl+K searches all tabs and Ctrl+F limits the search to the current tab. Enter runs a single matching action. Escape closes a popup or clears a filter. Ctrl+Z and Ctrl+Y navigate history. Ctrl+S saves the selected profile or 01. F1 opens a Help tab when present. Right-click a control to reset or favorite it. Closing the window requests confirmation. To use Right Shift for the menu, pass `Key=Enum.KeyCode.RightShift`. The menu key is reserved.
+K toggles visibility. The search and favorites buttons sit at the lower left above the content. The magnifying-glass button opens search, and tabs scroll horizontally within their strip. Ctrl+K searches all tabs and Ctrl+F limits the search to the current tab. Enter runs a single matching action. Escape closes a popup or clears a filter. Ctrl+Z and Ctrl+Y navigate history. Tab and Shift+Tab select controls, and Ctrl+Page Up or Ctrl+Page Down changes tabs. Ctrl+S saves the selected profile or 01. F1 opens a Help tab when present. Right-click a control to reset or favorite it. Closing the window requests confirmation. To use Right Shift for the menu, pass `Key=Enum.KeyCode.RightShift`. The menu key is reserved.
 
 ## Project integration
 
@@ -88,14 +88,17 @@ K toggles visibility. The search and favorites buttons sit at the lower left abo
 - Create a section with `tab:Section("Title", {Width="Full", Shape="Round"})` to span the content width. Width also accepts Column, while Shape accepts Square, Soft, or Round. Full-width sections appear above the columns and remain in the shared scrolling area.
 - Section supports Toggle, Checkbox, Slider, RangeSlider, NumberInput, Dropdown, MultiDropdown, Segmented, RadioGroup, SubTabs, Input, TextArea, ColorPicker, Keybind, Button, ConfirmButton, ButtonGroup, DualToggle, InlineColorPicker, and InlineKeybind. Pass a {min,max} table for ranges, string arrays for choices, and an array of selected strings for multiple selection. Use :DependsOn(control,expected) for conditional controls. Multiple conditions are combined with AND.
 - Label, Paragraph, CodeBox, ProgressBar, Graph, List, Table, Image, Avatar, Spinner, Separator, Status, Badge, and Breadcrumbs display data. Table spaces its rows. SubTabs and RadioGroup use Segmented. Use DependsOn for conditional content. Custom(label,height,builder) passes a container and control to the builder. A function returned by the builder runs on unload.
-- Dropdown and MultiDropdown support SetOptions(options, silent) to replace available choices. Keybind accepts nil or "None" for an unbound key. Press Backspace while assigning a key to clear it.
+- Dropdown and MultiDropdown support SetOptions(options, silent) to replace available choices. Keybind accepts nil or "None" for an unbound key and rejects conflicts when assigning keys. Existing configs with duplicate keys still load and report a warning. Press Backspace while assigning a key to clear it. Pass {Hold=true} as the fourth argument to receive (pressed,key) on press and release.
 - Value controls support Get(), Set(value,silent), Id(key), Reset(), and Transient(). Do not modify the array returned by Get() in place. Pass a new array to Set(). Tooltip(message) adds a description. ColorPicker accepts Color3. OnAlpha(fn) and SetAlpha(0..1) control opacity. Sections support Pin, Focus, Accordion, and Reset.
 - Appearance methods include SetTheme, SetAccent, Surface, SetFont, SetScale, SetGeometry, SetStyle, SetPerformance, Gradient, and PreviewTheme. PreviewTheme returns a rollback function. Quality, Balanced, and Potato affect the frequency of Every and animation behavior. Every(fn) returns a stop function. Avoid heavy work in pointer-movement handlers.
+- SortableTable(label,columns,rows) supports SortBy(column,ascending) and GetRows(). EventLog(label,limit) supports Append, Clear, and GetEvents. Section:DisableToggles() returns a function that restores toggles it disabled.
+- AddSettingsPage(name) adds an optional page for appearance, language, gradients, watermark, notifications, and diagnostics. Call page:Refresh() after changing these values externally. PreviewThemeWithConfirmation(name) displays a temporary theme with Keep and Revert actions.
+- UI.GetCapabilities() reports whether HTTP, dynamic code, shared environment, file, drawing, and FPS APIs are present. Presence does not guarantee that the runtime permits each operation. Window:ShowDiagnostics() displays counters and recent recorded callback errors.
 - Watermark(enabled,text), DynamicWatermark(provider,seconds), and SetWatermarkStyle(spec) display custom metrics. Notify(text,seconds,kind,action) supports Info, Warning, Error, and Success. Other window methods include Confirm(title,body,callback,yes), RequestUnload(), Destroy(), OnUnload(fn), Diagnostics(), and IsDestroyed(). Release application resources through OnUnload.
 
 ## Profiles and updates
 
-Export() returns JSON using schema 1. Import(json,true) suppresses ordinary value callbacks. Import is not atomic. Handle errors with pcall and keep a backup before updating. Tab, section, and control names form the default ID. Preserve an old key with Id() when renaming controls. Incompatible value type changes require an application migration.
+Export() returns JSON using schema 1, including control values, appearance, hotkey, layout, notifications, gradient, and watermark settings. Import(json,true) suppresses ordinary value callbacks. Import validates supported fields before applying them. A callback can still fail during application, so handle errors with pcall and keep a backup before updating. Tab, section, and control names form the default ID. Preserve an old key with Id() when renaming controls. Incompatible value type changes require an application migration.
 
 SaveProfile(name), LoadProfile(name), DeleteProfile(name), Profiles(), CopyProfile(from,to,move), Diff(name), Backup(name), and AutoSave(name) manage profiles. Profiles are kept in the window's memory by default. Supply Store(name,jsonOrNil) and Fetch(name) at window creation for persistent storage. A nil value passed to Store means deletion. The application handles storage permissions and failures. Avoid storing secrets in fields.
 
