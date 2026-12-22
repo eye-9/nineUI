@@ -1,8 +1,8 @@
 # NineUI 0.6.0 · preview
 
-Автономный клиентский интерфейс на Luau. Единственная зависимость проекта — NineUI.lua. Файлы примера и проверки подключаются по отдельности. Внешние библиотеки и HTTP-загрузка не используются.
+Клиентская UI-библиотека для Roblox-скриптов на Luau. NineUI.lua можно загрузить через экзекутор или подключить как ModuleScript. Файлы примера и проверки используются отдельно.
 
-## Новое в 0.5
+## Возможности интерфейса
 
 Зажмите вкладку или ручку с точками в секции. Перенос начинается после движения на 6 пикселей. Подсвеченная область показывает место вставки. Отпустите кнопку для подтверждения. Esc, потеря фокуса и отпускание за пределами допустимой зоны отменяют перенос. Перенос секций временно отключён в поиске, избранном и фильтрах. Порядок записывается в Export. Используйте уникальные имена вкладок и секций. Угол изменения размера выделен двумя линиями, активна вся область 28 × 28.
 
@@ -25,7 +25,43 @@ w:SetNotifications({Side="Right",Vertical="Bottom"})
 
 SetAnimationSpeed принимает 0.5–2. SetBorder(color,width) меняет цвет и толщину контура. SetNotifications обновляет только переданные поля. Side — Left или Right, Vertical — Top или Bottom, Limit — 1–6, Duration в секундах. Старая функция NotificationPosition остаётся доступной.
 
-## Запуск
+## Запуск через экзекутор
+
+Вставь этот пример в скрипт экзекутора. Обработчики кнопок и переключателей вызывают твои функции.
+
+```lua
+local url = "https://raw.githubusercontent.com/eye-9/nineeyes/main/NineUI.lua"
+local source = game:HttpGet(url)
+local chunk, err = loadstring(source, url)
+assert(chunk, err)
+local UI = chunk()
+
+local window = UI.CreateWindow({
+    ID = "my-script",
+    Title = "My Script",
+    Theme = "Midnight",
+    DeferOpen = true
+})
+local section = window:Tab("Main"):Section("Controls")
+
+local function setFeature(enabled)
+    print("Feature enabled:", enabled)
+    -- Добавь здесь свою логику.
+end
+
+section:Toggle("Feature", false, setFeature)
+section:Button("Run", function()
+    print("Button pressed")
+    -- Добавь здесь свою функцию.
+end)
+
+local ok, reason = window:Start()
+if not ok then warn(reason) end
+```
+
+Экзекутор должен поддерживать `game:HttpGet`, `loadstring` и клиентский Roblox API. K открывает и скрывает окно. Для очистки собственных соединений и задач используй `window:Mount` и `window:OnUnload`, описанные ниже. `loader.lua` содержит готовый пример запуска.
+
+## Запуск в Roblox Studio
 
 Для быстрого просмотра вызовите `UI.Demo()` явно после загрузки библиотеки.
 
@@ -70,7 +106,7 @@ SaveProfile(name), LoadProfile(name), DeleteProfile(name), Profiles(), CopyProfi
 
 ## Загрузка из строки и интеграции
 
-В рантайме с HTTP и `loadstring` запусти `loader.lua`, указав URL своего `NineUI.lua`.
+В рантайме с HTTP и `loadstring` запусти `loader.lua`. В нём уже указан адрес опубликованной библиотеки.
 Загрузчик выполняет свежий исходник при каждом запуске. Для последующих загрузок
 `UI.Load(url)` использует кэш `getgenv().NineUI_Cache`, когда доступен `getgenv`.
 В обычном Roblox LocalScript подключай библиотеку через `require`.
