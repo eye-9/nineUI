@@ -1,4 +1,6 @@
-# NineUI 0.6.4 · preview
+# NineUI 0.6.5 · preview
+
+`UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 
 NineUI is a client-side UI library for Roblox scripts written in Luau. Load NineUI.lua with an executor or install it as a ModuleScript. The example and smoke test are separate files.
 

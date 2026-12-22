@@ -1,3 +1,7 @@
+# 0.6.5 preview
+
+- Exposed NineUI release notes for scripts using the library.
+
 # 0.6.4 preview
 
 - Added full-width sections, configurable section corner shapes, dynamic dropdown options, and clearable keybinds.
