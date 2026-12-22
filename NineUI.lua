@@ -1,9 +1,9 @@
--- NineUI 0.6.0 | Client ModuleScript
+-- NineUI 0.6.1 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
-local UI = {Version="0.6.0"}
+local UI = {Version="0.6.1"}
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)

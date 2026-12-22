@@ -1,3 +1,8 @@
+# 0.6.1 preview
+
+- Added compact search, shared section scrolling, and slider handles.
+- Clarified Luau instance types and translated the README into English.
+
 # 0.6.0 preview
 
 - Добавлены загрузчик и управление жизненным циклом интеграций через Mount и Unmount.
