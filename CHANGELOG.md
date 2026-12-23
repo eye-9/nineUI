@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.45
+
+- Preserved the previous avatar preview until a replacement is ready.
+- Measured wrapped labels when text, font or width changes.
+
 ## 0.6.44
 
 - Added spacing around preview panels and scrollbars.

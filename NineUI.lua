@@ -1,12 +1,13 @@
--- NineUI 0.6.44 | Client ModuleScript
+-- NineUI 0.6.45 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
+local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.44",
-    ReleaseNotes="0.6.44\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.45",
+    ReleaseNotes="0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -4182,17 +4183,30 @@ function UI.CreateWindow(opts)
                 c.Label.Size=rect(1,-4,0,30)
                 c.Label.TextWrapped=true
                 c.Label.TextTruncate=Enum.TextTruncate.None
-                c.Label.AutomaticSize=Enum.AutomaticSize.Y
+                c.Label.AutomaticSize=Enum.AutomaticSize.None
                 c.Label.TextYAlignment=Enum.TextYAlignment.Center
-                local function fitLabel()
-                    -- A full-height label must not resize its own containing row.
-                    if c.Label.Size.Y.Scale~=0 then return end
-                    local height=math.max(32,math.ceil(c.Label.AbsoluteSize.Y/scale)+2)
-                    if c.Row.Size.Y.Offset~=height then c.Row.Size=rect(1,0,0,height) end
+                local lastWidth=0
+                local function fitLabel(force)
+                    local width=c.Label.AbsoluteSize.X/math.max(.01,scale)
+                    if width<2 or (not force and width==lastWidth) then return end
+                    lastWidth=width
+                    local ok,size=pcall(function()
+                        return TextService:GetTextSize(c.Label.Text,c.Label.TextSize,c.Label.Font,Vector2.new(width,100000))
+                    end)
+                    local measured=(ok and size and size.Y) or (c.Label.TextBounds and c.Label.TextBounds.Y) or 32
+                    local height=math.max(32,math.ceil(measured)+6)
+                    if c.Label.Size.Y.Offset~=height then
+                        c.Label.Size=rect(1,-4,0,height)
+                        c.Row.Size=rect(1,0,0,height)
+                        requestSectionLayout()
+                    end
                 end
-                c.Label:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitLabel)
-                fitLabel()
-                function c:Set(v) c.Caption=nil c.Label.Text=tostring(v) end
+                c.Label:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitLabel(false) end)
+                c.Label:GetPropertyChangedSignal("Text"):Connect(function() fitLabel(true) end)
+                c.Label:GetPropertyChangedSignal("TextSize"):Connect(function() fitLabel(true) end)
+                c.Label:GetPropertyChangedSignal("Font"):Connect(function() fitLabel(true) end)
+                fitLabel(true)
+                function c:Set(v) c.Caption=nil; c.Label.Text=tostring(v); fitLabel(true) end
                 return c
             end
             function s:Custom(label,height,build)
@@ -5541,33 +5555,42 @@ function UI.CreateMannequinPreview(parent)
         end
     end
     function api:SetCharacter(character)
-        if model then model:Destroy(); model=nil end
-        bounds,boundsSize,original=nil,nil,{}
-        if character then
-            local arch=character.Archivable
-            local ok,copy=pcall(function() character.Archivable=true; return character:Clone() end)
-            pcall(function() character.Archivable=arch end)
-            if ok and copy then
-                local ready=pcall(function()
-                    for _,obj in ipairs(copy:GetDescendants()) do
-                        if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") then
-                            obj:Destroy()
-                        elseif obj:IsA("BasePart") then
-                            obj.Anchored=true; obj.CanCollide=false; obj.CanTouch=false; obj.CanQuery=false
-                        end
-                    end
-                    copy.Parent=world
-                    copy:PivotTo(CFrame.new())
-                    bounds,boundsSize=copy:GetBoundingBox()
-                    for _,obj in ipairs(copy:GetDescendants()) do
-                        if obj:IsA("BasePart") then original[obj]=obj.Color end
-                    end
-                end)
-                if ready then model=copy else copy:Destroy(); bounds,boundsSize,original=nil,nil,{} end
-            end
+        -- Keep the previous illustration until a replacement is ready.
+        if not character then
+            if model then model:Destroy() end
+            model,bounds,boundsSize,original=nil,nil,nil,{}
+            view.Visible=false; fallback.Visible=true
+            render()
+            return false
         end
-        view.Visible=model~=nil; fallback.Visible=model==nil
+        local arch=character.Archivable
+        local ok,copy=pcall(function() character.Archivable=true; return character:Clone() end)
+        pcall(function() character.Archivable=arch end)
+        if not ok or not copy then return false end
+        local newBounds,newSize,newOriginal
+        local ready=pcall(function()
+            for _,obj in ipairs(copy:GetDescendants()) do
+                if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") then
+                    obj:Destroy()
+                elseif obj:IsA("BasePart") then
+                    obj.Anchored=true; obj.CanCollide=false; obj.CanTouch=false; obj.CanQuery=false
+                end
+            end
+            copy.Parent=world
+            copy:PivotTo(CFrame.new())
+            newBounds,newSize=copy:GetBoundingBox()
+            newOriginal={}
+            for _,obj in ipairs(copy:GetDescendants()) do
+                if obj:IsA("BasePart") then newOriginal[obj]=obj.Color end
+            end
+        end)
+        if not ready then copy:Destroy(); return false end
+        local previous=model
+        model,bounds,boundsSize,original=copy,newBounds,newSize,newOriginal
+        if previous then previous:Destroy() end
+        view.Visible=true; fallback.Visible=false
         render()
+        return true
     end
     function api:SetOptions(options) opts=options or {}; render() end
     stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(render)
