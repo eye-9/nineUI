@@ -1,4 +1,4 @@
-# NineUI 0.6.50 · preview
+# NineUI 0.6.51 · preview
 
 ## Section layout
 
@@ -428,3 +428,9 @@ Background patterns include None, Grid, Vertical, Horizontal and Diagonal. Patte
 Use `page:PreviewSection(title, parent)` to mount a section in a preview container. It supports the same controls and theme as `page:Section`, including `Toggle` and `Slider`. Give the parent a vertical layout to position the section below the avatar.
 
 The mannequin preview includes a soft, unadorned gradient background.
+
+## Layout exports and avatar materials
+
+`window:Export({LayoutOnly=true})` exports window appearance and layout without control values. It can be passed to `window:Import`.
+
+Mannequin preview options include `ChamsEnabled`, `ChamsMode` (`Solid`, `Original`, `Outline`), `ChamsColor`, `ChamsMaterial` and `ChamsOpacity` (0–1). Outline mode uses the highlight options.

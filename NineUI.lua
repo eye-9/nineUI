@@ -1,4 +1,4 @@
--- NineUI 0.6.50 | Client ModuleScript
+-- NineUI 0.6.51 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,8 +6,8 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.50",
-    ReleaseNotes="0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.51",
+    ReleaseNotes="0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -3255,7 +3255,7 @@ function UI.CreateWindow(opts)
         table.sort(result)
         return result
     end
-    function api:Export()
+    function api:Export(options)
         api:BuildAll()
         local data={borderWidth=border.Thickness,borderColor=border.Color:ToHex(),notifications=notices,tabOrder={},speed=state.speed,opacity={},style=state.style,position={x,y},layout={},colors={palette[1]:ToHex(),palette[2]:ToHex(),palette[3]:ToHex()},language=lang,scale=scale,schema=1,theme=theme,accent=accent:ToHex(),compact=compact,
             motion=motion,columns=capacity,width=w,height=h,values={},favorites={},font=face.Name,tabPosition=tabPosition,
@@ -3271,11 +3271,13 @@ function UI.CreateWindow(opts)
                 position={mark.Position.X.Scale,mark.Position.X.Offset,mark.Position.Y.Scale,mark.Position.Y.Offset},
                 anchor={mark.AnchorPoint.X,mark.AnchorPoint.Y}}}
         for _,c in ipairs(controls) do
+            if not (options and options.LayoutOnly) then
             if c.Alpha and not c.Skip then data.opacity[c.ID]=c.Alpha end
             if c.Get and not c.Skip then
                 assert(data.values[c.ID]==nil,"Duplicate id "..c.ID)
                 local v=c:Get()
                 data.values[c.ID]=typeof(v)=="Color3" and v:ToHex() or v
+            end
             end
         end
         for _,p in ipairs(pages) do data.tabOrder[p.Name]=p.Button.LayoutOrder end
@@ -5473,6 +5475,7 @@ function UI.CreateMannequinPreview(parent)
     local healthText=label(stage,"100 HP")
     local model,bounds,boundsSize,original=nil,nil,nil,{}
     local snapshot,disposed=nil,false
+    local visualOverrides={}
     local opts={}
     local api={}
     local function place(obj,x,y,w,h)
@@ -5491,6 +5494,20 @@ function UI.CreateMannequinPreview(parent)
         obj.BackgroundColor3=color; obj.BackgroundTransparency=alpha or 0
         obj.Visible=true
     end
+    local function restoreVisuals()
+        for i=#visualOverrides,1,-1 do
+            local entry=visualOverrides[i]
+            pcall(function() entry[1][entry[2]]=entry[3] end)
+        end
+        table.clear(visualOverrides)
+    end
+    local function override(obj,key,value)
+        local ok,old=pcall(function() return obj[key] end)
+        if not ok then return end
+        if pcall(function() obj[key]=value end) then
+            table.insert(visualOverrides,{obj,key,old})
+        end
+    end
     local function render()
         local w,h=stage.AbsoluteSize.X,stage.AbsoluteSize.Y
         if w<2 or h<2 then return end
@@ -5503,7 +5520,7 @@ function UI.CreateMannequinPreview(parent)
         if model and bounds and boundsSize then
             local aspect=w/h
             local tangent=math.tan(math.rad(camera.FieldOfView/2))
-            local d=(math.max(boundsSize.Y/(2*tangent),boundsSize.X/(2*tangent*aspect))+boundsSize.Z/2)*1.24
+            local d=(math.max(boundsSize.Y/(2*tangent),boundsSize.X/(2*tangent*aspect))+boundsSize.Z/2)*1.06
             local center=bounds.Position
             d=d*math.max(1,opts.PreviewScale or 1)
             camera.CFrame=CFrame.lookAt(center+Vector3.new(0,0,-d),center)
@@ -5532,6 +5549,8 @@ function UI.CreateMannequinPreview(parent)
                 for i,q in ipairs(coords) do segment(edges[i],q[1],q[2],q[3],q[4],thick,c,alpha) end
             end
         end
+        title.Text=opts.PreviewTitle or "Avatar preview"
+        restoreVisuals()
         fill.Visible=false
         outlineView.Visible=opts.Highlight==true and (opts.HighlightOutlineOpacity or 1)>0
         outlineView.ImageTransparency=1-math.clamp(opts.HighlightOutlineOpacity or 1,0,1)
@@ -5541,7 +5560,21 @@ function UI.CreateMannequinPreview(parent)
         end
         for part,col in pairs(original) do
             if part.Parent then
-                part.Color=opts.Highlight and col:Lerp(opts.HighlightFill or rgb(255,60,60),math.clamp(opts.HighlightOpacity or .5,0,1)) or col
+                part.Color=col
+            end
+        end
+        if model and opts.ChamsEnabled and opts.ChamsMode=="Solid" then
+            local color=opts.ChamsColor or Color3.new(1,1,1)
+            local material=Enum.Material[opts.ChamsMaterial or "SmoothPlastic"] or Enum.Material.SmoothPlastic
+            local opacity=math.clamp(opts.ChamsOpacity or 1,0,1)
+            for _,obj in ipairs(model:GetDescendants()) do
+                if obj:IsA("BasePart") and obj.Name~="HumanoidRootPart" and obj.Transparency<1 then
+                    override(obj,"Color",color); override(obj,"Material",material)
+                    override(obj,"Transparency",1-(1-obj.Transparency)*opacity)
+                    if obj:IsA("MeshPart") then override(obj,"TextureID","") end
+                elseif obj:IsA("SpecialMesh") then override(obj,"TextureId","")
+                elseif obj:IsA("Decal") or obj:IsA("Texture") then override(obj,"Transparency",1)
+                elseif obj:IsA("SurfaceAppearance") or obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") then override(obj,"Parent",nil) end
             end
         end
         name.Visible=opts.Name==true
@@ -5623,6 +5656,7 @@ function UI.CreateMannequinPreview(parent)
         for _,obj in ipairs(copy:GetDescendants()) do
             if obj:IsA("BasePart") then colors[obj]=obj.Color end
         end
+        restoreVisuals()
         local previous=model
         model,bounds,boundsSize,original=copy,newBounds,newSize,colors
         copy.Parent=world
@@ -5678,6 +5712,7 @@ function UI.CreateMannequinPreview(parent)
     if view.Destroying then
         view.Destroying:Connect(function()
             disposed=true
+            restoreVisuals()
             if snapshot then snapshot:Destroy(); snapshot=nil end
         end)
     end
