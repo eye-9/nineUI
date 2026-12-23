@@ -1,3 +1,8 @@
+# 0.6.18 preview
+
+- Highlight selected section favorites with a white button.
+- Simplify the settings icon and match the window button weight.
+
 # 0.6.17 preview
 
 - Updated the About title and subtitle and refined window buttons.

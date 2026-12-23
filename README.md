@@ -1,4 +1,4 @@
-# NineUI 0.6.17 · preview
+# NineUI 0.6.18 · preview
 
 `UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 

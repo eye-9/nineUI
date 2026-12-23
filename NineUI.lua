@@ -1,12 +1,12 @@
--- NineUI 0.6.17 | Client ModuleScript
+-- NineUI 0.6.18 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.17",
-    ReleaseNotes="Refined the About heading and window controls.\nCorrected icon alignment and section separators.\nAligned section resize handles to their borders."
+    Version="0.6.18",
+    ReleaseNotes="White favorite state.\nSimplified settings icon and refined window buttons."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -133,17 +133,11 @@ function UI.CreateIcon(parent,name,color,size)
         line(.18,.84,.22,.68); line(.22,.68,.36,.56); line(.36,.56,.64,.56)
         line(.64,.56,.78,.68); line(.78,.68,.82,.84)
     elseif name=="settings" then
-        outline(.34,.34,.32,.32,true)
-        local points={}
-        for tooth=0,7 do
-            for _,step in ipairs({{-.5,.34},{-.27,.44},{.27,.44},{.5,.34}}) do
-                local angle=(tooth+step[1])*math.pi/4
-                table.insert(points,{.5+math.cos(angle)*step[2],.5+math.sin(angle)*step[2]})
-            end
-        end
-        for i=1,#points do
-            local a,b=points[i],points[i%#points+1]
-            if math.abs(a[1]-b[1])+math.abs(a[2]-b[2])>.001 then line(a[1],a[2],b[1],b[2]) end
+        outline(.27,.27,.46,.46,true)
+        for i=0,7 do
+            local angle=i*math.pi/4
+            local x,y=math.cos(angle),math.sin(angle)
+            line(.5+x*.34,.5+y*.34,.5+x*.47,.5+y*.47)
         end
     elseif name=="search" then
         outline(.16,.16,.52,.52,true); line(.62,.62,.86,.86)
@@ -751,7 +745,9 @@ function UI.CreateWindow(opts)
             end
             s.Frame.Visible=found and not s.Moving
             if s.StarButton then
-                UI.SetIconColor(s.StarIcon,s.Favorite and accent or muted)
+                s.StarButton.BackgroundColor3=s.Favorite and Color3.new(1,1,1) or palette[3]
+                s.StarButton.BackgroundTransparency=s.Favorite and 0 or (1-surfaceOpacity[3])
+                UI.SetIconColor(s.StarIcon,s.Favorite and rgb(20,22,25) or muted)
             end
             if s.ResizeGrip then s.ResizeGrip.Visible=found and not s.Moving and not state.lock end
             if s.GripButton then s.GripButton.Visible=not state.lock end
@@ -1243,14 +1239,14 @@ function UI.CreateWindow(opts)
             end
         end
     end)
-    local minimize=caption(win,"−",px(34,28),rect(1,-82,0,8),panel,function()
+    local minimize=caption(win,"−",px(34,30),rect(1,-82,0,7),panel,function()
         collapsed=not collapsed
         body.Visible,grip.Visible=not collapsed,not collapsed and not opts.FixedWindow
         layout()
     end)
-    minimize.TextSize=24; minimize.Font=Enum.Font.GothamBold
+    minimize.TextSize=30; minimize.Font=Enum.Font.GothamBold
     minimize.Visible=not opts.FixedWindow
-    local windowClose=caption(win,"×",px(34,28),rect(1,-42,0,8),panel,function() api:RequestUnload() end)
+    local windowClose=caption(win,"×",px(34,30),rect(1,-42,0,7),panel,function() api:RequestUnload() end)
     windowClose.TextSize=30
     windowClose.Font=Enum.Font.GothamBold
     local integrations,integrationOrder={},{}
@@ -1572,7 +1568,7 @@ function UI.CreateWindow(opts)
         end
         for _,s in ipairs(sections) do s.Header.TextColor3=surfaceTextColor(2) s.Rail.BackgroundColor3=accent end
         for _,s in ipairs(sections) do
-            if s.StarIcon and s.Favorite then UI.SetIconColor(s.StarIcon,accent) end
+            if s.StarIcon and s.Favorite then UI.SetIconColor(s.StarIcon,rgb(20,22,25)) end
         end
         for _,c in ipairs(controls) do
             if c.Tinted then c.Paint() end
