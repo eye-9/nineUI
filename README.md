@@ -1,4 +1,4 @@
-# NineUI 0.6.7 · preview
+# NineUI 0.6.8 · preview
 
 `UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 
@@ -85,7 +85,7 @@ K toggles visibility. The search and favorites buttons sit in a separate bottom 
 
 - CreateWindow accepts Parent, ID, Title, Width, Height, Key, Accent, Columns, Compact, Animations, Theme, Language, Translations, Snap, Store, and Fetch. Labels use stable English keys. Supply Russian translations through Translations. Missing translations fall back to the key.
 - Tab(name, builder) returns a tab with Select(), Build(), and Section(name). The lazy builder receives the tab. The first tab is created immediately. Search, favorites, and export can build all tabs.
-- Create a section with `tab:Section("Title", {Width="Full", Shape="Round"})` to span the content width. Width also accepts Column, while Shape accepts Square, Soft, or Round. Full-width sections appear above the columns and remain in the shared scrolling area.
+- Create a section with `tab:Section("Title", {Width="Full", Shape="Round"})` to span the content width. Width also accepts Column, while Shape accepts Square, Soft, or Round. Use `Span=2` for two columns and `MinHeight=120` for a minimum height. Sections share one scroll area and may appear anywhere in the layout. `section:SetLayout(options)` updates these properties, and `section:Pin(true)` places a section before unpinned sections.
 - Section supports Toggle, Checkbox, Slider, RangeSlider, NumberInput, Dropdown, MultiDropdown, Segmented, RadioGroup, SubTabs, Input, TextArea, ColorPicker, Keybind, Button, ConfirmButton, ButtonGroup, DualToggle, InlineColorPicker, and InlineKeybind. Pass a {min,max} table for ranges, string arrays for choices, and an array of selected strings for multiple selection. Use :DependsOn(control,expected) for conditional controls. Multiple conditions are combined with AND.
 - Label, Paragraph, CodeBox, ProgressBar, Graph, List, Table, Image, Avatar, Spinner, Separator, Status, Badge, and Breadcrumbs display data. Table spaces its rows. SubTabs and RadioGroup use Segmented. Use DependsOn for conditional content. Custom(label,height,builder) passes a container and control to the builder. A function returned by the builder runs on unload.
 - Dropdown and MultiDropdown support SetOptions(options, silent) to replace available choices. Keybind accepts nil or "None" for an unbound key and rejects conflicts when assigning keys. Existing configs with duplicate keys still load and report a warning. Press Backspace while assigning a key to clear it. Pass {Hold=true} as the fourth argument to receive (pressed,key) on press and release.
@@ -95,6 +95,27 @@ K toggles visibility. The search and favorites buttons sit in a separate bottom 
 - AddSettingsPage(name) adds an optional page for appearance, language, gradients, watermark, notifications, and diagnostics. Call page:Refresh() after changing these values externally. PreviewThemeWithConfirmation(name) displays a temporary theme with Keep and Revert actions.
 - UI.GetCapabilities() reports whether HTTP, dynamic code, shared environment, file, drawing, and FPS APIs are present. Presence does not guarantee that the runtime permits each operation. Window:ShowDiagnostics() displays counters and recent recorded callback errors.
 - Watermark(enabled,text), DynamicWatermark(provider,seconds), and SetWatermarkStyle(spec) display custom metrics. Notify(text,seconds,kind,action) supports Info, Warning, Error, and Success. Other window methods include Confirm(title,body,callback,yes), RequestUnload(), Destroy(), OnUnload(fn), Diagnostics(), and IsDestroyed(). Release application resources through OnUnload.
+
+## Appearance and layout
+
+```lua
+local w = UI.CreateWindow({Title="Example", TabPosition="Left"})
+local tab = w:Tab("Overview", {Icon="home"})
+local summary = tab:Section("Summary", {Span=2, Shape="Round", MinHeight=100})
+summary:Pin(true)
+summary:Button("Open", function() end, {Icon="folder"})
+w:SetDensity("Relaxed") -- Compact, Normal, Relaxed
+w:SetThemeTransitions(true) -- also respects SetAnimations(false)
+w:Surface(1, Color3.fromRGB(18, 19, 24))
+w:SetTextColor(Color3.fromRGB(235, 237, 245)) -- nil restores automatic colors
+w:SetSurfaceOpacity(2, 0.9) -- 1 background, 2 panels, 3 inputs
+w:SaveTheme("Graphite custom")
+w:ApplySavedTheme("Graphite custom")
+```
+
+SetTabPosition accepts Top or Left. SetLayout accepts Span, Width, Shape and MinHeight. Section width is capped by the available columns. UI.Icons lists built-in icons. UI.CreateIcon(parent,name,color,size) and UI.SetIconColor(icon,color) also work independently.
+
+SaveTheme, ApplySavedTheme, DeleteTheme, SavedThemes, ExportTheme and ImportTheme manage custom themes. Themes are saved to the executor's filesystem when supported, otherwise they last for the current window. Optional ThemeStore(name,jsonOrNil), ThemeFetch(name), and ThemeList() window options provide custom storage. ExportTheme() exports the current theme; ExportTheme(name) exports a saved one. ImportTheme(json,name) saves an imported theme. The settings page exposes these controls. Window configs include appearance and saved theme definitions.
 
 ## Profiles and updates
 
@@ -110,7 +131,7 @@ Previous development checks used a Lua 5.4 Roblox API mock and included a profil
 
 Test one, two, and three columns, dropdowns near the lower edge, color selection, Russian labels, theme changes, and unload cancellation. After confirming unload, verify that K cannot reopen the window. Repeat window creation and destruction to check cleanup.
 
-The release does not provide a complete editor for every individual color and state, an icon library, automatic game metrics, complete keyboard navigation, complete translation of user components, or FPS measurement. Some appearance properties are available only through the API. External callbacks are not automatically undone.
+The release does not provide automatic game metrics, complete translation of user components, or FPS measurement. External callbacks are not automatically undone.
 
 ## Dynamic loading and integrations
 

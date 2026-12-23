@@ -1,3 +1,9 @@
+# 0.6.8 preview
+
+- Added customizable and shareable saved themes, surface opacity, and theme transitions.
+- Added section spans, pinning, density controls, and optional left-side tabs.
+- Added built-in vector-style UI icons for tabs and buttons.
+
 # 0.6.7 preview
 
 - Added a dedicated bottom toolbar for search and favorites.
