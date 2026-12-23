@@ -1,12 +1,12 @@
--- NineUI 0.6.21 | Client ModuleScript
+-- NineUI 0.6.22 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.21",
-    ReleaseNotes="Redesigned Configs with inline actions and restore defaults.\nAdded themed notification cards and custom colors."
+    Version="0.6.22",
+    ReleaseNotes="Isolated optional notification styling from startup.\nRefined Configs and added inline actions."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -1491,8 +1491,6 @@ function UI.CreateWindow(opts)
         state.modal=true
         local header=createCaption(box,title,rect(1,-36,0,32),px(18,12))
         header.TextSize=17
-        header.Font=Enum.Font.GothamBold
-        api:StyleNeonText(header)
         local info=createCaption(box,description,rect(1,-36,0,92),px(18,45))
         info.TextWrapped=true
         info.TextTruncate=Enum.TextTruncate.None
@@ -1632,7 +1630,6 @@ function UI.CreateWindow(opts)
 
     function api:SetAccent(value)
         accent=value
-        if self.SetNotifications then self:SetNotifications({}) end
         edgeHover(false)
         if stars then UI.SetIconColor(favoriteIcon,rgb(20,22,25)) end
         if active and not stars and search.Text=="" then
@@ -1732,15 +1729,10 @@ function UI.CreateWindow(opts)
     local notificationSound=make("Sound",gui,{Name="NineUINotification"})
     function api:SetNotifications(config)
         for k,v in pairs(config) do notices[k]=v end
-        if state.noticePreviewUpdates then
-            for frame,update in pairs(state.noticePreviewUpdates) do
-                if frame.Parent then update() else state.noticePreviewUpdates[frame]=nil end
-            end
-        end
         local right=notices.Side~="Left"
         local bottom=notices.Vertical~="Top"
         notices.Limit=math.clamp(math.floor(notices.Limit),1,6)
-        local height=notices.Limit*73
+        local height=notices.Limit*(state.notificationCards and 73 or 55)
         local m=notices.Margin
         feed.Size=rect(.9,0,0,height)
         constraint.MaxSize=Vector2.new(notices.Width,height)
@@ -1748,14 +1740,10 @@ function UI.CreateWindow(opts)
         feed.Position=rect(right and 1 or 0,right and -m or m,bottom and 1 or 0,bottom and -m or m)
         feedLayout.VerticalAlignment=bottom and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
     end
-    function api:ResetNotificationColors()
-        for _,kind in ipairs({"Info","Success","Warning","Error"}) do notices["Color"..kind]=nil end
-        self:SetNotifications({})
-    end
     api:SetNotifications(opts.Notifications or {})
     local queue,live={},0
     local colors={Error=rgb(233,92,102),Success=rgb(92,210,157),Warning=rgb(255,191,85),Info=rgb(110,174,255)}
-    local function noticeColor(kind)
+    function api:GetNotificationColor(kind)
         local custom=notices["Color"..kind]
         if type(custom)=="string" then
             local ok,c=pcall(Color3.fromHex,custom)
@@ -1764,8 +1752,8 @@ function UI.CreateWindow(opts)
         if kind=="Info" then return accent end
         return colors[kind] or accent
     end
-    local function noticeCard(parent,kind,message,interactive,onClose,onAction)
-        local tint=noticeColor(kind)
+    function api:RenderNotificationCard(parent,kind,message,interactive,onClose,onAction)
+        local tint=self:GetNotificationColor(kind)
         local card=createBlock("Frame",parent,rect(1,0,0,66),nil,palette[2],8)
         local outline=make("UIStroke",card,{Color=tint,Transparency=.42,Thickness=1})
         createBlock("Frame",card,px(3,46),px(0,10),tint,2)
@@ -1809,13 +1797,21 @@ function UI.CreateWindow(opts)
         end
         live=live+1
         local done,paused=false,false
-        local holder=createBlock("Frame",feed,rect(1,0,0,66))
-        local finish
-        local node,progress=noticeCard(holder,n.kind,n.text,true,function() if finish then finish() end end,
-            n.action and function() if finish then finish() end; safe(n.action) end or nil)
+        local holder=createBlock("Frame",feed,rect(1,0,0,48))
+        local node,progress
+        if state.notificationCards then
+            local ok,card,bar=pcall(function()
+                return api:RenderNotificationCard(holder,n.kind,n.text,false)
+            end)
+            if ok then node,progress=card,bar; holder.Size=rect(1,0,0,66) end
+        end
+        if not node then
+            node=createBlock("Frame",holder,rect(1,0,0,48),nil,panel,6)
+            make("UIStroke",node,{Color=colors[n.kind] or accent,Transparency=.35})
+        end
         node.Position=px(notices.Side=="Left" and -65 or 65,0)
         animate(node,.24,{Position=px(0,0)})
-        finish=function()
+        local function finish()
             if done or dead then return end
             done=true
             animate(node,.14,{Position=rect(notices.Side=="Left" and -1 or 1,0,0,0)})
@@ -1826,6 +1822,17 @@ function UI.CreateWindow(opts)
                 pump()
             end)
         end
+        if not progress then createCaption(node,n.text,rect(1,-42,1,-4),px(6,0),nil,function()
+            if done or dead then return end
+            finish()
+            if n.action then safe(n.action) end
+        end)
+        end
+        if progress and n.action then
+            createCaption(node,"",rect(1,-36,0,50),px(0,0),nil,function() finish(); safe(n.action) end).BackgroundTransparency=1
+        end
+        createCaption(node,"x",px(30,28),rect(1,-34,0,4),nil,finish)
+        local line=progress or createBlock("Frame",node,rect(1,0,0,2),rect(0,0,1,-2),colors[n.kind] or accent)
         node.MouseEnter:Connect(function() paused=true end)
         node.MouseLeave:Connect(function() paused=false end)
         local remaining=n.duration
@@ -1833,7 +1840,10 @@ function UI.CreateWindow(opts)
             if done or dead or gui.Parent==nil then return end
             if not paused then remaining=remaining-.1 end
             if remaining<=0 then finish() return end
-            if motion then progress.Size=rect(math.clamp(remaining/n.duration,0,1),0,1,0) end
+            if motion then
+                if progress then line.Size=rect(math.clamp(remaining/n.duration,0,1),0,1,0)
+                else line.Size=rect(remaining/n.duration,0,0,2) end
+            end
             task.delay(.1,tickNotice)
         end
         task.delay(.1,tickNotice)
@@ -1847,13 +1857,25 @@ function UI.CreateWindow(opts)
         bounded(queue,n)
         pump()
     end
+    function api:EnableNotificationCards(enabled)
+        state.notificationCards=enabled==true
+        self:SetNotifications({})
+    end
+    function api:ResetNotificationColors()
+        for _,kind in ipairs({"Info","Success","Warning","Error"}) do notices["Color"..kind]=nil end
+    end
     function api:CreateNotificationPreview(parent,kind)
         local frame=createBlock("Frame",parent,rect(1,0,1,0))
-        local current
+        local current,lastAppearance
         local function update(newKind)
             if newKind then kind=newKind end
+            local appearance=table.concat({kind or "Info",lang,tostring(palette[1]),tostring(palette[2]),
+                tostring(palette[3]),tostring(accent),tostring(notices.ColorInfo),tostring(notices.ColorSuccess),
+                tostring(notices.ColorWarning),tostring(notices.ColorError)},"|")
+            if current and appearance==lastAppearance then return end
+            lastAppearance=appearance
             if current then current:Destroy() end
-            current=noticeCard(frame,kind or "Info",lang=="ru" and "Пример уведомления" or "Notification preview",false)
+            current=self:RenderNotificationCard(frame,kind or "Info",lang=="ru" and "Пример уведомления" or "Notification preview",false)
             current.Size=rect(1,-16,0,66)
             current.AnchorPoint=Vector2.new(.5,.5)
             current.Position=UDim2.fromScale(.5,.5)
@@ -2666,10 +2688,6 @@ function UI.CreateWindow(opts)
             if n.Duration~=nil then number(n.Duration,"notification duration",-100000,100000) end
             if n.Margin~=nil then number(n.Margin,"notification margin",0,1000) end
             if n.Width~=nil then number(n.Width,"notification width",1,5000) end
-            for _,kind in ipairs({"Info","Success","Warning","Error"}) do
-                local c=n["Color"..kind]
-                assert(c==nil or (type(c)=="string" and c:match("^%x%x%x%x%x%x$")),"Invalid notification color")
-            end
             if n.SoundVolume~=nil then number(n.SoundVolume,"sound volume",-100000,100000) end
             assert(n.SoundEnabled==nil or type(n.SoundEnabled)=="boolean","Invalid sound setting")
             assert(n.SoundId==nil or type(n.SoundId)=="string","Invalid sound ID")
@@ -4045,15 +4063,7 @@ function UI.CreateWindow(opts)
         values.soundId=notifications:Input("Sound ID",type(notices.SoundId)=="string" and notices.SoundId or "",function(v) self:SetNotifications({SoundId=v}) end):Transient()
         values.volume=notifications:Slider("Volume",0,100,5,math.floor((tonumber(notices.SoundVolume) or .4)*100+.5),function(v) self:SetNotifications({SoundVolume=v/100}) end):Transient()
         notifications:Button("Preview notification",function() self:PreviewNotification() end)
-        for _,kind in ipairs({"Info","Success","Warning","Error"}) do
-            notifications:ColorPicker(kind.." color",noticeColor(kind),function(v)
-                self:SetNotifications({["Color"..kind]=v:ToHex()})
-            end):Transient()
-        end
-        notifications:Button("Use theme notification colors",function()
-            self:ResetNotificationColors()
-        end)
-        notifications:Custom("Notification preview",82,function(holder) self:CreateNotificationPreview(holder) end)
+        notifications:Custom("Notification preview",74,function(holder) self:CreateNotificationPreview(holder) end)
         notifications:Button("Diagnostics",function() self:ShowDiagnostics() end)
         sync=function()
             values.language:Set(lang,true)

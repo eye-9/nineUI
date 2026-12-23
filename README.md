@@ -1,4 +1,7 @@
-# NineUI 0.6.21 · preview
+# NineUI 0.6.22 · preview
+
+Notification cards are opt-in through `window:EnableNotificationCards(true)`.
+The default startup path retains the original notification style.
 
 Configs opens with a single name field and inline actions. Rename and Duplicate
 ask for a new name in the selected row. Pass a Restore callback to

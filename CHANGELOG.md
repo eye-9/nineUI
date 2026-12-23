@@ -1,3 +1,9 @@
+# 0.6.22 preview
+
+- Restored the stable initialization path and made notification cards opt-in.
+- Kept inline Configs actions, themed previews and custom notification colors.
+- Added a fallback to the original notification style if card rendering fails.
+
 # 0.6.21 preview
 
 - Redesigned Configs with inline rename and duplicate, and confirmed defaults restoration.
