@@ -1,12 +1,12 @@
--- NineUI 0.6.24 | Client ModuleScript
+-- NineUI 0.6.25 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.24",
-    ReleaseNotes="0.6.24\nAdded nested sections, section tabs, floating sections and responsive controls.\nAdded standard buttons, steppers, dials, tags, virtual lists and optional animated borders.\n\n0.6.23\nWrapped section labels, adjusted scroll spacing and centered notification icons.\n\n0.6.22\nIsolated notification cards from startup and cached previews.\n\n0.6.21\nAdded inline Configs actions, themed notifications and custom colors."
+    Version="0.6.25",
+    ReleaseNotes="0.6.25\nAdded clear subsection disclosure indicators and compact bounded steppers.\nUpdated Settings column and notification limit controls.\n\n0.6.24\nAdded nested and floating sections, standard buttons and new controls.\n\n0.6.23\nWrapped section labels and adjusted scroll spacing."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -794,7 +794,11 @@ function UI.CreateWindow(opts)
             if s.GripButton then s.GripButton.Visible=not state.lock and not s.ParentSection and not s.Floating end
             if found then
                 n=n+1
-                s.Header.Text=(s.Closed and not global and "    +  " or "    ")..
+                if s.Disclosure then
+                    s.Disclosure.Text=s.Closed and not global and ">" or "v"
+                    s.Disclosure.TextColor3=accent
+                end
+                s.Header.Text=(s.ParentSection and "        " or (s.Closed and not global and "    +  " or "    "))..
                     (global and tr(s.Page.Name).." / " or "")..tr(s.Name)
                 s.Header.TextColor3=surfaceTextColor(2)
                 s.Header.TextSize=state.titleSize or 16
@@ -4068,7 +4072,25 @@ function UI.CreateWindow(opts)
             end
 
             function s:Stepper(label,lo,hi,step,initial,callback)
-                return self:NumberInput(label,lo,hi,step,initial,callback)
+                assert(hi>=lo and step>0,"Invalid stepper range")
+                local c=item(label)
+                local minus,plus
+                minus=caption(c.Row,"−",px(26,26),rect(1,-88,0,2),field,function()
+                    c:Set(c:Get()-step)
+                end)
+                local value=caption(c.Row,"",px(30,26),rect(1,-60,0,2))
+                value.BackgroundTransparency=1
+                value.TextXAlignment=Enum.TextXAlignment.Center
+                plus=caption(c.Row,"+",px(26,26),rect(1,-28,0,2),field,function()
+                    c:Set(c:Get()+step)
+                end)
+                return bind(c,initial,function(v)
+                    value.Text=tostring(v)
+                    minus.TextTransparency=v<=lo and .55 or 0
+                    plus.TextTransparency=v>=hi and .55 or 0
+                end,callback,function(v)
+                    return math.clamp(lo+math.floor((v-lo)/step+.5)*step,lo,hi)
+                end)
             end
             function s:Dial(label,lo,hi,step,initial,callback)
                 assert(hi>lo and step>0,"Invalid dial range")
@@ -4189,6 +4211,15 @@ function UI.CreateWindow(opts)
                 child.StarButton.Visible=false
                 child.GripButton.Visible=false
                 child.Header.Size=rect(1,0,0,38)
+                child.Closed=true
+                child.Rail.Visible=false
+                child.Disclosure=block("TextLabel",child.Header,px(18,30),px(7,4))
+                child.Disclosure.BackgroundTransparency=1
+                child.Disclosure.Text=">"
+                child.Disclosure.TextSize=17
+                child.Disclosure.Font=Enum.Font.GothamBold
+                child.Disclosure.TextColor3=accent
+                child.Disclosure.TextXAlignment=Enum.TextXAlignment.Center
                 if child.ResizeGrip then child.ResizeGrip.Visible=false end
                 local index=fold(name.." "..title.." "..childTitle)
                 local entry={Row=holder,Name=childTitle,Index=index,LocalIndex=index,RU=index}
@@ -4204,6 +4235,7 @@ function UI.CreateWindow(opts)
                 local children={}
                 for _,childTitle in ipairs(names) do
                     local child=self:Subsection(childTitle)
+                    child.Closed=false
                     child.ParentRow.Condition=function() return selector:Get()==childTitle end
                     children[childTitle]=child
                 end
@@ -4319,7 +4351,7 @@ function UI.CreateWindow(opts)
         if not table.find(fontNames,face.Name) then table.insert(fontNames,face.Name) end
         values.font=appearance:Dropdown("Font",fontNames,face.Name,function(v) self:SetFont(v) end):Transient()
         values.scale=appearance:Slider("Scale",70,140,5,math.floor(scale*100+.5),function(v) self:SetScale(v/100) end):Transient()
-        values.columns=appearance:Slider("Columns",1,3,1,capacity,function(v) self:SetColumns(v) end):Transient()
+        values.columns=appearance:Stepper("Columns",1,3,1,capacity,function(v) self:SetColumns(v) end):Transient()
         values.tabPosition=appearance:Dropdown("Tab position",{"Top","Left"},tabPosition,function(v) self:SetTabPosition(v) end):Transient()
         values.density=appearance:Dropdown("Density",{"Compact","Normal","Relaxed","Custom"},state.density or "Custom",function(v)
             if v~="Custom" then self:SetDensity(v); sync() end
@@ -4406,7 +4438,7 @@ function UI.CreateWindow(opts)
         local notifications=page:Section("Notifications")
         values.side=notifications:Dropdown("Side",{"Right","Left"},notices.Side=="Left" and "Left" or "Right",function(v) self:SetNotifications({Side=v}) end):Transient()
         values.position=notifications:Dropdown("Position",{"Bottom","Top"},notices.Vertical=="Top" and "Top" or "Bottom",function(v) self:SetNotifications({Vertical=v}) end):Transient()
-        values.limit=notifications:Slider("Limit",1,6,1,notices.Limit,function(v) self:SetNotifications({Limit=v}) end):Transient()
+        values.limit=notifications:Stepper("Limit",1,6,1,notices.Limit,function(v) self:SetNotifications({Limit=v}) end):Transient()
         values.duration=notifications:Slider("Duration",1,15,1,notices.Duration,function(v) self:SetNotifications({Duration=v}) end):Transient()
         values.sound=notifications:Toggle("Notification sound",notices.SoundEnabled==true,function(v) self:SetNotifications({SoundEnabled=v}) end):Transient()
         values.soundId=notifications:Input("Sound ID",type(notices.SoundId)=="string" and notices.SoundId or "",function(v) self:SetNotifications({SoundId=v}) end):Transient()

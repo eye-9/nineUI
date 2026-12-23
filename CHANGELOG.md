@@ -1,3 +1,9 @@
+# 0.6.25 preview
+
+- Added disclosure indicators to nested sections.
+- Made steppers compact and bounded; Settings columns and notification limits use them.
+- Removed the README illustration.
+
 # 0.6.24 preview
 
 - Added nested and tabbed sections, floating sections and responsive controls.

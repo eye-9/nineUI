@@ -1,12 +1,9 @@
-# NineUI 0.6.24 · preview
+# NineUI 0.6.25 · preview
 
 ## Interface showcase
 
-![Illustrated NineUI showcase](assets/nineui-showcase.svg)
-
-The illustration previews the components in `Showcase.client.lua`. Run that
-file in a Roblox client environment to see the actual interface. The drawing
-is a design reference, not a Roblox screenshot.
+Run `Showcase.client.lua` in a Roblox client environment to explore the
+components interactively.
 
 ## Standard buttons
 
