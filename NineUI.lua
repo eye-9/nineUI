@@ -1,12 +1,12 @@
--- NineUI 0.6.32 | Client ModuleScript
+-- NineUI 0.6.33 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.32",
-    ReleaseNotes="0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.33",
+    ReleaseNotes="0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -3935,6 +3935,7 @@ function UI.CreateWindow(opts)
                 local btn=caption(c.Row,"",px(28,22),rect(1,-30,0,4),nil,function()
                     api:PickColor(c:Get(),function(color) c:Set(color) end,{Title=tr(label),Palette=colors})
                 end)
+                btn.BackgroundTransparency=0
                 local corner=btn:FindFirstChildOfClass("UICorner") or make("UICorner",btn,{})
                 corner.CornerRadius=UDim.new(0,3)
                 function c:Open() api:PickColor(self:Get(),function(color) self:Set(color) end,{Title=tr(label),Palette=colors}) end

@@ -1,4 +1,4 @@
-# NineUI 0.6.32 · preview
+# NineUI 0.6.33 · preview
 
 ## Section layout
 
