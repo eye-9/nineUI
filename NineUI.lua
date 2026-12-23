@@ -1,4 +1,4 @@
--- NineUI 0.6.49 | Client ModuleScript
+-- NineUI 0.6.50 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,8 +6,8 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.49",
-    ReleaseNotes="0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.50",
+    ReleaseNotes="0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -5424,34 +5424,8 @@ function UI.CreateMannequinPreview(parent)
     stage.Position=px(8,32); stage.Size=rect(1,-16,1,-40); stage.ClipsDescendants=true
     local gradient=Instance.new("UIGradient")
     gradient.Rotation=90
-    gradient.Color=ColorSequence.new(rgb(32,43,56),rgb(16,23,31))
+    gradient.Color=ColorSequence.new(rgb(32,37,44),rgb(22,26,32))
     gradient.Parent=stage
-    local grid={}
-    for i=1,16 do
-        local line=Instance.new("Frame")
-        line.BorderSizePixel=0; line.BackgroundColor3=rgb(105,143,166)
-        line.BackgroundTransparency=.77; line.ZIndex=1; line.AnchorPoint=Vector2.new(.5,.5)
-        line.Parent=stage; grid[i]=line
-    end
-    local function gridLine(line,x1,y1,x2,y2)
-        local dx,dy=x2-x1,y2-y1
-        line.Position=UDim2.fromOffset((x1+x2)/2,(y1+y2)/2)
-        line.Size=UDim2.fromOffset(math.sqrt(dx*dx+dy*dy),1)
-        line.Rotation=math.deg(math.atan2(dy,dx))
-    end
-    local function updateGrid()
-        local w,h=stage.AbsoluteSize.X,stage.AbsoluteSize.Y
-        if w<2 or h<2 then return end
-        local horizon=h*.62
-        for i=1,9 do gridLine(grid[i],w*.5,horizon,(i-5)*w*.28+w*.5,h) end
-        for i=1,7 do
-            local t=(i-1)/6
-            local y=horizon+(h-horizon)*t*t
-            gridLine(grid[9+i],0,y,w,y)
-        end
-    end
-    stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateGrid)
-    updateGrid()
     local view=Instance.new("ViewportFrame")
     view.Size=UDim2.fromScale(1,1); view.BackgroundTransparency=1
     view.Ambient=rgb(175,175,185); view.LightColor=rgb(230,230,230)

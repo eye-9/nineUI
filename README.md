@@ -1,4 +1,4 @@
-# NineUI 0.6.49 · preview
+# NineUI 0.6.50 · preview
 
 ## Section layout
 
@@ -427,4 +427,4 @@ Background patterns include None, Grid, Vertical, Horizontal and Diagonal. Patte
 
 Use `page:PreviewSection(title, parent)` to mount a section in a preview container. It supports the same controls and theme as `page:Section`, including `Toggle` and `Slider`. Give the parent a vertical layout to position the section below the avatar.
 
-The mannequin preview includes a perspective grid background.
+The mannequin preview includes a soft, unadorned gradient background.
