@@ -1,3 +1,10 @@
+# 0.6.20 preview
+
+- Restored the stable startup path and made notification previews opt-in.
+- Refined settings, window controls, config styling and toolbar active states.
+- Added collapsible section animation, density presets and theme transitions.
+- Added notification volume and an on-demand preview.
+
 # 0.6.18 preview
 
 - Highlight selected section favorites with a white button.

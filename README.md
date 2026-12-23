@@ -1,4 +1,12 @@
-# NineUI 0.6.18 · preview
+# NineUI 0.6.20 · preview
+
+The settings icon is based on [Lucide Settings](https://lucide.dev/icons/settings)
+(ISC license, included in assets/lucide). Toolbar controls highlight while open.
+Use SetDensity("Compact"), SetDensity("Normal") or SetDensity("Relaxed") to
+adjust spacing. SetThemeTransitions(true) enables smooth theme changes.
+CreateNotificationPreview(parent) creates an inline preview; PreviewNotification()
+plays a notification. SetNotifications({SoundVolume=0.18}) controls volume.
+Section collapse animations and theme transitions respect SetAnimations(false).
 
 `UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 

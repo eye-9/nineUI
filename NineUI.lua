@@ -1,12 +1,12 @@
--- NineUI 0.6.18 | Client ModuleScript
+-- NineUI 0.6.20 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.18",
-    ReleaseNotes="White favorite state.\nSimplified settings icon and refined window buttons."
+    Version="0.6.20",
+    ReleaseNotes="Refined window controls and config styling.\nAdded optional section animation and notification previews."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -133,11 +133,12 @@ function UI.CreateIcon(parent,name,color,size)
         line(.18,.84,.22,.68); line(.22,.68,.36,.56); line(.36,.56,.64,.56)
         line(.64,.56,.78,.68); line(.78,.68,.82,.84)
     elseif name=="settings" then
-        outline(.27,.27,.46,.46,true)
-        for i=0,7 do
-            local angle=i*math.pi/4
-            local x,y=math.cos(angle),math.sin(angle)
-            line(.5+x*.34,.5+y*.34,.5+x*.47,.5+y*.47)
+        -- Adapted from Lucide Settings (ISC), assets/lucide/settings.svg.
+        local pixels={{10,1,4,1},{9,2,6,1},{9,3,2,1},{13,3,2,1},{8,4,3,1},{13,4,3,1},{3,5,7,1},{14,5,7,1},{3,6,6,1},{14,6,7,1},{2,7,2,1},{20,7,2,1},{2,8,2,1},{10,8,4,1},{20,8,2,1},{2,9,3,1},{9,9,6,1},{19,9,3,1},{3,10,3,1},{8,10,3,1},{13,10,3,1},{18,10,3,1},{4,11,2,1},{8,11,2,1},{14,11,2,1},{18,11,2,1},{4,12,2,1},{8,12,2,1},{14,12,2,1},{18,12,2,1},{3,13,3,1},{8,13,3,1},{13,13,3,1},{18,13,3,1},{2,14,3,1},{9,14,6,1},{19,14,3,1},{2,15,2,1},{10,15,4,1},{20,15,2,1},{2,16,2,1},{20,16,2,1},{3,17,7,1},{14,17,7,1},{3,18,7,1},{14,18,6,1},{8,19,3,1},{13,19,3,1},{9,20,2,1},{13,20,2,1},{9,21,6,1},{10,22,3,1}}
+        for _,r in ipairs(pixels) do
+            local part=make("Frame",icon,{Position=rect(r[1]/24,0,r[2]/24,0),
+                Size=rect(r[3]/24,0,r[4]/24,0),BackgroundColor3=color,BorderSizePixel=0})
+            part:SetAttribute("NineUIIconFill",true)
         end
     elseif name=="search" then
         outline(.16,.16,.52,.52,true); line(.62,.62,.86,.86)
@@ -336,6 +337,12 @@ function UI.CreateWindow(opts)
     end
     local function closeFloat()
         local last=state.close
+        if state.activeToolbar then
+            local entry=state.activeToolbar
+            state.activeToolbar=nil
+            entry.Button.BackgroundColor3=palette[2]
+            UI.SetIconColor(entry.Icon,surfaceTextColor(2))
+        end
         local layer=state.popupLayer
         if layer and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(layer) then
             GuiService.SelectedObject=nil
@@ -497,6 +504,10 @@ function UI.CreateWindow(opts)
         if hideToolbar then return end
         if searchTween then searchTween:Cancel(); searchTween=nil end
         searchOpen=open
+        if state.searchButton and state.searchIcon then
+            state.searchButton.BackgroundColor3=open and Color3.new(1,1,1) or palette[2]
+            UI.SetIconColor(state.searchIcon,open and rgb(20,22,25) or surfaceTextColor(2))
+        end
         if not open then search.Text=""; search:ReleaseFocus() end
         search.Visible=true
         local width=math.min(230,math.floor(win.AbsoluteSize.X/scale*.36),math.max(0,toolbar.AbsoluteSize.X/scale-100-#toolbarButtons*42))
@@ -524,6 +535,7 @@ function UI.CreateWindow(opts)
     local searchIcon=UI.CreateIcon(searchButton,"search",surfaceTextColor(2),20)
     searchIcon.AnchorPoint=Vector2.new(.5,.5)
     searchIcon.Position=UDim2.fromScale(.5,.5)
+    state.searchButton,state.searchIcon=searchButton,searchIcon
     searchButton.Visible=not hideToolbar
     local content=scroll(body,rect(1,0,1,-92),px(0,46))
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
@@ -717,9 +729,16 @@ function UI.CreateWindow(opts)
         local q=fold(search.Text)
         local swapped=state.swap(q)
         local global=stars or q~="" or state.filter~=nil
-            UI.SetIconColor(favoriteIcon,stars and accent or surfaceTextColor(2))
+            favorite.BackgroundColor3=stars and Color3.new(1,1,1) or palette[2]
+        UI.SetIconColor(favoriteIcon,stars and rgb(20,22,25) or surfaceTextColor(2))
+        if state.searchButton then
+            state.searchButton.BackgroundColor3=searchOpen and Color3.new(1,1,1) or palette[2]
+            UI.SetIconColor(searchIcon,searchOpen and rgb(20,22,25) or surfaceTextColor(2))
+        end
         for _,entry in ipairs(toolbarButtons) do
-            UI.SetIconColor(entry.Icon,surfaceTextColor(2))
+            local selected=state.activeToolbar==entry
+            entry.Button.BackgroundColor3=selected and Color3.new(1,1,1) or palette[2]
+            UI.SetIconColor(entry.Icon,selected and rgb(20,22,25) or surfaceTextColor(2))
         end
         for _,p in ipairs(pages) do
             local selected=p==active and not global
@@ -872,13 +891,22 @@ function UI.CreateWindow(opts)
             plainRightCount=plainRightCount+1
             size=px(24,31); position=rect(1,-30-plainRightCount*28,0,5); color=nil
         end
-        local button=caption(toolbar,"",size,position,color,function() safe(callback) end)
+        local entry
+        local button=caption(toolbar,"",size,position,color,function()
+            safe(callback)
+            if state.close and entry then
+                state.activeToolbar=entry
+                entry.Button.BackgroundColor3=Color3.new(1,1,1)
+                UI.SetIconColor(entry.Icon,rgb(20,22,25))
+            end
+        end)
         button.Name=name
         button.ZIndex=20
         local image=UI.CreateIcon(button,icon,surfaceTextColor(2),options.Plain and 22 or 18)
             image.AnchorPoint=Vector2.new(.5,.5)
             image.Position=UDim2.fromScale(.5,.5)
-        table.insert(toolbarButtons,{Button=button,Icon=image})
+        entry={Button=button,Icon=image,Kind=icon}
+        table.insert(toolbarButtons,entry)
         return button
     end
     root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -1038,6 +1066,11 @@ function UI.CreateWindow(opts)
                         local slotY=reference and reference.Position.Y.Offset
                             or (last and last.Position.Y.Offset+last.AbsoluteSize.Y/scale+10 or 0)
                         slot.Position=px(target.Position.X.Offset,slotY)
+                        local snap=slot.AbsolutePosition-root.AbsolutePosition
+                        local current=Vector2.new(ghost.Position.X.Offset,ghost.Position.Y.Offset)
+                        if math.abs(current.X-snap.X)<=12*scale then current=Vector2.new(snap.X,current.Y) end
+                        if math.abs(current.Y-snap.Y)<=12*scale then current=Vector2.new(current.X,snap.Y) end
+                        ghost.Position=px(current.X,current.Y)
                     end
                     break
                 end
@@ -1244,10 +1277,10 @@ function UI.CreateWindow(opts)
         body.Visible,grip.Visible=not collapsed,not collapsed and not opts.FixedWindow
         layout()
     end)
-    minimize.TextSize=30; minimize.Font=Enum.Font.GothamBold
+    minimize.TextSize=36; minimize.Font=Enum.Font.GothamBold
     minimize.Visible=not opts.FixedWindow
     local windowClose=caption(win,"×",px(34,30),rect(1,-42,0,7),panel,function() api:RequestUnload() end)
-    windowClose.TextSize=30
+    windowClose.TextSize=36
     windowClose.Font=Enum.Font.GothamBold
     local integrations,integrationOrder={},{}
     local function detachIntegration(entry)
@@ -1476,14 +1509,19 @@ function UI.CreateWindow(opts)
         state.modal=true
         local title=createCaption(box,ru and "Конфигурации" or "Configs",px(200,32),px(16,8))
         title.TextSize=17
+        title.Font=Enum.Font.GothamBold
         createCaption(box,"×",px(30,28),rect(1,-40,0,10),field,closeFloat)
-        local name=createBlock("TextBox",box,px(250,30),px(16,43),field,5)
+        createBlock("Frame",box,rect(1,-32,0,1),px(16,40),border.Color).BackgroundTransparency=.6
+        createCaption(box,ru and "Конфигурация" or "Config name",px(250,18),px(16,42))
+        createCaption(box,ru and "Новое имя" or "New name",px(190,18),px(280,42))
+        local name=createBlock("TextBox",box,px(250,30),px(16,61),field,6)
         name.PlaceholderText=ru and "Название" or "Config name"
         name.Text=""; name.TextColor3=surfaceTextColor(3); name.ClearTextOnFocus=false
-        local target=createBlock("TextBox",box,px(190,30),px(280,43),field,5)
+        local target=createBlock("TextBox",box,px(190,30),px(280,61),field,6)
         target.PlaceholderText=ru and "Новое имя" or "New name"
         target.Text=""; target.TextColor3=surfaceTextColor(3); target.ClearTextOnFocus=false
-        local list=scroll(box,px(250,270),px(16,85))
+        createBlock("Frame",box,px(258,251),px(12,104),palette[1],7)
+        local list=scroll(box,px(250,243),px(16,108))
         local function listNames()
             if options.List then return options.List() end
             return self:Profiles()
@@ -1537,9 +1575,18 @@ function UI.CreateWindow(opts)
             end}
         }
         for i,action in ipairs(actions) do
-            createCaption(box,action[1],px(190,33),px(280,85+(i-1)*39),field,action[2])
+            local button=createCaption(box,action[1],px(190,33),px(280,108+(i-1)*39),field,action[2])
+            if i==3 then button.BackgroundColor3=palette[3]:Lerp(rgb(155,57,65),.23) end
         end
         populate()
+        for _,entry in ipairs(toolbarButtons) do
+            if entry.Kind=="config" then
+                state.activeToolbar=entry
+                entry.Button.BackgroundColor3=Color3.new(1,1,1)
+                UI.SetIconColor(entry.Icon,rgb(20,22,25))
+                break
+            end
+        end
     end
     function api:RequestUnload()
         local ru=lang=="ru"
@@ -1561,7 +1608,7 @@ function UI.CreateWindow(opts)
     function api:SetAccent(value)
         accent=value
         edgeHover(false)
-        if stars then UI.SetIconColor(favoriteIcon,accent) end
+        if stars then UI.SetIconColor(favoriteIcon,rgb(20,22,25)) end
         if active and not stars and search.Text=="" then
             active.Button.BackgroundColor3=accent
             active.Button.TextColor3=foreground(accent)
@@ -1619,6 +1666,9 @@ function UI.CreateWindow(opts)
         motion=enabled
         neonMotion(motion)
         if not motion then
+            for _,section in ipairs(sections) do
+                if section.FinishCollapse then section.FinishCollapse() end
+            end
             if state.tabFade then state.tabFade:Destroy(); state.tabFade=nil end
             if searchTween then
                 searchTween:Cancel()
@@ -1725,6 +1775,28 @@ function UI.CreateWindow(opts)
         bounded(state.logs,n)
         bounded(queue,n)
         pump()
+    end
+    function api:CreateNotificationPreview(parent)
+        local frame=createBlock("Frame",parent,rect(1,0,1,0),px(0,0),palette[1],6)
+        frame.ClipsDescendants=true
+        local card=createBlock("Frame",frame,rect(1,-16,0,48),px(8,12),palette[2],6)
+        local stroke=make("UIStroke",card,{Color=colors.Info,Transparency=.35})
+        local label=createCaption(card,lang=="ru" and "Пример уведомления" or "Notification preview",rect(1,-16,1,0),px(8,0))
+        local line=createBlock("Frame",card,rect(1,0,0,2),rect(0,0,1,-2),colors.Info)
+        local function update()
+            frame.BackgroundColor3=palette[1]
+            card.BackgroundColor3=palette[2]
+            label.TextColor3=surfaceTextColor(2)
+            local left=notices.Side=="Left"
+            card.AnchorPoint=Vector2.new(left and 0 or 1,0)
+            card.Position=rect(left and 0 or 1,left and 8 or -8,notices.Vertical=="Top" and 0 or 1,notices.Vertical=="Top" and 8 or -56)
+            card.Size=rect(.8,-8,0,48)
+        end
+        update()
+        return frame,update
+    end
+    function api:PreviewNotification()
+        self:Notify(lang=="ru" and "Пример уведомления" or "Notification preview",notices.Duration,"Info")
     end
     function api:NotificationPosition(position,anchor)
         feed.Position=position
@@ -2775,6 +2847,7 @@ function UI.CreateWindow(opts)
                         local baseWidth=columnWidth*span+gap*(span-1)
                         s.FullWidth=false
                         s.Span=span
+                        if math.abs(wanted-baseWidth)<=10 then wanted=baseWidth end
                         s.WidthFactor=math.clamp(wanted/baseWidth,.35,1)
                     end
                     if math.abs(dy)>4 then s.MinHeight=math.clamp(initialHeight+dy,0,2000) end
@@ -2786,8 +2859,45 @@ function UI.CreateWindow(opts)
             s.Stack.HorizontalAlignment=Enum.HorizontalAlignment.Left
             make("UIPadding",f,{PaddingLeft=UDim.new(0,9),PaddingRight=UDim.new(0,9),
                 PaddingBottom=UDim.new(0,16),PaddingTop=UDim.new(0,5)})
+            local function setClosed(closed)
+                closed=closed==true
+                if s.Animating or (s.Closed==true)==closed then return end
+                if not motion then s.Closed=closed; refresh(); return end
+                s.Animating=true
+                if not closed then s.Closed=false; refresh() end
+                local rows,tweens={},{}
+                for _,item in ipairs(s.Items) do
+                    if item.Row.Visible then
+                        local row=item.Row
+                        table.insert(rows,{row=row,size=row.Size,clipped=row.ClipsDescendants})
+                        row.ClipsDescendants=true
+                        if not closed then row.Size=UDim2.new(row.Size.X.Scale,row.Size.X.Offset,0,0) end
+                        local tween=Tween:Create(row,TweenInfo.new(.16/state.speed,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+                            {Size=closed and UDim2.new(row.Size.X.Scale,row.Size.X.Offset,0,0) or rows[#rows].size})
+                        table.insert(tweens,tween)
+                        tween:Play()
+                    end
+                end
+                local function finish()
+                    if not s.Animating then return end
+                    s.FinishCollapse=nil
+                    for _,tween in ipairs(tweens) do tween:Cancel() end
+                    if dead then return end
+                    s.Closed=closed
+                    refresh()
+                    for _,entry in ipairs(rows) do
+                        entry.row.Size=entry.size
+                        entry.row.ClipsDescendants=entry.clipped
+                    end
+                    s.Animating=false
+                    refresh()
+                end
+                s.FinishCollapse=finish
+                task.delay(.17/state.speed,finish)
+            end
+            s.SetClosed=setClosed
             s.Header=caption(f,title,rect(1,0,0,30),nil,nil,function()
-                if not stars and search.Text=="" then s.Closed=not s.Closed refresh() end
+                if not stars and search.Text=="" then setClosed(not s.Closed) end
             end)
             s.Header.TextXAlignment=Enum.TextXAlignment.Left
             s.Header.Size=rect(1,hideToolbar and 0 or -62,0,38)
@@ -3370,7 +3480,7 @@ function UI.CreateWindow(opts)
                 requestSectionLayout()
             end
             function s:Pin(on) self.Pinned=on==true; refresh() end
-            function s:Accordion(closed) self.Closed=closed refresh() end
+            function s:Accordion(closed) self.SetClosed(closed) end
             function s:ConfirmButton(label,description,fn)
                 local c=self:Button(label,function() api:Confirm(tr(label),tr(description),fn) end)
                 c.Run=nil
@@ -3861,6 +3971,8 @@ function UI.CreateWindow(opts)
         values.sound=notifications:Toggle("Notification sound",notices.SoundEnabled==true,function(v) self:SetNotifications({SoundEnabled=v}) end):Transient()
         values.soundId=notifications:Input("Sound ID",type(notices.SoundId)=="string" and notices.SoundId or "",function(v) self:SetNotifications({SoundId=v}) end):Transient()
         values.volume=notifications:Slider("Volume",0,100,5,math.floor((tonumber(notices.SoundVolume) or .4)*100+.5),function(v) self:SetNotifications({SoundVolume=v/100}) end):Transient()
+        notifications:Button("Preview notification",function() self:PreviewNotification() end)
+        notifications:Custom("Notification preview",74,function(holder) self:CreateNotificationPreview(holder) end)
         notifications:Button("Diagnostics",function() self:ShowDiagnostics() end)
         sync=function()
             values.language:Set(lang,true)
