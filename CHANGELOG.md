@@ -1,3 +1,9 @@
+# 0.6.16 preview
+
+- Balanced section margins and increased spacing below tabs.
+- Reworked About with a fixed header, larger close button and scrolling release notes only.
+- Added section favorites, live window bounds and animation-aware neon text.
+
 # 0.6.14 preview
 
 - Fixed section spacing and centered toolbar icons.

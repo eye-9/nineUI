@@ -1,12 +1,12 @@
--- NineUI 0.6.14 | Client ModuleScript
+-- NineUI 0.6.16 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.14",
-    ReleaseNotes="• Fixed section spacing and toolbar alignment.\n• Added a neon startup sequence and softer tab transitions.\n• Refined About, fixed-window settings and notification audio."
+    Version="0.6.16",
+    ReleaseNotes="• Refined About and release notes layout.\n• Balanced section spacing and added section favorites.\n• Improved window preview and animation controls."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -339,7 +339,7 @@ function UI.CreateWindow(opts)
         if layer and GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(layer) then
             GuiService.SelectedObject=nil
         end
-        state.close,state.modal,state.nav,state.popupLayer=nil,nil,nil,nil
+        state.close,state.modal,state.nav,state.popupLayer,state.closeOnly=nil,nil,nil,nil,nil
         if last then last() end
         tip.Visible=false
     end
@@ -429,6 +429,7 @@ function UI.CreateWindow(opts)
             if label.Parent then
                 entry.Gradient.Enabled=enabled
                 label.TextColor3=Color3.new(1,1,1)
+                label.TextStrokeTransparency=enabled and (entry.Subtle and .92 or .78) or 1
                 if enabled then
                     entry.Gradient.Offset=Vector2.new(-1,0)
                     entry.Tween=Tween:Create(entry.Gradient,TweenInfo.new(2.8,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Offset=Vector2.new(1,0)})
@@ -437,7 +438,7 @@ function UI.CreateWindow(opts)
             end
         end
     end
-    function api:StyleNeonText(label)
+    function api:StyleNeonText(label,subtle)
         assert(label:IsA("TextLabel") or label:IsA("TextButton"),"Expected text control")
         if neonLabels[label] then return label end
         label.TextStrokeColor3=rgb(125,201,255)
@@ -449,7 +450,7 @@ function UI.CreateWindow(opts)
             ColorSequenceKeypoint.new(.56,Color3.fromRGB(255,255,255)),
             ColorSequenceKeypoint.new(.67,Color3.fromRGB(193,175,255)),
             ColorSequenceKeypoint.new(1,Color3.fromRGB(235,240,249))})})
-        neonLabels[label]={Gradient=gradient}
+        neonLabels[label]={Gradient=gradient,Subtle=subtle==true}
         label.Destroying:Once(function()
             local entry=neonLabels[label]
             if entry and entry.Tween then entry.Tween:Cancel() end
@@ -548,7 +549,7 @@ function UI.CreateWindow(opts)
     local layoutQueued=false
     local function layoutSections()
         if dead or content.AbsoluteSize.X<1 then return end
-        local width=math.max(1,content.AbsoluteSize.X/scale-8)
+        local width=math.max(1,content.AbsoluteSize.X/scale-24)
         local gap=math.max(12,state.geometry.gap or 10)
         local columnWidth=math.max(1,(width-gap*(count-1))/count)
         local heights={0,0,0}
@@ -622,11 +623,11 @@ function UI.CreateWindow(opts)
                 card.Size=UDim2.fromOffset(cardWidth,minHeight)
                 section.LayoutWriting=false
             end
-            card.Position=UDim2.fromOffset(4+(column-1)*(columnWidth+gap),top+4)
+            card.Position=UDim2.fromOffset(12+(column-1)*(columnWidth+gap),top+14)
             section.LayoutColumn=column
             local cardHeight=math.max(minHeight,card.AbsoluteSize.Y/scale)
             if section.ResizeGrip then
-                section.ResizeGrip.Position=px(card.Position.X.Offset+cardWidth-17,top+4+cardHeight-17)
+                section.ResizeGrip.Position=px(card.Position.X.Offset+cardWidth-17,top+14+cardHeight-17)
                 section.ResizeGrip.Visible=not state.lock
             end
             for i=column,column+span-1 do heights[i]=top+cardHeight+gap end
@@ -638,11 +639,11 @@ function UI.CreateWindow(opts)
         for i,col in ipairs(cols) do
             col.Visible=i<=count
             col.Size=px(columnWidth,math.max(height,content.AbsoluteSize.Y/scale))
-            col.Position=px((i-1)*(columnWidth+gap),0)
+            col.Position=px(12+(i-1)*(columnWidth+gap),0)
         end
         for i,line in ipairs(dividers) do
             line.Visible=i<count
-            line.Position=px(4+i*columnWidth+(i-.5)*gap,0)
+            line.Position=px(12+i*columnWidth+(i-.5)*gap,0)
             line.Size=px(1,math.max(height,content.AbsoluteSize.Y/scale))
         end
     end
@@ -732,11 +733,9 @@ function UI.CreateWindow(opts)
         for _,s in ipairs(sections) do
             local found=false
             for _,c in ipairs(s.Items) do
-                local show=(not state.focus or state.focus==s) and (not state.filter or state.filter(c)) and (not state.localOnly or s.Page==active) and (not c.Condition or c.Condition()) and (global or active==s.Page) and (not stars or c.Favorite)
+                local show=(not state.focus or state.focus==s) and (not state.filter or state.filter(c)) and (not state.localOnly or s.Page==active) and (not c.Condition or c.Condition()) and (global or active==s.Page) and (not stars or s.Favorite)
                     and (string.find(c.Index,q,1,true)~=nil or string.find(c.LocalIndex,q,1,true)~=nil or string.find(c.Hint or "",q,1,true)~=nil or string.find(c.Index,swapped,1,true)~=nil or c.RU:find(swapped,1,true)~=nil or c.RU:find(q,1,true)~=nil)
                 c.Row.Visible=show and (global or not s.Closed)
-                if c.UpdateStar then c.UpdateStar() end
-                c.Star.TextColor3=c.Favorite and accent or muted
                 if c.Icon then
                     c.IconLabel.TextColor3=surfaceTextColor(3)
                     UI.SetIconColor(c.Icon,surfaceTextColor(3))
@@ -744,6 +743,9 @@ function UI.CreateWindow(opts)
                 found=found or show
             end
             s.Frame.Visible=found and not s.Moving
+            if s.StarButton then
+                s.StarButton.TextColor3=s.Favorite and accent or muted
+            end
             if s.ResizeGrip then s.ResizeGrip.Visible=found and not s.Moving and not state.lock end
             if s.GripButton then s.GripButton.Visible=not state.lock end
             if found then
@@ -773,7 +775,7 @@ function UI.CreateWindow(opts)
         stars=not stars
         refresh()
     end)
-    favorite.TextSize=23
+    favorite.TextSize=34
     favorite.Visible=not hideToolbar
     favorite.ZIndex=20
     search:GetPropertyChangedSignal("Text"):Connect(function() if search.Text~="" then api:BuildAll() end schedule() end)
@@ -792,24 +794,24 @@ function UI.CreateWindow(opts)
         local sidebarWidth=tabPosition=="Left" and math.min(150,math.floor(a*.3)) or 0
         local left=sidebarWidth>0 and sidebarWidth+10 or 0
         if hideTabs then
-            content.Position=px(0,0)
-            content.Size=rect(1,-16,1,-46)
-            scrollRail.Position=rect(1,-12,0,0)
-            scrollRail.Size=rect(0,12,1,-46)
+            content.Position=px(0,5)
+            content.Size=rect(1,0,1,-51)
+            scrollRail.Position=rect(1,-12,0,5)
+            scrollRail.Size=rect(0,12,1,-51)
         elseif tabPosition=="Left" then
             tabs.Position=px(0,0)
             tabs.Size=rect(0,sidebarWidth,1,0)
             content.Position=px(left,0)
-            content.Size=rect(1,-left-16,1,-46)
+            content.Size=rect(1,-left,1,-46)
             scrollRail.Position=rect(1,-12,0,0)
             scrollRail.Size=rect(0,12,1,-46)
         else
             tabs.Position=px(0,0)
             tabs.Size=rect(1,0,0,39)
-            content.Position=px(0,52)
-            content.Size=rect(1,-16,1,-98)
-            scrollRail.Position=rect(1,-12,0,52)
-            scrollRail.Size=rect(0,12,1,-98)
+            content.Position=px(0,59)
+            content.Size=rect(1,0,1,-105)
+            scrollRail.Position=rect(1,-12,0,59)
+            scrollRail.Size=rect(0,12,1,-105)
         end
         local headerHeight=(collapsed or hideTabs or tabPosition=="Left") and 44 or 94
         header.Size=rect(1,0,0,headerHeight)
@@ -1149,7 +1151,7 @@ function UI.CreateWindow(opts)
             return
         end
         if state.close then
-            if e.KeyCode==Enum.KeyCode.Escape then
+            if e.KeyCode==Enum.KeyCode.Escape and not state.closeOnly then
                 closeFloat()
             elseif not used and e.KeyCode==Enum.KeyCode.Tab and state.popupLayer then
                 local focused=Input:GetFocusedTextBox()
@@ -1239,7 +1241,8 @@ function UI.CreateWindow(opts)
     end)
     minimize.Visible=not opts.FixedWindow
     local windowClose=caption(win,"×",px(34,28),rect(1,-42,0,8),panel,function() api:RequestUnload() end)
-    windowClose.TextSize=24
+    windowClose.TextSize=32
+    windowClose.Font=Enum.Font.GothamBold
     local integrations,integrationOrder={},{}
     local function detachIntegration(entry)
         entry.active=false
@@ -1352,7 +1355,7 @@ function UI.CreateWindow(opts)
         table.insert(state.hooks,fn)
     end
     function api:IsDestroyed() return dead==true end
-    local function popup(anchor,width,height,onClose)
+    local function popup(anchor,width,height,onClose,closeOnly)
         closeFloat()
         local layer=createBlock("TextButton",root,UDim2.fromScale(1,1),nil,base)
         state.popupLayer=layer
@@ -1378,7 +1381,8 @@ function UI.CreateWindow(opts)
             animate(box,.14,{Position=dest})
         end
         make("UIStroke",box,{Color=accent,Thickness=1,Transparency=.45})
-        layer.Activated:Connect(closeFloat)
+        state.closeOnly=closeOnly==true
+        if not closeOnly then layer.Activated:Connect(closeFloat) end
         state.close=function()
             if onClose then onClose() end
             layer:Destroy()
@@ -1387,8 +1391,9 @@ function UI.CreateWindow(opts)
     end
     function api:ShowAbout(options)
         options=options or {}
-        local box=popup(nil,600,438)
+        local box=popup(nil,790,590,nil,true)
         state.modal=true
+        local width=box.Size.X.Offset
         local function text(parent,value,size,pos,font,fontsize)
             local label=createCaption(parent,value,size,pos)
             label.Font=font or Enum.Font.GothamMedium
@@ -1396,44 +1401,46 @@ function UI.CreateWindow(opts)
             label.TextColor3=surfaceTextColor(2)
             return label
         end
-        local hero=createBlock("Frame",box,rect(1,-32,0,66),px(16,12),palette[3],8)
-        local stripe=createBlock("Frame",hero,px(3,38),px(12,14),rgb(130,232,255),2)
-        local title=text(hero,"NineUI",rect(1,-128,0,34),px(24,5),Enum.Font.GothamBold,27)
-        api:StyleNeonText(title)
-        text(hero,"ROBLOX INTERFACE LIBRARY",rect(1,-36,0,19),px(24,39),Enum.Font.GothamBold,10)
-        local version=createCaption(hero,UI.Version,px(88,26),rect(1,-184,0,19),palette[2])
+        local heading=text(box,"9i Roblox Interface Library",px(math.max(80,width-280),42),
+            rect(.5,0,0,12),Enum.Font.GothamBold,width<520 and 16 or 24)
+        heading.AnchorPoint=Vector2.new(.5,0)
+        heading.TextXAlignment=Enum.TextXAlignment.Center
+        heading.TextTruncate=Enum.TextTruncate.AtEnd
+        api:StyleNeonText(heading,true)
+        local version=text(box,UI.Version,px(68,30),rect(1,-132,0,18),Enum.Font.GothamBold,13)
         version.TextXAlignment=Enum.TextXAlignment.Center
-        version.TextColor3=surfaceTextColor(2)
-        local close=createCaption(box,"×",px(34,30),rect(1,-46,0,15),palette[2],closeFloat)
-        close.TextSize=24; close.TextXAlignment=Enum.TextXAlignment.Center
-        -- Place the close control above the hero and leave the version in the body.
-        close.Position=rect(1,-50,0,15)
-        version.Position=rect(1,-184,0,19)
-        local body=scroll(box,rect(1,-32,1,-136),px(16,86),false)
-        body.ScrollBarThickness=3
-        body.CanvasSize=px(0,320)
-        body.AutomaticCanvasSize=Enum.AutomaticSize.None
-        local info=createBlock("Frame",body,rect(1,-6,0,126),px(0,0),palette[3],8)
+        local close=createCaption(box,"×",px(34,30),rect(1,-46,0,16),palette[3],closeFloat)
+        close.TextSize=30
+        close.Font=Enum.Font.GothamBold
+        close.TextXAlignment=Enum.TextXAlignment.Center
+        local info=createBlock("Frame",box,rect(1,-32,0,126),px(16,66),palette[3],8)
         text(info,"ABOUT NINEUI",rect(1,-24,0,22),px(12,7),Enum.Font.GothamBold,12)
-        local desc=text(info,"A customizable Roblox UI library for windows, controls, themes and configuration panels.",rect(1,-24,0,36),px(12,30),nil,14)
+        local desc=text(info,"A customizable Roblox UI library for windows, controls, themes and configuration panels.",
+            rect(1,-24,0,36),px(12,30))
         desc.TextWrapped=true
         desc.TextYAlignment=Enum.TextYAlignment.Top
-        text(info,"Created by  /  "..(options.Creator or "NineUI contributors"),rect(1,-24,0,22),px(12,69),nil,13)
+        text(info,"Created by  /  "..(options.Creator or "NineUI contributors"),rect(1,-24,0,22),px(12,70),nil,13)
         text(info,"Repository  /  "..(options.Repository or "eye-9 / nineeyes"),rect(1,-24,0,22),px(12,94),nil,13)
-        local changes=createBlock("Frame",body,rect(1,-6,0,152),px(0,136),palette[3],8)
-        text(changes,"LATEST CHANGES",rect(1,-24,0,24),px(12,7),Enum.Font.GothamBold,12)
-        local notes=text(changes,UI.ReleaseNotes or "Release notes unavailable.",rect(1,-24,0,112),px(12,34),nil,14)
-        notes.TextWrapped=true; notes.TextYAlignment=Enum.TextYAlignment.Top
+        local changes=createBlock("Frame",box,rect(1,-32,1,-264),px(16,204),palette[3],8)
+        text(changes,"LATEST CHANGES",rect(1,-24,0,26),px(12,7),Enum.Font.GothamBold,13)
+        local body=scroll(changes,rect(1,-24,1,-42),px(12,36),false)
+        body.ScrollBarThickness=4
+        local notes=text(body,UI.ReleaseNotes or "Release notes unavailable.",rect(1,-10,0,0),px(0,0),nil,15)
+        notes.AutomaticSize=Enum.AutomaticSize.Y
+        notes.TextWrapped=true
+        notes.TextYAlignment=Enum.TextYAlignment.Top
         local function link(name,icon,x,callback)
-            local button=createCaption(box,"",px(116,32),rect(0,x,1,-44),palette[3],function()
+            local button=createCaption(box,"",px(126,34),rect(0,x,1,-46),palette[3],function()
                 if callback then safe(callback) end
             end)
             local image=UI.CreateIcon(button,icon,surfaceTextColor(2),18)
-            image.AnchorPoint=Vector2.new(.5,.5); image.Position=UDim2.fromScale(.2,.5)
-            text(button,name,px(78,32),px(34,0),Enum.Font.GothamMedium,13)
+            image.AnchorPoint=Vector2.new(.5,.5)
+            image.Position=UDim2.fromScale(.17,.5)
+            local label=text(button,name,px(78,34),px(40,0),Enum.Font.GothamBold,14)
+            api:StyleNeonText(label)
         end
         link("GitHub","github",16,options.OnGitHub)
-        link("Discord","discord",140,options.OnDiscord)
+        link("Discord","discord",150,options.OnDiscord)
         return box
     end
     function api:Confirm(title,description,fn,yes)
@@ -1550,8 +1557,10 @@ function UI.CreateWindow(opts)
             active.Button.TextColor3=foreground(accent)
         end
         for _,s in ipairs(sections) do s.Header.TextColor3=surfaceTextColor(2) s.Rail.BackgroundColor3=accent end
+        for _,s in ipairs(sections) do
+            if s.StarButton and s.Favorite then s.StarButton.TextColor3=accent end
+        end
         for _,c in ipairs(controls) do
-            if c.Favorite then c.Star.TextColor3=accent end
             if c.Tinted then c.Paint() end
         end
     end
@@ -2078,6 +2087,16 @@ function UI.CreateWindow(opts)
     function api:ThemeSnapshot()
         return {palette[1],palette[2],palette[3],accent}
     end
+    function api:GetWindowBounds()
+        local viewport=root.AbsoluteSize
+        local pos=win.AbsolutePosition-root.AbsolutePosition
+        local size=win.AbsoluteSize
+        return {Position=pos,Size=size,Viewport=viewport}
+    end
+    function api:Center()
+        x,y=nil,nil
+        layout()
+    end
     function api:GetAppearance()
         local radii={Modern=8,Classic=1,Minimal=4,Compact=4,Soft=12}
         return {Colors=self:ThemeSnapshot(),Radius=state.geometry.radius or radii[state.style] or 10,
@@ -2381,7 +2400,6 @@ function UI.CreateWindow(opts)
                 anchor={mark.AnchorPoint.X,mark.AnchorPoint.Y}}}
         for _,c in ipairs(controls) do
             if c.Alpha and not c.Skip then data.opacity[c.ID]=c.Alpha end
-            if c.Favorite then data.favorites[c.ID]=true end
             if c.Get and not c.Skip then
                 assert(data.values[c.ID]==nil,"Duplicate id "..c.ID)
                 local v=c:Get()
@@ -2390,6 +2408,7 @@ function UI.CreateWindow(opts)
         end
         for _,p in ipairs(pages) do data.tabOrder[p.Name]=p.Button.LayoutOrder end
         for _,s in ipairs(sections) do
+            if s.Favorite then data.favorites[s.Page.Name.."/"..s.Name]=true end
             data.layout[s.Page.Name.."/"..s.Name]={s.Column or 0,s.Closed or false,s.Frame.LayoutOrder,
                 s.Pinned==true,s.Span or 1,s.MinHeight or 0,s.Shape or "Default",s.FullWidth==true,s.WidthFactor or 1}
         end
@@ -2565,7 +2584,6 @@ function UI.CreateWindow(opts)
         if d.font then api:SetFont(d.font) end
         for _,c in ipairs(controls) do
             if c.Alpha and not c.Skip and d.opacity and d.opacity[c.ID]~=nil then c:SetAlpha(d.opacity[c.ID],silent) end
-            c.Favorite=d.favorites[c.ID]==true
             if pending[c]~=nil then c:Set(pending[c],silent,newKey,true) end
         end
         if borderColor then api:SetBorder(borderColor,d.borderWidth) end
@@ -2576,6 +2594,12 @@ function UI.CreateWindow(opts)
         end
         if d.position then x,y=d.position[1],d.position[2] end
         for _,section in ipairs(sections) do
+            section.Favorite=d.favorites[section.Page.Name.."/"..section.Name]==true
+            if not section.Favorite then
+                for _,control in ipairs(section.Items) do
+                    if d.favorites[control.ID] then section.Favorite=true; break end
+                end
+            end
             local sectionLayout=d.layout and d.layout[section.Page.Name.."/"..section.Name]
             if sectionLayout then
                 section.Column=sectionLayout[1]>0 and sectionLayout[1] or nil
@@ -2731,7 +2755,7 @@ function UI.CreateWindow(opts)
                 local initialWidth=f.Size.X.Offset
                 local initialHeight=math.max(s.MinHeight,f.AbsoluteSize.Y/scale)
                 local gap=math.max(12,state.geometry.gap or 10)
-                local columnWidth=math.max(1,(content.AbsoluteSize.X/scale-8-gap*(count-1))/count)
+                local columnWidth=math.max(1,(content.AbsoluteSize.X/scale-24-gap*(count-1))/count)
                 return function(q)
                     local dx,dy=(q.X-p.X)/scale,(q.Y-p.Y)/scale
                     if math.abs(dx)>4 then
@@ -2755,10 +2779,17 @@ function UI.CreateWindow(opts)
                 if not stars and search.Text=="" then s.Closed=not s.Closed refresh() end
             end)
             s.Header.TextXAlignment=Enum.TextXAlignment.Left
-            s.Header.Size=rect(1,-34,0,38)
+            s.Header.Size=rect(1,hideToolbar and 0 or -66,0,38)
             s.Rail=block("Frame",s.Header,px(3,18),px(0,9),accent,2)
             block("Frame",s.Header,rect(1,33,0,1),rect(0,0,1,-1),rgb(96,102,121)).BackgroundTransparency=.45
-            local gripButton=caption(s.Header,"",px(30,28),rect(1,3,0,0),field)
+            local starButton=caption(s.Header,"★",px(28,28),rect(1,3,0,0),field,function()
+                s.Favorite=not s.Favorite
+                refresh()
+            end)
+            starButton.TextSize=22
+            starButton.Visible=not hideToolbar
+            s.StarButton=starButton
+            local gripButton=caption(s.Header,"",px(30,28),rect(1,33,0,0),field)
             s.GripButton=gripButton
             gripButton.TextXAlignment=Enum.TextXAlignment.Center
             for i=0,5 do block("Frame",gripButton,px(3,3),px(10+i%2*7,6+math.floor(i/2)*6),muted,2) end
@@ -2766,27 +2797,8 @@ function UI.CreateWindow(opts)
             local function item(label,height)
                 local c={ID=name.."/"..title.."/"..label,Index=string.lower(name.." "..title.." "..label)}
                 c.Row=block("Frame",f,rect(1,0,0,height or 32))
-                c.Star=caption(c.Row,"★",px(16,30),nil,nil,function()
-                    c.Favorite=not c.Favorite
-                    refresh()
-                end)
-                c.Star.ZIndex=5
                 c.Label=caption(c.Row,label,rect(.56,0,0,30),px(0,0))
-                function c.UpdateStar()
-                    local visible=c.Favorite==true or c.Hover==true
-                    c.Star.Visible=visible
-                    if c.Label.Visible then
-                        c.LabelBaseSize=c.LabelBaseSize or c.Label.Size
-                        local size=c.LabelBaseSize
-                        c.Label.Position=px(visible and 18 or 0,0)
-                        c.Label.Size=rect(size.X.Scale,size.X.Offset-(visible and 18 or 0),size.Y.Scale,size.Y.Offset)
-                    end
-                end
-                c.Star.Visible=false
-                c.Row.MouseEnter:Connect(function() c.Hover=true c.UpdateStar() end)
                 c.Row.MouseLeave:Connect(function()
-                    c.Hover=false
-                    c.UpdateStar()
                     if not c.Hint then tip.Visible=false end
                 end)
                 c.Row.MouseMoved:Connect(function(mx,my)
@@ -2835,8 +2847,7 @@ function UI.CreateWindow(opts)
                 function c:Reset() c:Set(c.Default) end
                 c.Row.InputBegan:Connect(function(e)
                     if e.UserInputType==Enum.UserInputType.MouseButton2 then
-                        api:ContextMenu(c.Row,{{lang=="ru" and "Сбросить" or "Reset",function() c:Reset() end},
-                        {lang=="ru" and "Избранное" or "Favorite",function() c.Favorite=not c.Favorite refresh() end}})
+                        api:ContextMenu(c.Row,{{lang=="ru" and "Сбросить" or "Reset",function() c:Reset() end}})
                     end
                 end)
                 c.Paint=function() paint(value) end
@@ -3338,6 +3349,12 @@ function UI.CreateWindow(opts)
                 end
                 requestSectionLayout()
             end
+            function s:SetFavorite(on) self.Favorite=on==true; refresh() end
+            function s:SetOrder(order)
+                assert(type(order)=="number","Expected section order")
+                self.Frame.LayoutOrder=order
+                requestSectionLayout()
+            end
             function s:Pin(on) self.Pinned=on==true; refresh() end
             function s:Accordion(closed) self.Closed=closed refresh() end
             function s:ConfirmButton(label,description,fn)
@@ -3671,7 +3688,6 @@ function UI.CreateWindow(opts)
                 picker.Row.Parent=toggle.Row
                 picker.Row.Position=rect(.45,0,0,0)
                 picker.Row.Size=rect(.55,-52,0,30)
-                picker.Star.Size=px(0,0)
                 return toggle,picker
             end
             function s:InlineKeybind(label,enabled,key,onToggle,action)
@@ -3682,7 +3698,6 @@ function UI.CreateWindow(opts)
                 binding.Row.Position=rect(.42,0,0,0)
                 binding.Row.Size=rect(.58,-52,0,30)
                 binding.Label.Visible=false
-                binding.Star.Size=px(0,0)
                 return toggle,binding
             end
 
