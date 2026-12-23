@@ -1,3 +1,9 @@
+# 0.6.12 preview
+
+- Added a reusable config manager and optional background patterns and images.
+- Replaced brand glyphs with Simple Icons artwork and added borderless toolbar buttons.
+- Centered section controls and refined window resize handles.
+
 # 0.6.11 preview
 
 - Added optional side panes and an appearance snapshot for live previews.

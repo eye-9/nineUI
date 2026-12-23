@@ -1,4 +1,4 @@
-# NineUI 0.6.11 · preview
+# NineUI 0.6.12 · preview
 
 `UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 
@@ -99,6 +99,14 @@ K toggles visibility. The search and favorites buttons sit in a separate bottom 
 - Watermark(enabled,text), DynamicWatermark(provider,seconds), and SetWatermarkStyle(spec) display custom metrics. Notify(text,seconds,kind,action) supports Info, Warning, Error, and Success. Other window methods include Confirm(title,body,callback,yes), RequestUnload(), Destroy(), OnUnload(fn), Diagnostics(), and IsDestroyed(). Release application resources through OnUnload.
 
 ## Appearance and layout
+
+Use `SetBackgroundPattern("None" | "Grid" | "Diagonal")` for subtle procedural backgrounds. `SetBackgroundImage("123456", 0.08)` accepts a Roblox image asset ID and opacity from 0 to 1. Pass an empty string to remove it. Both settings are included in window configs. The sample backgrounds are in `assets/backgrounds`.
+
+Use `ShowConfigManager({List=list, Save=save, Load=load, Delete=delete, Rename=rename, Duplicate=duplicate})` to connect a config popup to your own storage. Callbacks return false and an error on failure. Omit options to use the window's in-memory profiles.
+
+GitHub and Discord glyphs are derived from [Simple Icons 14.0.0](https://github.com/simple-icons/simple-icons/tree/14.0.0). The [CC0 license](assets/brands/LICENSE.md) and original SVGs are included. Brand marks remain trademarks of their owners.
+
+Toolbar buttons accept `{Side="Left"}` or `{Plain=true}` as their fourth argument.
 
 Use `window:SetSidePane(350)` to reserve a left pane and return its Frame. Pass 0 to hide it. `window:GetAppearance()` returns the current colors, font, border, radius, opacity and scale for a preview. `window:AddToolbarButton(name, icon, callback)` adds a button to the right of the bottom toolbar. Built-in icons include `github` and `discord`.
 

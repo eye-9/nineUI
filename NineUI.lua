@@ -1,12 +1,12 @@
--- NineUI 0.6.11 | Client ModuleScript
+-- NineUI 0.6.12 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.11",
-    ReleaseNotes="• Added an optional side pane for live interface previews.\n• Added customizable toolbar buttons and GitHub and Discord icons.\n• Matched search and favorites buttons to the tab palette."
+    Version="0.6.12",
+    ReleaseNotes="• Added a configuration manager and optional background patterns.\n• Updated brand icons, resize handles and section alignment.\n• Added borderless toolbar icons."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -88,6 +88,11 @@ local function scroll(parent,size,pos,horizontal)
         ScrollBarThickness=5,ScrollBarImageColor3=muted})
 end
 
+-- Brand glyphs derived from Simple Icons 14.0.0, CC0-1.0.
+local brandRects={
+    github={{14,0,4,1},{10,1,12,1},{8,2,16,1},{7,3,18,1},{5,4,22,1},{4,5,24,1},{3,6,26,1},{3,7,5,1},{10,7,12,1},{24,7,5,1},{2,8,5,2},{12,8,1,1},{19,8,1,1},{25,8,5,2},{1,10,6,2},{25,10,6,2},{0,12,7,1},{25,12,7,1},{0,13,6,6},{26,13,6,6},{0,19,7,2},{25,19,7,2},{1,21,7,1},{24,21,7,1},{1,22,9,1},{22,22,9,1},{2,23,3,1},{7,23,6,1},{19,23,11,1},{2,24,4,1},{7,24,5,1},{20,24,10,1},{3,25,3,1},{8,25,4,1},{20,25,9,1},{4,26,3,1},{20,26,8,1},{4,27,4,1},{20,27,7,1},{6,28,6,1},{20,28,6,1},{7,29,5,1},{20,29,5,1},{8,30,4,1},{20,30,4,1},{11,31,1,1},{20,31,1,1}},
+    discord={{8,4,4,1},{20,4,4,1},{6,5,20,1},{4,6,24,2},{3,8,26,2},{2,10,28,2},{1,12,30,2},{1,14,8,1},{12,14,8,1},{23,14,8,1},{1,15,7,1},{13,15,6,5},{24,15,7,1},{0,16,8,3},{24,16,8,3},{0,19,9,1},{23,19,9,1},{0,20,32,4},{1,24,7,1},{10,24,12,1},{24,24,7,1},{2,25,8,1},{22,25,8,1},{4,26,5,1},{23,26,5,1},{6,27,3,1},{23,27,3,1}},
+}
 UI.Icons={"home","user","settings","search","star","info","folder","sliders","chart","eye","close","github","discord"}
 function UI.CreateIcon(parent,name,color,size)
     assert(typeof(parent)=="Instance","Expected icon parent")
@@ -152,16 +157,12 @@ function UI.CreateIcon(parent,name,color,size)
         line(.08,.5,.25,.30); line(.25,.30,.5,.22); line(.5,.22,.75,.30)
         line(.75,.30,.92,.5); line(.92,.5,.75,.70); line(.75,.70,.5,.78)
         line(.5,.78,.25,.70); line(.25,.70,.08,.5); outline(.39,.39,.22,.22,true)
-    elseif name=="github" then
-        outline(.22,.25,.56,.52,true)
-        line(.26,.35,.24,.13); line(.24,.13,.43,.27)
-        line(.57,.27,.76,.13); line(.76,.13,.74,.35)
-        line(.41,.72,.41,.88); line(.59,.72,.59,.88)
-        line(.41,.82,.22,.78)
-    elseif name=="discord" then
-        outline(.12,.25,.76,.49,true)
-        fill(.32,.43,.13,.13,true); fill(.55,.43,.13,.13,true)
-        line(.24,.68,.17,.81); line(.76,.68,.83,.81)
+    elseif brandRects[name] then
+        for _,r in ipairs(brandRects[name]) do
+            local part=make("Frame",icon,{Position=rect(r[1]/32,0,r[2]/32,0),
+                Size=rect(r[3]/32,0,r[4]/32,0),BackgroundColor3=color,BorderSizePixel=0})
+            part:SetAttribute("NineUIIconFill",true)
+        end
     else
         line(.2,.2,.8,.8); line(.8,.2,.2,.8)
     end
@@ -233,7 +234,7 @@ function UI.CreateWindow(opts)
     local function surfaceTextColor(index)
         return textOverride or foreground(palette[index])
     end
-    local border,updateChrome
+    local border,updateChrome,patternLayer
     local surfaces={}
     local componentBorders=setmetatable({},{__mode="k"})
     local function remember(obj,color)
@@ -314,6 +315,9 @@ function UI.CreateWindow(opts)
             else componentBorders[stroke]=nil end
         end
         if updateChrome then updateChrome() end
+        if patternLayer then
+            for _,line in ipairs(patternLayer:GetChildren()) do line.BackgroundColor3=border.Color end
+        end
     end
     local function bounded(t,v)
         table.insert(t,v)
@@ -337,6 +341,52 @@ function UI.CreateWindow(opts)
     local w,h=opts.Width or 1280,opts.Height or 720
     local x,y
     local collapsed,stars=false,false
+    patternLayer=createBlock("Frame",win,rect(1,-24,1,-158),px(12,100))
+    patternLayer.Name="BackgroundPattern"
+    patternLayer.ClipsDescendants=true
+    local patternName="None"
+    local patternLines={}
+    local backgroundAsset,backgroundOpacity="",.08
+    local backgroundImage=createBlock("ImageLabel",patternLayer,UDim2.fromScale(1,1))
+    backgroundImage.BackgroundTransparency=1
+    backgroundImage.ScaleType=Enum.ScaleType.Crop
+    backgroundImage.Visible=false
+    function api:SetBackgroundImage(asset,opacity)
+        assert(type(asset)=="string","Expected a Roblox asset ID")
+        local id=asset:match("^rbxassetid://(%d+)$") or asset:match("^(%d+)$")
+        assert(asset=="" or id,"Invalid Roblox asset ID")
+        assert(opacity==nil or (type(opacity)=="number" and opacity>=0 and opacity<=1),"Invalid image opacity")
+        backgroundAsset=id and ("rbxassetid://"..id) or ""
+        backgroundOpacity=opacity or backgroundOpacity
+        backgroundImage.Image=backgroundAsset
+        backgroundImage.ImageTransparency=1-backgroundOpacity
+        backgroundImage.Visible=backgroundAsset~=""
+        patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
+    end
+    function api:SetBackgroundPattern(name)
+        assert(name=="None" or name=="Grid" or name=="Diagonal","Unknown background pattern")
+        if name==patternName then return end
+        patternName=name
+        for _,obj in ipairs(patternLines) do obj:Destroy() end
+        table.clear(patternLines)
+        patternLayer.Visible=(name~="None" or backgroundAsset~="") and not collapsed
+        local function line(size,pos)
+            local obj=createBlock("Frame",patternLayer,size,pos,border.Color)
+            obj.BackgroundTransparency=.92
+            table.insert(patternLines,obj)
+            return obj
+        end
+        if name=="Grid" then
+            for i=0,80 do line(rect(0,1,1,0),px(i*32,0)) end
+            for i=0,50 do line(rect(1,0,0,1),px(0,i*32)) end
+        elseif name=="Diagonal" then
+            for i=-50,100 do
+                local obj=line(px(1,3200),px(i*32,500))
+                obj.AnchorPoint=Vector2.new(.5,.5)
+                obj.Rotation=45
+            end
+        end
+    end
     -- Window chrome sits behind the controls and shares the active palette.
     local header=createBlock("Frame",win,rect(1,0,0,88),nil,nil,12)
     local headerFill=createBlock("Frame",header,rect(1,0,0,44),px(0,44))
@@ -379,6 +429,7 @@ function UI.CreateWindow(opts)
     tabs.ClipsDescendants=true
     local toolbar=block("Frame",body,rect(1,0,0,42),rect(0,0,1,-42))
     local toolbarButtons={}
+    local leftToolbarCount,plainRightCount=0,0
     toolbar.Name="BottomToolbar"
     toolbar.ZIndex=15
     local search=block("TextBox",toolbar,px(0,31),px(90,5),panel,8)
@@ -615,7 +666,7 @@ function UI.CreateWindow(opts)
         local q=fold(search.Text)
         local swapped=state.swap(q)
         local global=stars or q~="" or state.filter~=nil
-        favorite.TextColor3=stars and accent or muted
+            favorite.TextColor3=stars and accent or muted
         for _,entry in ipairs(toolbarButtons) do
             UI.SetIconColor(entry.Icon,surfaceTextColor(2))
         end
@@ -635,7 +686,7 @@ function UI.CreateWindow(opts)
                 local show=(not state.focus or state.focus==s) and (not state.filter or state.filter(c)) and (not state.localOnly or s.Page==active) and (not c.Condition or c.Condition()) and (global or active==s.Page) and (not stars or c.Favorite)
                     and (string.find(c.Index,q,1,true)~=nil or string.find(c.LocalIndex,q,1,true)~=nil or string.find(c.Hint or "",q,1,true)~=nil or string.find(c.Index,swapped,1,true)~=nil or c.RU:find(swapped,1,true)~=nil or c.RU:find(q,1,true)~=nil)
                 c.Row.Visible=show and (global or not s.Closed)
-                c.Star.Visible=c.Favorite==true or c.Hover==true
+                if c.UpdateStar then c.UpdateStar() end
                 c.Star.TextColor3=c.Favorite and accent or muted
                 if c.Icon then
                     c.IconLabel.TextColor3=surfaceTextColor(3)
@@ -672,6 +723,7 @@ function UI.CreateWindow(opts)
         stars=not stars
         refresh()
     end)
+    favorite.TextSize=21
     favorite.ZIndex=20
     search:GetPropertyChangedSignal("Text"):Connect(function() if search.Text~="" then api:BuildAll() end schedule() end)
     layout=function()
@@ -708,11 +760,12 @@ function UI.CreateWindow(opts)
         headerFill.Position=px(0,headerHeight==94 and 44 or 22)
         headerFill.Size=rect(1,0,0,headerHeight==94 and 50 or 22)
         footer.Visible=not collapsed
+        patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
         toolbar.Position=rect(0,left,1,-42)
         toolbar.Size=rect(1,-left,0,42)
         empty.Position=px(left+8,tabPosition=="Left" and 4 or 50)
         if not searchTween then search.Size=px(searchOpen and math.min(sw,math.max(0,a-left-inset-100-#toolbarButtons*42)) or 0,31) end
-        search.Position=px(90,5)
+        search.Position=px(90+leftToolbarCount*42,5)
         if collapsed then b=44 end
         x=math.clamp(x or (v.X-a)/2,0,v.X-a)
         y=math.clamp(y or (v.Y-b)/2,0,math.max(0,v.Y-b))
@@ -740,15 +793,27 @@ function UI.CreateWindow(opts)
         layout()
         return sidePane
     end
-    function api:AddToolbarButton(name,icon,callback)
+    function api:AddToolbarButton(name,icon,callback,options)
         assert(type(callback)=="function","Expected toolbar callback")
         assert(table.find(UI.Icons,icon),"Unknown toolbar icon")
+        options=options or {}
         local index=#toolbarButtons+1
-        local button=caption(toolbar,"",px(34,31),rect(1,-24-index*42,0,5),panel,function() safe(callback) end)
+        local size,position,color=px(34,31),rect(1,-24-index*42,0,5),panel
+        if options.Side=="Left" then
+            leftToolbarCount=leftToolbarCount+1
+            position=px(4+(leftToolbarCount-1)*42,5)
+            favorite.Position=px(4+leftToolbarCount*42,5)
+            searchButton.Position=px(46+leftToolbarCount*42,5)
+            search.Position=px(90+leftToolbarCount*42,5)
+        elseif options.Plain then
+            plainRightCount=plainRightCount+1
+            size=px(24,31); position=rect(1,-30-plainRightCount*28,0,5); color=nil
+        end
+        local button=caption(toolbar,"",size,position,color,function() safe(callback) end)
         button.Name=name
         button.ZIndex=20
-        local image=UI.CreateIcon(button,icon,surfaceTextColor(2),18)
-        image.Position=px(8,6)
+        local image=UI.CreateIcon(button,icon,surfaceTextColor(2),options.Plain and 22 or 18)
+        image.Position=options.Plain and px(1,4) or px(8,6)
         table.insert(toolbarButtons,{Button=button,Icon=image})
         return button
     end
@@ -793,12 +858,12 @@ function UI.CreateWindow(opts)
     end)
     local grip=block("Frame",win,px(28,28),rect(1,-28,1,-28))
     grip.ZIndex=6
-    local edgeX=block("Frame",grip,px(18,3),px(6,25),accent,2)
-    local edgeY=block("Frame",grip,px(3,18),px(25,6),accent,2)
-    local corner=block("Frame",grip,px(6,6),px(22,22),accent,2)
+    local edgeX=block("Frame",grip,px(16,2),px(9,19),accent,2)
+    local edgeY=block("Frame",grip,px(8,2),px(17,21),accent,2)
+    edgeX.Rotation=-45; edgeY.Rotation=-45
     local function edgeHover(on)
-        for _,obj in ipairs({edgeX,edgeY,corner}) do
-            animate(obj,.13,{BackgroundColor3=on and ink or accent})
+        for _,obj in ipairs({edgeX,edgeY}) do
+            animate(obj,.13,{BackgroundColor3=on and accent or surfaceTextColor(2)})
         end
     end
     grip.MouseEnter:Connect(function() edgeHover(true) end)
@@ -1272,6 +1337,78 @@ function UI.CreateWindow(opts)
             closeFloat()
             fn()
         end)
+    end
+    function api:ShowConfigManager(options)
+        options=options or {}
+        local ru=lang=="ru"
+        local box=popup(nil,490,370)
+        state.modal=true
+        local title=createCaption(box,ru and "Конфигурации" or "Configs",px(200,32),px(16,8))
+        title.TextSize=17
+        createCaption(box,"×",px(30,28),rect(1,-40,0,10),field,closeFloat)
+        local name=createBlock("TextBox",box,px(250,30),px(16,43),field,5)
+        name.PlaceholderText=ru and "Название" or "Config name"
+        name.Text=""; name.TextColor3=surfaceTextColor(3); name.ClearTextOnFocus=false
+        local target=createBlock("TextBox",box,px(190,30),px(280,43),field,5)
+        target.PlaceholderText=ru and "Новое имя" or "New name"
+        target.Text=""; target.TextColor3=surfaceTextColor(3); target.ClearTextOnFocus=false
+        local list=scroll(box,px(250,270),px(16,85))
+        local function listNames()
+            if options.List then return options.List() end
+            return self:Profiles()
+        end
+        local function populate()
+            list:ClearAllChildren()
+            stack(list,false,4)
+            for i,n in ipairs(listNames() or {}) do
+                local row=createCaption(list,n,rect(1,-6,0,28),nil,field,function() name.Text=n end)
+                row.LayoutOrder=i
+            end
+        end
+        local function execute(fn,...)
+            local ok,result,reason=pcall(fn,...)
+            if not ok or result==false then
+                api:Notify(tostring(ok and reason or result),4,"Error")
+                return false
+            end
+            return true
+        end
+        local function valid(value)
+            if value:match("%S") then return true end
+            api:Notify(ru and "Введите имя" or "Enter a config name",3,"Warning")
+            return false
+        end
+        local save=options.Save or function(n) self:SaveProfile(n) end
+        local load=options.Load or function(n) self:LoadProfile(n) end
+        local remove=options.Delete or function(n) self:DeleteProfile(n) end
+        local rename=options.Rename or function(a,b) self:CopyProfile(a,b,true) end
+        local duplicate=options.Duplicate or function(a,b) self:CopyProfile(a,b,false) end
+        local actions={
+            {ru and "Сохранить" or "Save",function()
+                if valid(name.Text) and execute(save,name.Text) then populate() end
+            end},
+            {ru and "Загрузить" or "Load",function()
+                if valid(name.Text) and execute(load,name.Text) then closeFloat() end
+            end},
+            {ru and "Удалить" or "Delete",function()
+                local n=name.Text
+                if valid(n) then api:Confirm(ru and "Удалить конфигурацию?" or "Delete config?",n,function()
+                    execute(remove,n); api:ShowConfigManager(options)
+                end,ru and "Удалить" or "Delete") end
+            end},
+            {ru and "Переименовать" or "Rename",function()
+                if valid(name.Text) and valid(target.Text) and execute(rename,name.Text,target.Text) then
+                    name.Text=target.Text; target.Text=""; populate()
+                end
+            end},
+            {ru and "Дублировать" or "Duplicate",function()
+                if valid(name.Text) and valid(target.Text) and execute(duplicate,name.Text,target.Text) then populate() end
+            end}
+        }
+        for i,action in ipairs(actions) do
+            createCaption(box,action[1],px(190,33),px(280,85+(i-1)*39),field,action[2])
+        end
+        populate()
     end
     function api:RequestUnload()
         local ru=lang=="ru"
@@ -1818,7 +1955,8 @@ function UI.CreateWindow(opts)
         local radii={Modern=8,Classic=1,Minimal=4,Compact=4,Soft=12}
         return {Colors=self:ThemeSnapshot(),Radius=state.geometry.radius or radii[state.style] or 10,
             TextSize=customTextSize or 13,Font=face,Border=border.Color,BorderWidth=border.Thickness,
-            Opacity=1-win.BackgroundTransparency,Scale=scale}
+            Opacity=1-win.BackgroundTransparency,Scale=scale,Pattern=patternName,
+            Image=backgroundAsset,ImageOpacity=backgroundOpacity}
     end
     function api:ApplyPalette(colors)
         for i=1,3 do api:Surface(i,colors[i]) end
@@ -2107,6 +2245,7 @@ function UI.CreateWindow(opts)
             textColor=textOverride and textOverride:ToHex() or nil,
             surfaceOpacity={surfaceOpacity[1],surfaceOpacity[2],surfaceOpacity[3]},
             themeTransitions=state.themeTransitions,customThemes=state.customThemes,density=state.density,
+            backgroundPattern=patternName,backgroundImage=backgroundAsset,backgroundOpacity=backgroundOpacity,
             locked=state.lock==true,muted=state.muted==true,menuKey=menuKey.Name,
             watermark={enabled=mark.Visible,text=mark.Text,
                 color=mark.TextColor3:ToHex(),opacity=1-mark.BackgroundTransparency,
@@ -2162,6 +2301,9 @@ function UI.CreateWindow(opts)
         assert(d.themeTransitions==nil or type(d.themeTransitions)=="boolean","Invalid theme transition setting")
         local densities={Compact=true,Normal=true,Relaxed=true}
         assert(d.density==nil or densities[d.density],"Invalid density")
+        assert(d.backgroundPattern==nil or d.backgroundPattern=="None" or d.backgroundPattern=="Grid" or d.backgroundPattern=="Diagonal","Invalid background pattern")
+        assert(d.backgroundImage==nil or d.backgroundImage=="" or (type(d.backgroundImage)=="string" and d.backgroundImage:match("^rbxassetid://%d+$")),"Invalid background image")
+        if d.backgroundOpacity~=nil then number(d.backgroundOpacity,"background opacity",0,1) end
         if d.surfaceOpacity~=nil then
             assert(type(d.surfaceOpacity)=="table","Invalid surface opacity")
             for i=1,3 do number(d.surfaceOpacity[i],"surface opacity",0,1) end
@@ -2327,6 +2469,8 @@ function UI.CreateWindow(opts)
         end
         api:SetSize(d.width,d.height)
         if d.tabPosition then api:SetTabPosition(d.tabPosition) end
+        if d.backgroundPattern then api:SetBackgroundPattern(d.backgroundPattern) end
+        if d.backgroundImage~=nil or d.backgroundOpacity~=nil then api:SetBackgroundImage(d.backgroundImage or "",d.backgroundOpacity) end
         api:SetColumns(d.columns)
         api:SetCompact(d.compact)
         api:SetTheme(d.theme,false)
@@ -2484,16 +2628,27 @@ function UI.CreateWindow(opts)
             local function item(label,height)
                 local c={ID=name.."/"..title.."/"..label,Index=string.lower(name.." "..title.." "..label)}
                 c.Row=block("Frame",f,rect(1,0,0,height or 32))
-                c.Star=caption(c.Row,"★",px(22,30),nil,nil,function()
+                c.Star=caption(c.Row,"★",px(16,30),nil,nil,function()
                     c.Favorite=not c.Favorite
                     refresh()
                 end)
-                c.Label=caption(c.Row,label,rect(.56,-24,0,30),px(24,0))
+                c.Star.ZIndex=5
+                c.Label=caption(c.Row,label,rect(.56,0,0,30),px(0,0))
+                function c.UpdateStar()
+                    local visible=c.Favorite==true or c.Hover==true
+                    c.Star.Visible=visible
+                    if c.Label.Visible then
+                        c.LabelBaseSize=c.LabelBaseSize or c.Label.Size
+                        local size=c.LabelBaseSize
+                        c.Label.Position=px(visible and 18 or 0,0)
+                        c.Label.Size=rect(size.X.Scale,size.X.Offset-(visible and 18 or 0),size.Y.Scale,size.Y.Offset)
+                    end
+                end
                 c.Star.Visible=false
-                c.Row.MouseEnter:Connect(function() c.Hover=true c.Star.Visible=true end)
+                c.Row.MouseEnter:Connect(function() c.Hover=true c.UpdateStar() end)
                 c.Row.MouseLeave:Connect(function()
                     c.Hover=false
-                    c.Star.Visible=c.Favorite==true
+                    c.UpdateStar()
                     if not c.Hint then tip.Visible=false end
                 end)
                 c.Row.MouseMoved:Connect(function(mx,my)
@@ -2612,7 +2767,7 @@ function UI.CreateWindow(opts)
                 c.Tinted=true
                 local number=caption(c.Row,"",px(68,30),rect(1,-70,0,0))
                 number.TextXAlignment=Enum.TextXAlignment.Right
-                local hit=block("Frame",c.Row,rect(1,-28,0,19),px(24,28))
+                local hit=block("Frame",c.Row,rect(1,-4,0,19),px(0,28))
                 local track=block("Frame",hit,rect(1,0,0,5),px(0,7),field,3)
                 local fill=block("Frame",track,px(0,5),nil,accent,3)
                 local knob=block("Frame",track,px(14,14),nil,accent,7)
@@ -2963,7 +3118,7 @@ function UI.CreateWindow(opts)
                 local c=item(label)
                 c.Label.Visible=false
                 if callback then c.Run=function(...) safe(callback,...) end end
-                local button=caption(c.Row,tr(label),rect(1,-24,0,30),px(24,0),field,c.Run)
+                local button=caption(c.Row,tr(label),rect(1,0,0,30),px(0,0),field,c.Run)
                 if options.Icon then
                     c.Icon=UI.CreateIcon(button,options.Icon,surfaceTextColor(3),16)
                     c.Icon.Position=px(8,7)
@@ -2979,7 +3134,7 @@ function UI.CreateWindow(opts)
             end
             function s:Label(label)
                 local c=item(label)
-                c.Label.Size=rect(1,-24,0,30)
+                c.Label.Size=rect(1,0,0,30)
                 function c:Set(v) c.Caption=nil c.Label.Text=tostring(v) end
                 return c
             end
@@ -2987,7 +3142,7 @@ function UI.CreateWindow(opts)
                 local c=item(label,height)
                 c.Caption=nil
                 c.Label.Visible=false
-                local holder=block("Frame",c.Row,rect(1,-24,1,0),px(24,0))
+                local holder=block("Frame",c.Row,rect(1,0,1,0),px(0,0))
                 local fn=build(holder,c)
                 if fn then api:OnUnload(fn) end
                 return c
@@ -3069,7 +3224,7 @@ function UI.CreateWindow(opts)
                 local c=item(label,53)
                 local read=caption(c.Row,"",rect(.44,0,0,30),rect(.56,0,0,0))
                 read.TextXAlignment=Enum.TextXAlignment.Right
-                local rail=block("Frame",c.Row,rect(1,-30,0,12),px(24,33),field,5)
+                local rail=block("Frame",c.Row,rect(1,-6,0,12),px(0,33),field,5)
                 local fill=block("Frame",rail,px(0,12),nil,accent,5)
                 local function number(p) return lo+(hi-lo)*(p.X-rail.AbsolutePosition.X)/math.max(1,rail.AbsoluteSize.X) end
                 handle(rail,function(start)
@@ -3122,7 +3277,7 @@ function UI.CreateWindow(opts)
                 c.Label.Visible=false
                 local buttons={}
                 for i,v in ipairs({a,b}) do
-                    buttons[i]=caption(c.Row,v[1],rect(.5,-16,0,28),rect((i-1)/2,i==1 and 24 or 14,0,1),field,function()
+                    buttons[i]=caption(c.Row,v[1],rect(.5,-4,0,28),rect((i-1)/2,i==1 and 0 or 4,0,1),field,function()
                         local pair={table.unpack(c:Get())}
                         pair[i]=not pair[i]
                         c:Set(pair)
@@ -3139,8 +3294,8 @@ function UI.CreateWindow(opts)
             end
             function s:ProgressBar(label,value)
                 local c=item(label,42)
-                local fill=block("Frame",c.Row,px(0,5),px(24,31),accent,3)
-                function c:Set(v) fill.Size=rect(math.clamp(v,0,1),-24*math.clamp(v,0,1),0,5) end
+                local fill=block("Frame",c.Row,px(0,5),px(0,31),accent,3)
+                function c:Set(v) fill.Size=rect(math.clamp(v,0,1),0,0,5) end
                 c:Set(value)
                 return c
             end
@@ -3156,14 +3311,14 @@ function UI.CreateWindow(opts)
             function s:Paragraph(text,height)
                 local c=self:Label(text)
                 c.Row.Size=rect(1,0,0,height or 62)
-                c.Label.Size=rect(1,-24,1,0)
+                c.Label.Size=rect(1,0,1,0)
                 c.Label.TextWrapped=true
                 c.Label.TextTruncate=Enum.TextTruncate.None
                 return c
             end
             function s:TextArea(label,initial,callback)
                 local c=item(label,118)
-                local box=block("TextBox",c.Row,rect(1,-24,0,84),px(24,30),field,4)
+                local box=block("TextBox",c.Row,rect(1,0,0,84),px(0,30),field,4)
                 box.MultiLine=true
                 box.ClearTextOnFocus=false
                 box.TextWrapped=true
@@ -3184,12 +3339,12 @@ function UI.CreateWindow(opts)
             end
             function s:Separator(label)
                 local c=self:Label(label or "")
-                block("Frame",c.Row,rect(1,-24,0,1),px(24,30),field)
+                block("Frame",c.Row,rect(1,0,0,1),px(0,30),field)
                 return c
             end
             function s:Image(label,url,height)
                 local c=item(label,32+height)
-                local img=block("ImageLabel",c.Row,rect(1,-24,0,height),px(24,31))
+                local img=block("ImageLabel",c.Row,rect(1,0,0,height),px(0,31))
                 img.ScaleType=Enum.ScaleType.Fit
                 function c:Set(src) img.Image=src end
                 c:Set(url)
@@ -3221,7 +3376,7 @@ function UI.CreateWindow(opts)
             end
             function s:List(label,data)
                 local c=item(label,156)
-                local list=scroll(c.Row,rect(1,-24,0,122),px(24,32))
+                local list=scroll(c.Row,rect(1,0,0,122),px(0,32))
                 local pool={}
                 list.AutomaticCanvasSize=Enum.AutomaticSize.None
                 local function paint()
@@ -3244,8 +3399,8 @@ function UI.CreateWindow(opts)
                 assert(type(columns)=="table" and #columns>0,"Expected table columns")
                 assert(type(rows)=="table","Expected table rows")
                 local c=item(label,184)
-                local header=block("Frame",c.Row,rect(1,-24,0,26),px(24,30))
-                local list=scroll(c.Row,rect(1,-24,0,122),px(24,58))
+                local header=block("Frame",c.Row,rect(1,0,0,26),px(0,30))
+                local list=scroll(c.Row,rect(1,0,0,122),px(0,58))
                 list.AutomaticCanvasSize=Enum.AutomaticSize.None
                 local data,pool,headers={},{},{}
                 local sortColumn,ascending=nil,true
@@ -3593,6 +3748,8 @@ function UI.CreateWindow(opts)
 
     translate()
     api:SetTheme(initialTheme)
+    if opts.BackgroundPattern then api:SetBackgroundPattern(opts.BackgroundPattern) end
+    if opts.BackgroundImage then api:SetBackgroundImage(opts.BackgroundImage,opts.BackgroundOpacity) end
     if opts.Accent then api:SetAccent(opts.Accent) end
     return api
 end
