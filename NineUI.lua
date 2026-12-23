@@ -6,8 +6,8 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.47",
-    ReleaseNotes="0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.48",
+    ReleaseNotes="0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -1095,7 +1095,8 @@ function UI.CreateWindow(opts)
         tabPreviewHost.Visible=previewWidth>0 and not collapsed
         local previewTop=44+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or 59)+14
         tabPreviewHost.Position=rect(1,-12-previewWidth,0,previewTop)
-        tabPreviewHost.Size=px(previewWidth,math.min(340,math.max(1,b-previewTop-54)))
+        local availableHeight=math.max(1,b-previewTop-54)
+        tabPreviewHost.Size=px(previewWidth,active and active.PreviewFullHeight and availableHeight or math.min(340,availableHeight))
         tabPreviewHost.ZIndex=3
         for _,child in ipairs(tabPreviewHost:GetChildren()) do
             if child:IsA("GuiObject") then child.Visible=active and child==active.Preview or false end
@@ -3575,7 +3576,7 @@ function UI.CreateWindow(opts)
                 tween:Play()
             end
         end
-        function page:SetPreview(builder,width)
+        function page:SetPreview(builder,width,options)
             assert(builder==nil or type(builder)=="function","Expected preview builder")
             if self.Preview then self.Preview:Destroy(); self.Preview=nil end
             if builder then
@@ -3583,6 +3584,7 @@ function UI.CreateWindow(opts)
                 holder.Visible=false
                 self.Preview=holder
                 self.PreviewWidth=math.clamp(width or 180,120,280)
+                self.PreviewFullHeight=type(options)=="table" and options.FullHeight==true
                 local ok,err=pcall(builder,holder)
                 if not ok then holder:Destroy(); self.Preview=nil; error(err) end
             end
@@ -5404,9 +5406,15 @@ function UI.CreateMannequinPreview(parent)
     view.Size=UDim2.fromScale(1,1); view.BackgroundTransparency=1
     view.Ambient=rgb(175,175,185); view.LightColor=rgb(230,230,230)
     view.Parent=stage
+    local outlineView=Instance.new("ViewportFrame")
+    outlineView.Size=UDim2.fromScale(1,1); outlineView.BackgroundTransparency=1
+    outlineView.Ambient=Color3.new(1,1,1); outlineView.LightColor=Color3.new(0,0,0)
+    outlineView.Parent=stage
+    view.ZIndex=outlineView.ZIndex+1
+    local outlineWorld=Instance.new("WorldModel"); outlineWorld.Parent=outlineView
     local world=Instance.new("WorldModel"); world.Parent=view
     local camera=Instance.new("Camera"); camera.FieldOfView=35; camera.Parent=view
-    view.CurrentCamera=camera
+    view.CurrentCamera=camera; outlineView.CurrentCamera=camera
     local fallback=frame(stage,rgb(105,119,135))
     fallback.BackgroundTransparency=1; fallback.Size=UDim2.fromScale(1,1)
     local pieces={
@@ -5473,6 +5481,7 @@ function UI.CreateMannequinPreview(parent)
             local tangent=math.tan(math.rad(camera.FieldOfView/2))
             local d=(math.max(boundsSize.Y/(2*tangent),boundsSize.X/(2*tangent*aspect))+boundsSize.Z/2)*1.24
             local center=bounds.Position
+            d=d*math.max(1,opts.PreviewScale or 1)
             camera.CFrame=CFrame.lookAt(center+Vector3.new(0,0,-d),center)
             left,top,right,bottom=w,h,0,0
             for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
@@ -5499,15 +5508,16 @@ function UI.CreateMannequinPreview(parent)
                 for i,q in ipairs(coords) do segment(edges[i],q[1],q[2],q[3],q[4],thick,c,alpha) end
             end
         end
-        fill.Visible=opts.Highlight==true
-        place(fill,left,top,right-left,bottom-top)
-        fill.BackgroundColor3=opts.HighlightFill or rgb(255,60,60)
-        fill.BackgroundTransparency=1
-        fillStroke.Color=opts.HighlightOutline or rgb(255,60,60)
-        fillStroke.Transparency=.4
+        fill.Visible=false
+        outlineView.Visible=opts.Highlight==true and (opts.HighlightOutlineOpacity or 1)>0
+        outlineView.ImageTransparency=1-math.clamp(opts.HighlightOutlineOpacity or 1,0,1)
+        local outlineColor=opts.HighlightOutline or rgb(255,60,60)
+        for _,part in ipairs(outlineWorld:GetDescendants()) do
+            if part:IsA("BasePart") then part.Color=outlineColor end
+        end
         for part,col in pairs(original) do
             if part.Parent then
-                part.Color=opts.Highlight and col:Lerp(opts.HighlightFill or rgb(255,60,60),math.clamp(opts.HighlightOpacity or .5,0,1)*.65) or col
+                part.Color=opts.Highlight and col:Lerp(opts.HighlightFill or rgb(255,60,60),math.clamp(opts.HighlightOpacity or .5,0,1)) or col
             end
         end
         name.Visible=opts.Name==true
@@ -5525,7 +5535,8 @@ function UI.CreateMannequinPreview(parent)
         place(distance,left-20,bottom+1,right-left+40,20)
         health.Visible=opts.Health==true
         local hw=math.clamp(opts.HealthWidth or 3,1,8)
-        local hl=math.clamp(opts.HealthLength or 20,10,20)
+        local hl=opts.HealthOrientation=="Horizontal" and right-left or bottom-top
+        hw=math.min(hw,hl*.12)
         local hx,hy,barW,barH
         if opts.HealthOrientation=="Horizontal" then
             hx=cx-hl/2+(opts.HealthX or 0); hy=bottom+(opts.HealthY or 0)
@@ -5538,9 +5549,10 @@ function UI.CreateMannequinPreview(parent)
         place(healthBack,hx-.75,hy-.75,barW+1.5,barH+1.5)
         place(health,hx,hy,barW,barH)
         for i,d in ipairs(dividers) do
-            d.Visible=opts.Health==true and opts.HealthSegmented==true
-            if opts.HealthOrientation=="Horizontal" then place(d,hx+barW*i/5,hy,1,barH)
-            else place(d,hx,hy+barH*i/5,barW,1) end
+            d.Visible=opts.Health==true and opts.HealthSegmented==true and hl>=20
+            local gap=math.min(2,hw*.6)
+            if opts.HealthOrientation=="Horizontal" then place(d,hx+barW*i/5-gap/2,hy-.75,gap,barH+1.5)
+            else place(d,hx-.75,hy+barH*i/5-gap/2,barW+1.5,gap) end
         end
         healthText.Visible=opts.Health==true and opts.HealthText==true
         healthText.Text=opts.HealthFormat=="PERCENT" and "100%" or (opts.HealthFormat=="HP/MAX" and "100/100" or "100 HP")
@@ -5590,6 +5602,19 @@ function UI.CreateMannequinPreview(parent)
         local previous=model
         model,bounds,boundsSize,original=copy,newBounds,newSize,colors
         copy.Parent=world
+        outlineWorld:ClearAllChildren()
+        local silhouette=copy:Clone()
+        if silhouette then
+            for _,obj in ipairs(silhouette:GetDescendants()) do
+                if obj:IsA("Decal") or obj:IsA("Texture") or obj:IsA("SurfaceAppearance") then obj:Destroy()
+                elseif obj:IsA("BasePart") then
+                    obj.Size=obj.Size+Vector3.new(.06,.06,.06)
+                    obj.Material=Enum.Material.SmoothPlastic
+                    if obj:IsA("MeshPart") then pcall(function() obj.TextureID="" end) end
+                end
+            end
+            silhouette.Parent=outlineWorld
+        end
         if previous then previous:Destroy() end
         view.Visible=true; fallback.Visible=false
         copy.AncestryChanged:Connect(function()
