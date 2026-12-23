@@ -1,3 +1,10 @@
+# 0.6.14 preview
+
+- Fixed section spacing and centered toolbar icons.
+- Added fixed windows, a neon startup sequence and gentle tab fades.
+- Refined About and compact color swatches.
+- Removed notification mute in favor of the sound toggle and updated the default cue.
+
 # 0.6.13 preview
 
 - Added a fixed About panel with the library version, release notes and configurable links.

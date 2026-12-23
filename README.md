@@ -1,4 +1,4 @@
-# NineUI 0.6.13 · preview
+# NineUI 0.6.14 · preview
 
 `UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 
@@ -13,6 +13,12 @@ Set HideTabs=true and HideToolbarControls=true when creating a settings window.
 Use window:StyleNeonText(label) for a white animated text highlight. Global
 animations can be disabled with SetAnimations(false). Use the config icon for
 a letter C. SetBackgroundPattern("Grid") enables the grid pattern.
+
+## Fixed windows and startup
+
+Set FixedWindow=true to prevent moving or resizing a window. Set StartupSound=true
+to play the startup cue. SetAnimations(false) also disables animated tab fades.
+The default notification cue uses the Roblox Creator Store audio asset 12221990.
 
 ## Interface
 
@@ -35,7 +41,7 @@ if ready then w:Notify("Ready",3,"Success") else warn(err) end
 w:SetNotifications({Side="Right",Vertical="Bottom"})
 ```
 
-SetAnimationSpeed accepts values from 0.5 to 2. SetBorder(color,width) changes the border color and thickness. SetNotifications updates only the fields supplied. Side is Left or Right, Vertical is Top or Bottom, Limit is 1–6, and Duration is in seconds. NotificationPosition is also available. Set Notifications.SoundEnabled to true to play a notification sound. SoundId and SoundVolume can be supplied to customize it. Mute hides notifications, while SoundEnabled controls only audio.
+SetAnimationSpeed accepts values from 0.5 to 2. SetBorder(color,width) changes the border color and thickness. SetNotifications updates only the fields supplied. Side is Left or Right, Vertical is Top or Bottom, Limit is 1–6, and Duration is in seconds. NotificationPosition is also available. Set Notifications.SoundEnabled to true to play a notification sound. SoundId and SoundVolume can be supplied to customize it. SoundEnabled controls notification audio and defaults to true.
 
 ## Loading in an executor
 
