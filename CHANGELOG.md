@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.41
+
+- Fixed title drag state scope.
+- Recalculated diagonal background lines to cover the full pattern area on resize.
+
+# Changelog
+
 ## 0.6.40
 
 - Fixed title-bar mouse dragging.

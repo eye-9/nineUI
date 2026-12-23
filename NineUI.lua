@@ -1,12 +1,12 @@
--- NineUI 0.6.40 | Client ModuleScript
+-- NineUI 0.6.41 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.40",
-    ReleaseNotes="0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.41",
+    ReleaseNotes="0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -433,30 +433,44 @@ function UI.CreateWindow(opts)
         backgroundImage.Visible=backgroundAsset~=""
         patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
     end
-    function api:SetBackgroundPattern(name)
-        assert(name=="None" or name=="Grid" or name=="Diagonal","Unknown background pattern")
-        if name==patternName then return end
-        patternName=name
+    local function rebuildPattern()
         for _,obj in ipairs(patternLines) do obj:Destroy() end
         table.clear(patternLines)
-        patternLayer.Visible=(name~="None" or backgroundAsset~="") and not collapsed
-        local function line(size,pos)
-            local obj=createBlock("Frame",patternLayer,size,pos,border.Color)
+        patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
+        if patternName=="None" then return end
+        local size=patternLayer.AbsoluteSize
+        local width=math.max(1,size.X/math.max(.01,scale))
+        local height=math.max(1,size.Y/math.max(.01,scale))
+        if width<2 or height<2 then return end
+        local function line(w,h,x,y,rotation)
+            local obj=createBlock("Frame",patternLayer,px(w,h),px(x,y),border.Color)
+            obj.AnchorPoint=Vector2.new(.5,.5)
+            obj.Rotation=rotation or 0
             obj.BackgroundTransparency=.92
             table.insert(patternLines,obj)
-            return obj
         end
-        if name=="Grid" then
-            for i=0,80 do line(rect(0,1,1,0),px(i*32,0)) end
-            for i=0,50 do line(rect(1,0,0,1),px(0,i*32)) end
-        elseif name=="Diagonal" then
-            for i=-50,100 do
-                local obj=line(px(1,3200),px(i*32,500))
-                obj.AnchorPoint=Vector2.new(.5,.5)
-                obj.Rotation=45
+        if patternName=="Grid" then
+            for x=0,width,32 do line(1,height,x,height/2) end
+            for y=0,height,32 do line(width,1,width/2,y) end
+        elseif patternName=="Diagonal" then
+            -- Clip each y = intercept - x segment to the actual rectangle.
+            for intercept=0,width+height,32 do
+                local x1=math.max(0,intercept-height)
+                local x2=math.min(width,intercept)
+                local length=(x2-x1)*math.sqrt(2)
+                if length>0 then
+                    local mid=(x1+x2)/2
+                    line(length+2,1,mid,intercept-mid,-45)
+                end
             end
         end
     end
+    function api:SetBackgroundPattern(name)
+        assert(name=="None" or name=="Grid" or name=="Diagonal","Unknown background pattern")
+        patternName=name
+        rebuildPattern()
+    end
+    patternLayer:GetPropertyChangedSignal("AbsoluteSize"):Connect(rebuildPattern)
     -- Window chrome sits behind the controls and shares the active palette.
     local header=createBlock("Frame",win,rect(1,0,0,88),nil,nil,12)
     local headerFill=createBlock("Frame",header,rect(1,0,0,44),px(0,44))
@@ -1221,6 +1235,7 @@ function UI.CreateWindow(opts)
             content.CanvasPosition=Vector2.new(0,math.clamp(initial+(q.Y-p.Y)/scale*range/travel,0,range))
         end
     end,function() animate(scrollThumb,.16,{Size=rect(0,5,1,0)}) end)
+    local windowDrag
     if not opts.FixedWindow then
         local function startWindowDrag(e)
             if windowDrag or (e.UserInputType~=Enum.UserInputType.MouseButton1 and e.UserInputType~=Enum.UserInputType.Touch) then return end
@@ -1229,6 +1244,18 @@ function UI.CreateWindow(opts)
             titleDragged=false
         end
         listen(bar.InputBegan,startWindowDrag)
+        -- Global fallback also works when window chrome covers the title button.
+        listen(Input.InputBegan,function(e)
+            if not win.Visible or state.close or state.modal or state.drop then return end
+            if e.UserInputType~=Enum.UserInputType.MouseButton1 then return end
+            local p=Input:GetMouseLocation()
+            local inset=GuiService:GetGuiInset()
+            local a,z=bar.AbsolutePosition,bar.AbsoluteSize
+            local function inside(v)
+                return v.X>=a.X and v.X<a.X+z.X and v.Y>=a.Y and v.Y<a.Y+z.Y
+            end
+            if inside(p) or inside(p-inset) then startWindowDrag(e) end
+        end)
         listen(Input.InputChanged,function(e)
             local d=windowDrag
             if not d then return end
@@ -1292,7 +1319,6 @@ function UI.CreateWindow(opts)
         if drag and (e==pointer or (pointer.UserInputType==Enum.UserInputType.MouseButton1
             and e.UserInputType==Enum.UserInputType.MouseMovement)) then drag(e.Position) end
     end)
-    local windowDrag
     local function release(commit)
         windowDrag=nil
         local drop=state.drop
