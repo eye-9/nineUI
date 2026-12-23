@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.39
+
+- Made the overlay style selector explicitly visible during editing and added a shortcut in the editor toolbar.
+
+# Changelog
+
 ## 0.6.38
 
 - Added responsive scaling, threshold colors and editor safe zones.

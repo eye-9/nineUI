@@ -1,12 +1,12 @@
--- NineUI 0.6.38 | Client ModuleScript
+-- NineUI 0.6.39 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.38",
-    ReleaseNotes="0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.39",
+    ReleaseNotes="0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -5466,6 +5466,7 @@ function UI.CreateOverlay(options)
     table.insert(connections,root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
         if responsive then for _,g in ipairs(groups) do layout(g) end end
     end))
+    local chooser,styleList,styleButton
     function overlay:SetEditing(value,commit)
         if dead or editing==(value==true) then return end
         editing=value==true
@@ -5473,6 +5474,11 @@ function UI.CreateOverlay(options)
         elseif commit==false and backup then self:SetLayout(backup) end
         drag=nil; border.Visible=editing; bar.Visible=editing; vx.Visible=false; hy.Visible=false
         drawZones()
+        if chooser then
+            chooser.Visible=editing
+            styleList.Visible=false
+            if editing and options.GetStyle then styleButton.Text="Style: "..tostring(options.GetStyle()).." ▾" end
+        end
         for _,g in ipairs(groups) do
             for _,it in ipairs(g.Items) do it.Outline.Enabled=editing and options.MoveItems~=false; it.Grip.Visible=editing and options.MoveItems~=false end
             layout(g)
@@ -5493,24 +5499,26 @@ function UI.CreateOverlay(options)
     makeGui("UIStroke",apply,{Color=Color3.fromRGB(100,205,235),Transparency=.25,Thickness=1})
     button(bar,"Cancel",UDim2.fromOffset(197,4),UDim2.fromOffset(60,28),function() overlay:SetEditing(false,false) end)
     if options.EditorStyles then
-        local chooser=makeGui("Frame",root,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),
-            Size=UDim2.fromOffset(156,34),BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=30})
-        local list=makeGui("Frame",chooser,{Position=UDim2.fromOffset(0,36),Size=UDim2.fromOffset(156,#options.EditorStyles*30),
+        chooser=makeGui("Frame",root,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),
+            Size=UDim2.fromOffset(168,36),BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=30})
+        styleList=makeGui("Frame",root,{Position=UDim2.new(.5,-84,.5,21),Size=UDim2.fromOffset(168,#options.EditorStyles*32),
             BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=31})
         local current=options.CurrentStyle or options.EditorStyles[1]
-        local selectStyle=button(chooser,"Style: "..tostring(current).." ▾",UDim2.fromOffset(0,0),UDim2.fromOffset(156,34),function() list.Visible=not list.Visible end)
-        selectStyle.ZIndex=32
+        styleButton=button(chooser,"Style: "..tostring(current).." ▾",UDim2.fromOffset(0,0),UDim2.fromOffset(168,36),function()
+            styleList.Visible=not styleList.Visible
+        end)
+        styleButton.ZIndex=32
+        button(bar,"Style ▾",UDim2.fromOffset(4,4),UDim2.fromOffset(120,28),function()
+            chooser.Visible=true
+            styleList.Visible=not styleList.Visible
+        end)
         for i,name in ipairs(options.EditorStyles) do
-            local b=button(list,name,UDim2.fromOffset(0,(i-1)*30),UDim2.fromOffset(156,28),function()
-                current=name; selectStyle.Text="Style: "..name.." ▾"; list.Visible=false
+            local b=button(styleList,name,UDim2.fromOffset(0,(i-1)*32),UDim2.fromOffset(168,30),function()
+                current=name; styleButton.Text="Style: "..name.." ▾"; styleList.Visible=false
                 if options.OnStyleChanged then options.OnStyleChanged(name) end
             end)
             b.ZIndex=32
         end
-        table.insert(connections,border:GetPropertyChangedSignal("Visible"):Connect(function()
-            chooser.Visible=border.Visible; list.Visible=false
-            if border.Visible and options.GetStyle then selectStyle.Text="Style: "..tostring(options.GetStyle()).." ▾" end
-        end))
     end
     if options.ToggleKey then
         local keys=game:GetService("UserInputService")
