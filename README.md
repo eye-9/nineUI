@@ -1,4 +1,4 @@
-# NineUI 0.6.48 · preview
+# NineUI 0.6.49 · preview
 
 ## Section layout
 
@@ -422,3 +422,9 @@ Background patterns include None, Grid, Vertical, Horizontal and Diagonal. Patte
 `page:SetPreview(builder, width, {FullHeight=true})` lets the preview host use the available window height. The third argument is optional.
 
 `CreateMannequinPreview(parent):SetOptions(options)` accepts `HighlightFill`, `HighlightOpacity` (0–1), `HighlightOutline`, `HighlightOutlineOpacity` (0–1), and `PreviewScale` (camera distance multiplier, at least 1).
+
+## Native preview controls
+
+Use `page:PreviewSection(title, parent)` to mount a section in a preview container. It supports the same controls and theme as `page:Section`, including `Toggle` and `Slider`. Give the parent a vertical layout to position the section below the avatar.
+
+The mannequin preview includes a perspective grid background.
