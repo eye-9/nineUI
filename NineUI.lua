@@ -1,12 +1,12 @@
--- NineUI 0.6.42 | Client ModuleScript
+-- NineUI 0.6.43 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.42",
-    ReleaseNotes="0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.43",
+    ReleaseNotes="0.6.43\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -293,7 +293,7 @@ function UI.CreateWindow(opts)
     local function surfaceTextColor(index)
         return textOverride or foreground(palette[index])
     end
-    local border,updateChrome,patternLayer
+    local border,updateChrome,patternLayer,rebuildPattern
     local surfaces={}
     local componentBorders=setmetatable({},{__mode="k"})
     local function remember(obj,color)
@@ -378,9 +378,7 @@ function UI.CreateWindow(opts)
             else componentBorders[stroke]=nil end
         end
         if updateChrome then updateChrome() end
-        if patternLayer then
-            for _,line in ipairs(patternLayer:GetChildren()) do line.BackgroundColor3=border.Color end
-        end
+        if rebuildPattern then rebuildPattern() end
     end
     local function bounded(t,v)
         table.insert(t,v)
@@ -433,7 +431,7 @@ function UI.CreateWindow(opts)
         backgroundImage.Visible=backgroundAsset~=""
         patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
     end
-    local function rebuildPattern()
+    rebuildPattern=function()
         for _,obj in ipairs(patternLines) do obj:Destroy() end
         table.clear(patternLines)
         patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
@@ -443,13 +441,13 @@ function UI.CreateWindow(opts)
         local height=math.max(1,size.Y/math.max(.01,scale))
         if width<2 or height<2 then return end
         local function line(w,h,x,y,rotation)
-            local obj=createBlock("Frame",patternLayer,px(w,h),px(x,y),border.Color)
+            local obj=createBlock("Frame",patternLayer,px(w,h),px(x,y),Color3.new(1,1,1))
             obj.AnchorPoint=Vector2.new(.5,.5)
             obj.Rotation=rotation or 0
-            obj.BackgroundTransparency=.92
+            obj.BackgroundTransparency=.72
             local slate=patternName=="Grid" or patternName=="Vertical"
-            local c1=border.Color:Lerp(slate and rgb(85,115,130) or rgb(105,110,125),.62)
-            local c2=border.Color:Lerp(slate and rgb(105,125,140) or rgb(120,113,138),.58)
+            local c1=border.Color:Lerp(slate and rgb(85,115,130) or rgb(105,110,125),.65)
+            local c2=border.Color:Lerp(slate and rgb(105,125,140) or rgb(120,113,138),.70)
             make("UIGradient",obj,{Rotation=h>w and 90 or 0,Color=ColorSequence.new({
                 ColorSequenceKeypoint.new(0,c1),ColorSequenceKeypoint.new(.52,c2),ColorSequenceKeypoint.new(1,c1)
             })})
@@ -574,6 +572,7 @@ function UI.CreateWindow(opts)
         if state.homeOptions then titleHover(false) end
     end)
     local body=block("Frame",win,rect(1,-24,1,-54),px(12,44))
+    body.ZIndex=2
     local sidePane=block("Frame",win,px(0,0),px(12,100),panel,10)
     sidePane.Visible=false
     local sidePaneWidth,paneWidth=0,0
@@ -1093,8 +1092,10 @@ function UI.CreateWindow(opts)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
         local rightInset=previewWidth>0 and previewWidth+10 or 0
         tabPreviewHost.Visible=previewWidth>0 and not collapsed
-        tabPreviewHost.Position=rect(1,-12-previewWidth,0,100)
-        tabPreviewHost.Size=px(previewWidth,math.min(250,math.max(1,b-154)))
+        local previewTop=44+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or 59)+14
+        tabPreviewHost.Position=rect(1,-24-previewWidth,0,previewTop)
+        tabPreviewHost.Size=px(previewWidth,math.min(340,math.max(1,b-previewTop-54)))
+        tabPreviewHost.ZIndex=3
         for _,child in ipairs(tabPreviewHost:GetChildren()) do
             if child:IsA("GuiObject") then child.Visible=active and child==active.Preview or false end
         end
@@ -5365,52 +5366,205 @@ function UI.Demo()
     return w
 end
 
--- Static, local UI illustration for tab previews. It never queries other players.
+-- Local avatar preview. Only a supplied character is cloned into the viewport.
 function UI.CreateMannequinPreview(parent)
-    local function part(class,p,x,y,w,h,color)
-        local o=Instance.new(class)
-        o.Position=UDim2.fromScale(x,y); o.Size=UDim2.fromScale(w,h)
-        o.BorderSizePixel=0; o.BackgroundColor3=color or Color3.fromRGB(100,111,125)
-        o.Parent=p
-        return o
+    local function frame(p,color)
+        local f=Instance.new("Frame")
+        f.BorderSizePixel=0; f.BackgroundColor3=color or Color3.new(1,1,1)
+        f.Parent=p
+        return f
     end
-    local function caption(p,text,x,y,w,h)
-        local o=part("TextLabel",p,x,y,w,h)
-        o.BackgroundTransparency=1; o.Text=text; o.TextColor3=Color3.new(1,1,1)
-        o.Font=Enum.Font.GothamMedium; o.TextSize=12
-        return o
+    local function label(p,text)
+        local f=Instance.new("TextLabel")
+        f.BorderSizePixel=0; f.BackgroundTransparency=1; f.Text=text
+        f.TextColor3=Color3.new(1,1,1); f.Font=Enum.Font.GothamMedium
+        f.TextSize=12; f.Parent=p
+        return f
     end
-    caption(parent,"Preview",0,0,1,.12)
-    local stage=part("Frame",parent,.05,.13,.90,.80,Color3.fromRGB(22,25,30))
-    local metal=Color3.fromRGB(105,119,135)
+    local title=label(parent,"Avatar preview")
+    title.Position=px(10,4); title.Size=rect(1,-20,0,24)
+    title.TextXAlignment=Enum.TextXAlignment.Left
+    local stage=frame(parent,rgb(20,23,27))
+    stage.Position=px(8,32); stage.Size=rect(1,-16,1,-40); stage.ClipsDescendants=true
+    local view=Instance.new("ViewportFrame")
+    view.Size=UDim2.fromScale(1,1); view.BackgroundTransparency=1
+    view.Ambient=rgb(175,175,185); view.LightColor=rgb(230,230,230)
+    view.Parent=stage
+    local world=Instance.new("WorldModel"); world.Parent=view
+    local camera=Instance.new("Camera"); camera.FieldOfView=35; camera.Parent=view
+    view.CurrentCamera=camera
+    local fallback=frame(stage,rgb(105,119,135))
+    fallback.BackgroundTransparency=1; fallback.Size=UDim2.fromScale(1,1)
     local pieces={
         {.40,.17,.20,.16},{.32,.35,.36,.25},{.16,.35,.13,.28},{.71,.35,.13,.28},
         {.33,.62,.15,.29},{.52,.62,.15,.29}
     }
     for _,r in ipairs(pieces) do
-        local o=part("Frame",stage,r[1],r[2],r[3],r[4],metal)
-        local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,4); corner.Parent=o
+        local f=frame(fallback,rgb(105,119,135))
+        f.Position=UDim2.fromScale(r[1],r[2]); f.Size=UDim2.fromScale(r[3],r[4])
     end
-    local outline=part("Frame",stage,.11,.14,.78,.79)
-    outline.BackgroundTransparency=1
-    local stroke=Instance.new("UIStroke"); stroke.Thickness=1; stroke.Parent=outline
-    local name=caption(stage,"Sample",.08,.015,.84,.13)
-    local distance=caption(stage,"24 m",.16,.91,.68,.09)
-    local health=part("Frame",stage,.065,.18,.025,.70,Color3.fromRGB(65,205,125))
+    local fill=frame(stage); fill.BackgroundTransparency=1
+    local fillStroke=Instance.new("UIStroke"); fillStroke.Parent=fill
+    local edges={}
+    for i=1,8 do edges[i]=frame(stage) end
+    local bones={}
+    local pairsOfParts={
+        {"Head","UpperTorso"},{"UpperTorso","LowerTorso"},
+        {"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"LeftLowerArm","LeftHand"},
+        {"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},{"RightLowerArm","RightHand"},
+        {"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},{"LeftLowerLeg","LeftFoot"},
+        {"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"},{"RightLowerLeg","RightFoot"},
+        {"Head","Torso"},{"Torso","Left Arm"},{"Torso","Right Arm"},{"Torso","Left Leg"},{"Torso","Right Leg"}
+    }
+    for i=1,#pairsOfParts do bones[i]=frame(stage) end
+    local tracer=frame(stage)
+    local health=frame(stage,rgb(65,205,125))
+    local name=label(stage,"Sample")
+    local distance=label(stage,"24 m")
+    local healthText=label(stage,"100 HP")
+    local model,bounds,boundsSize,original=nil,nil,nil,{}
+    local opts={}
     local api={}
-    function api:SetOptions(o)
-        o=o or {}
-        outline.Visible=o.Outline==true; stroke.Color=o.OutlineColor or Color3.new(1,1,1)
-        name.Visible=o.Name==true; name.Text=o.NameText or "Sample"
-        name.TextColor3=o.NameColor or Color3.new(1,1,1)
-        name.TextSize=math.clamp(o.NameSize or 12,8,22)
-        distance.Visible=o.Distance==true; distance.Text=o.DistanceText or "24 m"
-        distance.TextColor3=o.DistanceColor or Color3.new(1,1,1)
-        distance.TextSize=math.clamp(o.DistanceSize or 12,8,22)
-        health.Visible=o.Health==true
-        health.BackgroundColor3=o.HealthColor or Color3.fromRGB(65,205,125)
+    local function place(obj,x,y,w,h)
+        local size=stage.AbsoluteSize
+        local sw,sh=math.max(1,size.X),math.max(1,size.Y)
+        obj.Position=UDim2.fromScale(x/sw,y/sh)
+        obj.Size=UDim2.fromScale(w/sw,h/sh)
     end
-    api:SetOptions()
+    local function segment(obj,x1,y1,x2,y2,thickness,color,alpha)
+        local dx,dy=x2-x1,y2-y1
+        obj.AnchorPoint=Vector2.new(.5,.5)
+        local size=stage.AbsoluteSize
+        obj.Position=UDim2.fromScale((x1+x2)/2/math.max(1,size.X),(y1+y2)/2/math.max(1,size.Y))
+        obj.Size=UDim2.fromScale(math.sqrt(dx*dx+dy*dy)/math.max(1,size.X),thickness/math.max(1,size.Y))
+        obj.Rotation=math.deg(math.atan2(dy,dx))
+        obj.BackgroundColor3=color; obj.BackgroundTransparency=alpha or 0
+        obj.Visible=true
+    end
+    local function render()
+        local w,h=stage.AbsoluteSize.X,stage.AbsoluteSize.Y
+        if w<2 or h<2 then return end
+        local left,top,right,bottom=w*.11,h*.14,w*.89,h*.93
+        local function project(point)
+            local v=camera.CFrame:PointToObjectSpace(point)
+            local factor=h/(2*math.tan(math.rad(camera.FieldOfView/2))*math.max(.01,-v.Z))
+            return w/2+v.X*factor,h/2-v.Y*factor
+        end
+        if model and bounds and boundsSize then
+            local aspect=w/h
+            local tangent=math.tan(math.rad(camera.FieldOfView/2))
+            local d=(math.max(boundsSize.Y/(2*tangent),boundsSize.X/(2*tangent*aspect))+boundsSize.Z/2)*1.24
+            local center=bounds.Position
+            camera.CFrame=CFrame.lookAt(center+Vector3.new(0,0,-d),center)
+            left,top,right,bottom=w,h,0,0
+            for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
+                local point=bounds:PointToWorldSpace(Vector3.new(boundsSize.X*x/2,boundsSize.Y*y/2,boundsSize.Z*z/2))
+                local a,b=project(point)
+                left=math.min(left,a); right=math.max(right,a); top=math.min(top,b); bottom=math.max(bottom,b)
+            end end end
+        end
+        local cx,cy=(left+right)/2,(top+bottom)/2
+        local bw,bh=(right-left)*(opts.BoxSize or 1),(bottom-top)*(opts.BoxSize or 1)
+        local l,r,t,b=cx-bw/2,cx+bw/2,cy-bh/2,cy+bh/2
+        for _,e in ipairs(edges) do e.Visible=false end
+        if opts.Outline then
+            local c=opts.OutlineColor or Color3.new(1,1,1)
+            local thick=math.clamp(opts.Thickness or 1,1,6)
+            local alpha=math.clamp(opts.Transparency or 0,0,1)
+            if opts.BoxStyle=="Corners" then
+                local dx,dy=bw*.24,bh*.20
+                local coords={{l,t,l+dx,t},{l,t,l,t+dy},{r,t,r-dx,t},{r,t,r,t+dy},
+                    {l,b,l+dx,b},{l,b,l,b-dy},{r,b,r-dx,b},{r,b,r,b-dy}}
+                for i,q in ipairs(coords) do segment(edges[i],q[1],q[2],q[3],q[4],thick,c,alpha) end
+            else
+                local coords={{l,t,r,t},{r,t,r,b},{r,b,l,b},{l,b,l,t}}
+                for i,q in ipairs(coords) do segment(edges[i],q[1],q[2],q[3],q[4],thick,c,alpha) end
+            end
+        end
+        fill.Visible=opts.Highlight==true
+        place(fill,left,top,right-left,bottom-top)
+        fill.BackgroundColor3=opts.HighlightFill or rgb(255,60,60)
+        fill.BackgroundTransparency=1
+        fillStroke.Color=opts.HighlightOutline or rgb(255,60,60)
+        fillStroke.Transparency=.4
+        for part,col in pairs(original) do
+            if part.Parent then
+                part.Color=opts.Highlight and col:Lerp(opts.HighlightFill or rgb(255,60,60),math.clamp(opts.HighlightOpacity or .5,0,1)*.65) or col
+            end
+        end
+        name.Visible=opts.Name==true
+        local nameText=opts.NameText or "Sample"
+        local format=opts.NameFormat or "Name"
+        if format:find("HP",1,true) then nameText=nameText.." [100 HP]" end
+        if format:find("Dist",1,true) then nameText=nameText.." ["..(opts.DistanceText or "24 m").."]" end
+        name.Text=nameText; name.TextColor3=opts.NameColor or Color3.new(1,1,1)
+        name.TextStrokeTransparency=opts.NameOutline and .2 or 1
+        name.TextSize=math.clamp(opts.NameSize or 13,8,24)
+        place(name,left-20+(opts.NameX or 0),top-22-(opts.NameY or 0),right-left+40,20)
+        distance.Visible=opts.Distance==true
+        distance.Text=opts.DistanceText or "24 m"; distance.TextColor3=opts.DistanceColor or Color3.new(1,1,1)
+        distance.TextSize=math.clamp(opts.DistanceSize or 12,8,24)
+        place(distance,left-20,bottom+1,right-left+40,20)
+        health.Visible=opts.Health==true
+        local hw=math.clamp(opts.HealthWidth or 3,1,8)
+        local hl=math.clamp(opts.HealthLength or 40,10,180)
+        if opts.HealthOrientation=="Horizontal" then
+            place(health,cx-hl/2+(opts.HealthX or 0),bottom+5+(opts.HealthY or 0),hl,hw)
+        else
+            place(health,left-5-hw+(opts.HealthX or 0),cy-hl/2+(opts.HealthY or 0),hw,hl)
+        end
+        healthText.Visible=opts.Health==true and opts.HealthText==true
+        healthText.Text=opts.HealthFormat=="PERCENT" and "100%" or (opts.HealthFormat=="HP/MAX" and "100/100" or "100 HP")
+        local hpPos,hpSize=health.Position,health.Size
+        place(healthText,hpPos.X.Scale*w-25,hpPos.Y.Scale*h-19,math.max(50,hpSize.X.Scale*w),18)
+        tracer.Visible=false
+        if opts.Tracer then
+            segment(tracer,w/2,opts.TracerOrigin=="Middle" and h/2 or h,cx,b,
+                opts.TracerThickness or 1,opts.TracerColor or rgb(255,60,60))
+        end
+        for _,bone in ipairs(bones) do bone.Visible=false end
+        if opts.Skeleton and model then
+            for i,pair in ipairs(pairsOfParts) do
+                local a,bp=model:FindFirstChild(pair[1]),model:FindFirstChild(pair[2])
+                if a and bp and a:IsA("BasePart") and bp:IsA("BasePart") then
+                    local x1,y1=project(a.Position); local x2,y2=project(bp.Position)
+                    segment(bones[i],x1,y1,x2,y2,opts.SkeletonThickness or 1,opts.SkeletonColor or Color3.new(1,1,1))
+                end
+            end
+        end
+    end
+    function api:SetCharacter(character)
+        if model then model:Destroy(); model=nil end
+        bounds,boundsSize,original=nil,nil,{}
+        if character then
+            local arch=character.Archivable
+            local ok,copy=pcall(function() character.Archivable=true; return character:Clone() end)
+            pcall(function() character.Archivable=arch end)
+            if ok and copy then
+                local ready=pcall(function()
+                    for _,obj in ipairs(copy:GetDescendants()) do
+                        if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") then
+                            obj:Destroy()
+                        elseif obj:IsA("BasePart") then
+                            obj.Anchored=true; obj.CanCollide=false; obj.CanTouch=false; obj.CanQuery=false
+                        end
+                    end
+                    copy.Parent=world
+                    copy:PivotTo(CFrame.new())
+                    bounds,boundsSize=copy:GetBoundingBox()
+                    for _,obj in ipairs(copy:GetDescendants()) do
+                        if obj:IsA("BasePart") then original[obj]=obj.Color end
+                    end
+                end)
+                if ready then model=copy else copy:Destroy(); bounds,boundsSize,original=nil,nil,{} end
+            end
+        end
+        view.Visible=model~=nil; fallback.Visible=model==nil
+        render()
+    end
+    function api:SetOptions(options) opts=options or {}; render() end
+    stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(render)
+    view.Visible=false
     return api
 end
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.43
+
+- Restored visible background gradients without multiplying dark colors.
+- Aligned tab previews with cards and added a local avatar viewport.
+- Expanded preview options for outlines, sizing, highlights, skeletons and bars.
+
 ## 0.6.42
 
 - Added a dedicated top-center window drag handle.

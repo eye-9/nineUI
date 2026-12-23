@@ -1,4 +1,4 @@
-# NineUI 0.6.42 · preview
+# NineUI 0.6.43 · preview
 
 ## Section layout
 
@@ -413,6 +413,6 @@ fps:SetValueColor(42, {
 
 ### Optional tab previews
 
-Use `page:SetPreview(function(parent) ... end, 180)` to reserve a right-side preview on wide windows. Pass nil to remove it. On narrow windows the preview is hidden. `UI.CreateMannequinPreview(parent)` returns a static illustration controller with `SetOptions` for sample outline, name, distance and health display. It does not read player data.
+Use `page:SetPreview(function(parent) ... end, 180)` to reserve a right-side preview on wide windows. Pass nil to remove it. On narrow windows the preview is hidden. `UI.CreateMannequinPreview(parent)` returns a static illustration controller with `SetOptions` for sample outline, name, distance and health display. Call SetCharacter(character) to display a sanitized local avatar clone. SetOptions controls the illustrative overlays.
 
 Background patterns include None, Grid, Vertical, Horizontal and Diagonal. Pattern colors are subtle static gradients. Drag the window using the small handle at the top center.
