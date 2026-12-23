@@ -1,3 +1,8 @@
+# 0.6.27 preview
+
+- Balanced landing-page margins and removed the title chevron.
+- Smoothed title hover and made project detail rows configurable.
+
 # 0.6.26 preview
 
 - Added optional landing pages opened from the window title.

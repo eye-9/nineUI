@@ -1,12 +1,12 @@
--- NineUI 0.6.26 | Client ModuleScript
+-- NineUI 0.6.27 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.26",
-    ReleaseNotes="0.6.26\nAdded optional landing pages with clickable titles and hover feedback.\n\n0.6.25\nImproved subsection disclosure and compact bounded steppers.\n\n0.6.24\nAdded nested and floating sections, standard buttons and new controls."
+    Version="0.6.27",
+    ReleaseNotes="0.6.27\nBalanced landing-page spacing and smoothed title hover. Landing pages now show project details only by default.\n\n0.6.26\nAdded optional landing pages with clickable titles and hover feedback.\n\n0.6.25\nImproved subsection disclosure and compact bounded steppers."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -487,15 +487,28 @@ function UI.CreateWindow(opts)
     end
     if opts.TitleNeon~=false then api:StyleNeonText(bar) end
     local titleDragged=false
+    local titleHoverTween
+    local function titleHover(hovered)
+        local titleScale=state.homeTitleScale
+        if not titleScale then return end
+        if titleHoverTween then titleHoverTween:Cancel(); titleHoverTween=nil end
+        local target=hovered and 1.07 or 1
+        if motion then
+            titleHoverTween=Tween:Create(titleScale,TweenInfo.new(.22/state.speed,Enum.EasingStyle.Sine,Enum.EasingDirection.Out),{Scale=target})
+            titleHoverTween:Play()
+        else
+            titleScale.Scale=1
+        end
+    end
     bar.InputBegan:Connect(function() titleDragged=false end)
     bar.Activated:Connect(function()
         if state.homeOptions and not titleDragged then api:ShowHome() end
     end)
     bar.MouseEnter:Connect(function()
-        if state.homeOptions then animate(bar,.12,{TextSize=25}) end
+        if state.homeOptions then titleHover(true) end
     end)
     bar.MouseLeave:Connect(function()
-        if state.homeOptions then animate(bar,.12,{TextSize=23}) end
+        if state.homeOptions then titleHover(false) end
     end)
     local body=block("Frame",win,rect(1,-24,1,-54),px(12,44))
     local sidePane=block("Frame",win,px(0,0),px(12,100),panel,10)
@@ -1815,6 +1828,7 @@ function UI.CreateWindow(opts)
     end
     function api:SetAnimations(enabled)
         motion=enabled
+        if not motion then titleHover(false) end
         neonMotion(motion)
         if state.borderEnabled then self:SetAnimatedBorders(true) end
         if not motion then
@@ -2189,12 +2203,17 @@ function UI.CreateWindow(opts)
         assert(type(options)=="table","Expected home options")
         state.homeOptions=options
         bar.Size=px(math.min(280,math.max(100,#tostring(opts.Title or "NineUI")*15+14)),44)
-        if not state.homeIndicator then
-            state.homeIndicator=block("TextLabel",bar,px(16,28),rect(1,-16,.5,-14))
-            state.homeIndicator.BackgroundTransparency=1
-            state.homeIndicator.Text="v"
-            state.homeIndicator.TextSize=12
-            state.homeIndicator.TextColor3=muted
+        if not state.homeTitle then
+            local label=createCaption(bar,bar.Text,UDim2.fromScale(1,1),UDim2.fromScale(0,.5))
+            label.AnchorPoint=Vector2.new(0,.5)
+            label.TextSize=23
+            label.Font=Enum.Font.GothamBold
+            label.BackgroundTransparency=1
+            bar.TextTransparency=1
+            state.homeTitle=label
+            state.homeTitleScale=make("UIScale",label,{Scale=1})
+            if opts.TitleNeon~=false then self:StyleNeonText(label) end
+            bar:GetPropertyChangedSignal("Text"):Connect(function() label.Text=bar.Text end)
         end
         if state.homeFrame then state.homeFrame:Destroy(); state.homeFrame=nil end
         return self
@@ -2210,11 +2229,11 @@ function UI.CreateWindow(opts)
         local o=state.homeOptions
         if not o or dead then return false end
         if not state.homeFrame then
-            local home=scroll(body,content.Size,content.Position)
+            local home=scroll(body,rect(1,-20,1,-112),px(10,56))
             state.homeFrame=home
             home.ZIndex=10
             home.ScrollBarThickness=4
-            local hero=block("Frame",home,rect(1,-12,0,205),px(0,0),palette[2],10)
+            local hero=block("Frame",home,rect(1,-4,0,205),px(2,2),palette[2],10)
             make("UIStroke",hero,{Color=border.Color,Transparency=.55})
             local function homeText(parent,value,size,pos,font,textSize)
                 local label=createCaption(parent,tostring(value or ""),size,pos)
@@ -2235,15 +2254,19 @@ function UI.CreateWindow(opts)
             local description=homeText(hero,o.Description or "",rect(1,-40,0,65),px(20,119),nil,14)
             description.TextWrapped=true
             description.TextYAlignment=Enum.TextYAlignment.Top
-            local y=217
-            local details=block("Frame",home,rect(1,-12,0,130),px(0,y),palette[2],10)
+            local y=219
+            local entries=o.Details or {
+                {lang=="ru" and "Автор" or "Author",o.Creator or "—"},
+                {lang=="ru" and "Версия" or "Version",o.Version or "—"},
+            }
+            local details=block("Frame",home,rect(1,-4,0,42+#entries*25),px(2,y),palette[2],10)
             make("UIStroke",details,{Color=border.Color,Transparency=.55})
             homeText(details,lang=="ru" and "О скрипте" or "About this script",rect(1,-32,0,26),px(16,8),Enum.Font.GothamBold,16)
-            homeText(details,(lang=="ru" and "Автор  /  " or "Author  /  ")..tostring(o.Creator or "—"),rect(1,-32,0,23),px(16,37))
-            homeText(details,"Library  /  NineUI "..UI.Version,rect(1,-32,0,23),px(16,62))
-            homeText(details,(lang=="ru" and "Версия  /  " or "Version  /  ")..tostring(o.Version or "—"),rect(1,-32,0,23),px(16,87))
-            y=y+142
-            local guide=block("Frame",home,rect(1,-12,0,100),px(0,y),palette[2],10)
+            for i,entry in ipairs(entries) do
+                homeText(details,tostring(entry[1]).."  /  "..tostring(entry[2]),rect(1,-32,0,23),px(16,12+i*25))
+            end
+            y=y+54+#entries*25
+            local guide=block("Frame",home,rect(1,-4,0,100),px(2,y),palette[2],10)
             make("UIStroke",guide,{Color=border.Color,Transparency=.55})
             homeText(guide,lang=="ru" and "Начало работы" or "Getting started",rect(1,-32,0,26),px(16,8),Enum.Font.GothamBold,16)
             homeText(guide,o.Hint or (lang=="ru" and "Выбери вкладку выше." or "Select a tab above to explore."),rect(1,-32,0,23),px(16,34))

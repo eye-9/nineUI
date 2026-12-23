@@ -1,4 +1,4 @@
-# NineUI 0.6.26 · preview
+# NineUI 0.6.27 · preview
 
 ## Interface showcase
 
@@ -27,6 +27,8 @@ window:Start()
 
 Set `OpenOnStart = false` to keep the current tab on startup. Use
 `window:ShowHome()` to reopen the page and `window:HideHome()` to hide it.
+The page shows the script creator and version by default. Pass `Details = {{"Project", "Example"}, {"Status", "Ready"}}` to supply your own rows.
+
 An optional `OnAction` callback overrides the OpenTab action. Title hover
 respects the global animations setting. The page is opt-in.
 
