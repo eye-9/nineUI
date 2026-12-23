@@ -1,4 +1,4 @@
--- NineUI 0.6.54 | Client ModuleScript
+-- NineUI 0.6.55 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,8 +6,8 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.54",
-    ReleaseNotes="0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.55",
+    ReleaseNotes="0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -757,7 +757,7 @@ function UI.CreateWindow(opts)
             local cardHeight=math.max(minHeight,section.ParkedHeight or card.AbsoluteSize.Y/scale)
             if section.ResizeGrip then
                 section.ResizeGrip.Position=px(card.Position.X.Offset+cardWidth-17,top+14+cardHeight-17)
-                section.ResizeGrip.Visible=not state.lock
+                section.ResizeGrip.Visible=not state.lock and not section.Moving
             end
             for i=column,column+span-1 do heights[i]=top+cardHeight+gap end
         end
@@ -1386,9 +1386,17 @@ function UI.CreateWindow(opts)
                 rim.Thickness=2
                 rim.Transparency=0
                 slot=createBlock("Frame",obj.Parent,px(size.X/scale,size.Y/scale),nil,accent,5)
-                slot.BackgroundTransparency=.87
+                slot.BackgroundTransparency=.94
                 slot.LayoutOrder=obj.LayoutOrder
-                make("UIStroke",slot,{Color=accent,Thickness=1})
+                local slotRim=make("UIStroke",slot,{Color=accent,Thickness=1,Transparency=.28})
+                if not isTab and subject.ResizeGrip then
+                    local gripCopy=subject.ResizeGrip:Clone()
+                    gripCopy.Parent=ghost
+                    gripCopy.Position=UDim2.new(1,-17,1,-17)
+                    gripCopy.ZIndex=45
+                    gripCopy.Visible=true
+                    subject.ResizeGrip.Visible=false
+                end
                 obj.Visible=false
             end
             ghost.Position=px(origin.X-root.AbsolutePosition.X+pos.X-start.X,origin.Y-root.AbsolutePosition.Y+pos.Y-start.Y-3)
@@ -1427,9 +1435,17 @@ function UI.CreateWindow(opts)
                         local last=sequence[#sequence] and sequence[#sequence].Frame
                         local slotY=reference and reference.Position.Y.Offset
                             or (last and last.Position.Y.Offset+last.AbsoluteSize.Y/scale+math.max(12,state.geometry.gap or 10) or 14)
-                        slot.Size=px(size.X/scale,3)
-                        slot.Position=px(target.Position.X.Offset,math.max(0,slotY-2))
-                        slot.BackgroundTransparency=.1
+                        local landingSize=px(size.X/scale,size.Y/scale)
+                        local landingPosition=px(target.Position.X.Offset,math.max(0,slotY))
+                        if slot.Size~=landingSize or slot.Position~=landingPosition then
+                            if motion then
+                                animate(slot,.16,{Size=landingSize,Position=landingPosition,BackgroundTransparency=.94})
+                            else
+                                slot.Size=landingSize
+                                slot.Position=landingPosition
+                            end
+                        end
+                        slot.BackgroundTransparency=.94
                         local snap=slot.AbsolutePosition-root.AbsolutePosition
                         local current=Vector2.new(ghost.Position.X.Offset,ghost.Position.Y.Offset)
                         if math.abs(current.X-snap.X)<=12*scale then current=Vector2.new(snap.X,current.Y) end
@@ -1447,6 +1463,9 @@ function UI.CreateWindow(opts)
             subject.Moving=nil
             subject.IgnoreUntil=os.clock()+.18
             obj.Visible=true
+            if not isTab and subject.ResizeGrip then
+                subject.ResizeGrip.Visible=not state.lock
+            end
             if commit and landing then
                 if isTab then
                     table.insert(sequence,idx,subject)

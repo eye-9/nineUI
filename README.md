@@ -1,3 +1,7 @@
+# NineUI 0.6.55
+
+Section dragging shows a smoothly positioned, section-sized landing outline. The resize grip follows the dragged section.
+
 # NineUI 0.6.54
 
 Fixed utility windows can hide the footer and provide an OnClose action.
