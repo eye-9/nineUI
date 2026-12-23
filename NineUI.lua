@@ -1,4 +1,4 @@
--- NineUI 0.6.52 | Client ModuleScript
+-- NineUI 0.6.53 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,8 +6,8 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.52",
-    ReleaseNotes="0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.53",
+    ReleaseNotes="0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -5466,6 +5466,7 @@ function UI.CreateMannequinPreview(parent)
     }
     for i=1,#pairsOfParts do bones[i]=frame(stage) end
     local tracer=frame(stage)
+    local healthBorder=frame(stage,rgb(12,14,16))
     local healthBack=frame(stage,rgb(12,14,16))
     local health=frame(stage,rgb(0,255,0))
     local dividers={}
@@ -5549,6 +5550,7 @@ function UI.CreateMannequinPreview(parent)
                 for i,q in ipairs(coords) do segment(edges[i],q[1],q[2],q[3],q[4],thick,c,alpha) end
             end
         end
+        gradient.Color=ColorSequence.new(opts.PreviewBackgroundTop or rgb(32,37,44),opts.PreviewBackgroundBottom or rgb(22,26,32))
         title.Text=opts.PreviewTitle or "Avatar preview"
         restoreVisuals()
         fill.Visible=false
@@ -5563,7 +5565,7 @@ function UI.CreateMannequinPreview(parent)
                 part.Color=col
             end
         end
-        if model and opts.ChamsEnabled and opts.ChamsMode=="Solid" then
+        if model and opts.ChamsEnabled and (opts.ChamsMode=="Solid" or opts.ChamsMode=="Original") then
             local color=opts.ChamsColor or Color3.new(1,1,1)
             local material=Enum.Material[opts.ChamsMaterial or "SmoothPlastic"] or Enum.Material.SmoothPlastic
             local opacity=math.clamp(opts.ChamsOpacity or 1,0,1)
@@ -5571,10 +5573,16 @@ function UI.CreateMannequinPreview(parent)
                 if obj:IsA("BasePart") and obj.Name~="HumanoidRootPart" and obj.Transparency<1 then
                     override(obj,"Color",color); override(obj,"Material",material)
                     override(obj,"Transparency",1-(1-obj.Transparency)*opacity)
-                    if obj:IsA("MeshPart") then override(obj,"TextureID","") end
-                elseif obj:IsA("SpecialMesh") then override(obj,"TextureId","")
-                elseif obj:IsA("Decal") or obj:IsA("Texture") then override(obj,"Transparency",1)
-                elseif obj:IsA("SurfaceAppearance") or obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") then override(obj,"Parent",nil) end
+                    if opts.ChamsMode=="Solid" and obj:IsA("MeshPart") and not (obj.Name=="Head" and opts.ChamsKeepHead) and not (obj.Name~="Head" and opts.ChamsKeepClothing) then override(obj,"TextureID","") end
+                elseif obj:IsA("SpecialMesh") then
+                    if opts.ChamsMode=="Solid" and not opts.ChamsKeepHead then override(obj,"TextureId","") end
+                elseif obj:IsA("Decal") or obj:IsA("Texture") then
+                    if opts.ChamsMode=="Solid" and not opts.ChamsKeepHead then override(obj,"Transparency",1) end
+                elseif obj:IsA("SurfaceAppearance") then
+                    if opts.ChamsMode=="Solid" and not opts.ChamsKeepClothing then override(obj,"Parent",nil) end
+                elseif obj:IsA("Shirt") or obj:IsA("Pants") or obj:IsA("ShirtGraphic") then
+                    if opts.ChamsMode=="Solid" and not opts.ChamsKeepClothing then override(obj,"Parent",nil) end
+                end
             end
         end
         name.Visible=opts.Name==true
@@ -5602,9 +5610,18 @@ function UI.CreateMannequinPreview(parent)
             hx=left+(opts.HealthX or 0); hy=bottom+(opts.HealthY or 0)-hl
             barW,barH=hw,hl
         end
+        local border=math.clamp(opts.HealthBorderWidth or 0,0,5)
+        local pct=math.clamp(opts.HealthPercent or 1,0,1)
+        healthBorder.Visible=health.Visible and border>0
+        healthBorder.BackgroundColor3=opts.HealthBorderColor or rgb(12,14,16)
+        place(healthBorder,hx-border,hy-border,barW+2*border,barH+2*border)
         healthBack.Visible=health.Visible
-        place(healthBack,hx-.75,hy-.75,barW+1.5,barH+1.5)
-        place(health,hx,hy,barW,barH)
+        healthBack.BackgroundColor3=opts.HealthBackground or rgb(12,14,16)
+        place(healthBack,hx,hy,barW,barH)
+        health.BackgroundColor3=(opts.HealthLowColor or rgb(245,75,75)):Lerp(opts.HealthHighColor or rgb(80,220,130),pct)
+        health.Visible=health.Visible and pct>0
+        if opts.HealthOrientation=="Horizontal" then place(health,hx,hy,barW*pct,barH)
+        else place(health,hx,hy+barH*(1-pct),barW,barH*pct) end
         for i,d in ipairs(dividers) do
             d.Visible=opts.Health==true and opts.HealthSegmented==true and hl>=20
             local gap=math.min(2,hw*.6)
@@ -5612,7 +5629,8 @@ function UI.CreateMannequinPreview(parent)
             else place(d,hx-.75,hy+barH*i/5-gap/2,barW+1.5,gap) end
         end
         healthText.Visible=opts.Health==true and opts.HealthText==true
-        healthText.Text=opts.HealthFormat=="PERCENT" and "100%" or (opts.HealthFormat=="HP/MAX" and "100/100" or "100 HP")
+        local hp=math.floor(pct*100+0.5)
+        healthText.Text=opts.HealthFormat=="PERCENT" and (tostring(hp).."%") or (opts.HealthFormat=="HP/MAX" and (tostring(hp).."/100") or (tostring(hp).." HP"))
         local hpPos,hpSize=health.Position,health.Size
         place(healthText,hpPos.X.Scale*w-25,hpPos.Y.Scale*h-19,math.max(50,hpSize.X.Scale*w),18)
         tracer.Visible=false

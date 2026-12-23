@@ -1,3 +1,7 @@
+# NineUI 0.6.53
+
+Mannequin previews support custom backgrounds, health colors and borders, and Chams texture preservation.
+
 # NineUI 0.6.52
 
 Preview construction errors no longer interrupt window startup.
