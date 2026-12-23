@@ -1,12 +1,12 @@
--- NineUI 0.6.34 | Client ModuleScript
+-- NineUI 0.6.35 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.34",
-    ReleaseNotes="0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.35",
+    ReleaseNotes="0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -78,6 +78,15 @@ local function caption(parent,title,size,pos,color,fn)
     end
     return obj
 end
+local function boldCross(button)
+    button.Text=""
+    for _,angle in ipairs({45,-45}) do
+        local bar=block("Frame",button,px(15,3),rect(.5,0,.5,0),button.TextColor3,2)
+        bar.AnchorPoint=Vector2.new(.5,.5)
+        bar.Rotation=angle
+        bar.ZIndex=button.ZIndex+1
+    end
+end
 local function stack(parent,horizontal,gap)
     return make("UIListLayout",parent,{Padding=UDim.new(0,gap),SortOrder=Enum.SortOrder.LayoutOrder,
         FillDirection=horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical})
@@ -134,11 +143,15 @@ function UI.CreateIcon(parent,name,color,size)
     -- Native UI adaptations of Lucide copy, clipboard-paste and rotate-ccw.
     -- Source SVGs and ISC license are in assets/lucide.
     if name=="copy" then
-        roundedRect(.34,.34,.53,.53,.16)
+        line(.38,.34,.82,.34); line(.82,.34,.87,.39); line(.87,.39,.87,.82)
+        line(.87,.82,.82,.87); line(.82,.87,.39,.87); line(.39,.87,.34,.82)
+        line(.34,.82,.34,.39); line(.34,.39,.38,.34)
         line(.17,.65,.17,.22); line(.17,.22,.22,.17); line(.22,.17,.65,.17)
     elseif name=="clipboard-paste" then
-        roundedRect(.17,.17,.63,.70,.14)
-        roundedRect(.34,.08,.28,.18,.3)
+        line(.34,.20,.21,.20); line(.21,.20,.17,.25); line(.17,.25,.17,.82)
+        line(.17,.82,.22,.87); line(.22,.87,.75,.87); line(.75,.87,.80,.82)
+        line(.80,.82,.80,.25); line(.80,.25,.75,.20); line(.75,.20,.62,.20)
+        line(.36,.12,.60,.12); line(.60,.12,.60,.26); line(.60,.26,.36,.26); line(.36,.26,.36,.12)
         line(.46,.57,.87,.57); line(.71,.41,.87,.57); line(.87,.57,.71,.73)
     elseif name=="rotate-ccw" then
         local lastX,lastY
@@ -397,6 +410,7 @@ function UI.CreateWindow(opts)
     local w,h=opts.Width or 1280,opts.Height or 720
     local x,y
     local collapsed,stars=false,false
+    local mini,miniClose
     patternLayer=createBlock("Frame",win,rect(1,-24,1,-158),px(12,100))
     patternLayer.Name="BackgroundPattern"
     patternLayer.ClipsDescendants=true
@@ -1413,6 +1427,8 @@ function UI.CreateWindow(opts)
         releaseHeldKeybinds()
     end)
     function api:SetVisible(value)
+        if mini then mini.Visible=false end
+        if miniClose then miniClose.Visible=false end
         release()
         if capture then capture.Paint() capture=nil end
         closeFloat()
@@ -1574,16 +1590,43 @@ function UI.CreateWindow(opts)
             end
         end
     end)
+    -- A separate launcher keeps the game HUD untouched when the window is hidden.
+    mini=block("TextButton",root,px(48,48),rect(1,-68,1,-68),panel,10)
+    mini.Name="MenuLauncher"; mini.Text=""; mini.Visible=false; mini.ZIndex=30
+    make("UIStroke",mini,{Color=accent,Thickness=1,Transparency=.35})
+    local miniLabel=block("TextLabel",mini,UDim2.fromScale(1,1))
+    miniLabel.Text=string.upper(string.sub(opts.Title or "N",1,1))
+    miniLabel.TextColor3=surfaceTextColor(2); miniLabel.Font=Enum.Font.GothamBold
+    miniLabel.TextSize=22; miniLabel.ZIndex=31
+    miniClose=block("TextButton",root,px(20,20),rect(1,-34,1,-76),field,6)
+    miniClose.Text="×"; miniClose.Font=Enum.Font.GothamBold; miniClose.TextSize=21
+    miniClose.TextColor3=surfaceTextColor(3); miniClose.Visible=false; miniClose.ZIndex=32
+    mini.MouseEnter:Connect(function() miniClose.Visible=true end)
+    mini.MouseLeave:Connect(function()
+        task.delay(.18,function()
+            if mini.Parent and not mini:GetAttribute("CloseHover") then miniClose.Visible=false end
+        end)
+    end)
+    miniClose.MouseEnter:Connect(function() mini:SetAttribute("CloseHover",true) end)
+    miniClose.MouseLeave:Connect(function()
+        mini:SetAttribute("CloseHover",false); miniClose.Visible=false
+    end)
+    mini.Activated:Connect(function() api:SetVisible(true) end)
+    miniClose.Activated:Connect(function()
+        api:SetVisible(false)
+        api:Notify((lang=="ru" and "Меню скрыто. Открыть: " or "Menu hidden. Open with: ")..menuKey.Name,4,"Info")
+    end)
     local minimize=caption(win,"−",px(34,30),rect(1,-82,0,7),panel,function()
-        collapsed=not collapsed
-        body.Visible,grip.Visible=not collapsed,not collapsed and not opts.FixedWindow
-        layout()
+        api:SetVisible(false)
+        mini.Visible=true
+        api:Notify((lang=="ru" and "Меню свёрнуто. Нажми на значок или " or "Menu minimized. Click the icon or press ")..menuKey.Name,4,"Info")
     end)
     minimize.TextSize=36; minimize.Font=Enum.Font.GothamBold
     minimize.Visible=not opts.FixedWindow
     local windowClose=caption(win,"×",px(34,30),rect(1,-42,0,7),panel,function() api:RequestUnload() end)
     windowClose.TextSize=36
     windowClose.Font=Enum.Font.GothamBold
+    boldCross(windowClose)
     local integrations,integrationOrder={},{}
     local function detachIntegration(entry)
         entry.active=false
@@ -1743,6 +1786,7 @@ function UI.CreateWindow(opts)
         title.Font=Enum.Font.GothamBold; title.TextSize=17
         local close=createCaption(box,"×",px(32,30),rect(1,-44,0,9),palette[3],closeFloat)
         close.Font=Enum.Font.GothamBold; close.TextSize=30
+        boldCross(close)
         local plane=block("Frame",box,rect(1,-28,0,122),px(14,48),Color3.fromHSV(h,1,1))
         make("UIGradient",plane,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromHSV(h,1,1))})
         local shade=block("Frame",plane,UDim2.fromScale(1,1),nil,Color3.new(0,0,0))
@@ -1812,8 +1856,8 @@ function UI.CreateWindow(opts)
         local function action(label,icon,index,fn)
             local width=(box.Size.X.Offset-28-12)/3
             local btn=createCaption(box,"",px(width,34),px(14+(index-1)*(width+6),321),palette[3],fn)
-            local glyph=UI.CreateIcon(btn,icon,surfaceTextColor(3),16)
-            glyph.Position=px(7,9)
+            local glyph=UI.CreateIcon(btn,icon,surfaceTextColor(3),20)
+            glyph.Position=px(7,7)
             local text=createCaption(btn,label,rect(1,-27,1,0),px(27,0))
             text.TextSize=11; text.TextColor3=surfaceTextColor(3)
         end
