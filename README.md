@@ -1,3 +1,7 @@
+# NineUI 0.6.56
+
+Resize grips follow the rendered section bounds during resizing.
+
 # NineUI 0.6.55
 
 Section dragging shows a smoothly positioned, section-sized landing outline. The resize grip follows the dragged section.
