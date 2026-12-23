@@ -1,4 +1,4 @@
-# NineUI 0.6.10 · preview
+# NineUI 0.6.11 · preview
 
 `UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 
@@ -99,6 +99,8 @@ K toggles visibility. The search and favorites buttons sit in a separate bottom 
 - Watermark(enabled,text), DynamicWatermark(provider,seconds), and SetWatermarkStyle(spec) display custom metrics. Notify(text,seconds,kind,action) supports Info, Warning, Error, and Success. Other window methods include Confirm(title,body,callback,yes), RequestUnload(), Destroy(), OnUnload(fn), Diagnostics(), and IsDestroyed(). Release application resources through OnUnload.
 
 ## Appearance and layout
+
+Use `window:SetSidePane(350)` to reserve a left pane and return its Frame. Pass 0 to hide it. `window:GetAppearance()` returns the current colors, font, border, radius, opacity and scale for a preview. `window:AddToolbarButton(name, icon, callback)` adds a button to the right of the bottom toolbar. Built-in icons include `github` and `discord`.
 
 ```lua
 local w = UI.CreateWindow({Title="Example", TabPosition="Left"})

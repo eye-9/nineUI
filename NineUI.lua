@@ -1,12 +1,12 @@
--- NineUI 0.6.10 | Client ModuleScript
+-- NineUI 0.6.11 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.10",
-    ReleaseNotes="• Added softly shaded header and footer bands with separated tabs.\n• Subdued inner borders and unified default card corners.\n• Added subtle column dividers and spaced toolbar controls."
+    Version="0.6.11",
+    ReleaseNotes="• Added an optional side pane for live interface previews.\n• Added customizable toolbar buttons and GitHub and Discord icons.\n• Matched search and favorites buttons to the tab palette."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -88,7 +88,7 @@ local function scroll(parent,size,pos,horizontal)
         ScrollBarThickness=5,ScrollBarImageColor3=muted})
 end
 
-UI.Icons={"home","user","settings","search","star","info","folder","sliders","chart","eye","close"}
+UI.Icons={"home","user","settings","search","star","info","folder","sliders","chart","eye","close","github","discord"}
 function UI.CreateIcon(parent,name,color,size)
     assert(typeof(parent)=="Instance","Expected icon parent")
     assert(type(name)=="string","Expected icon name")
@@ -152,6 +152,16 @@ function UI.CreateIcon(parent,name,color,size)
         line(.08,.5,.25,.30); line(.25,.30,.5,.22); line(.5,.22,.75,.30)
         line(.75,.30,.92,.5); line(.92,.5,.75,.70); line(.75,.70,.5,.78)
         line(.5,.78,.25,.70); line(.25,.70,.08,.5); outline(.39,.39,.22,.22,true)
+    elseif name=="github" then
+        outline(.22,.25,.56,.52,true)
+        line(.26,.35,.24,.13); line(.24,.13,.43,.27)
+        line(.57,.27,.76,.13); line(.76,.13,.74,.35)
+        line(.41,.72,.41,.88); line(.59,.72,.59,.88)
+        line(.41,.82,.22,.78)
+    elseif name=="discord" then
+        outline(.12,.25,.76,.49,true)
+        fill(.32,.43,.13,.13,true); fill(.55,.43,.13,.13,true)
+        line(.24,.68,.17,.81); line(.76,.68,.83,.81)
     else
         line(.2,.2,.8,.8); line(.8,.2,.2,.8)
     end
@@ -356,6 +366,9 @@ function UI.CreateWindow(opts)
     bar.TextSize=17
     bar.Active=true
     local body=block("Frame",win,rect(1,-24,1,-54),px(12,44))
+    local sidePane=block("Frame",win,px(0,0),px(12,100),panel,10)
+    sidePane.Visible=false
+    local sidePaneWidth,paneWidth=0,0
     local tabPosition=opts.TabPosition or "Top"
     assert(tabPosition=="Top" or tabPosition=="Left","Invalid tab position")
     local tabs=scroll(body,rect(0.58,-6,0,36),px(0,0),true)
@@ -365,9 +378,10 @@ function UI.CreateWindow(opts)
     tabs.ScrollBarThickness=0
     tabs.ClipsDescendants=true
     local toolbar=block("Frame",body,rect(1,0,0,42),rect(0,0,1,-42))
+    local toolbarButtons={}
     toolbar.Name="BottomToolbar"
     toolbar.ZIndex=15
-    local search=block("TextBox",toolbar,px(0,31),px(90,5),field,8)
+    local search=block("TextBox",toolbar,px(0,31),px(90,5),panel,8)
     search.PlaceholderText="Search all tabs"
     search.ClearTextOnFocus=false
     search.Text=""
@@ -384,7 +398,7 @@ function UI.CreateWindow(opts)
         searchOpen=open
         if not open then search.Text=""; search:ReleaseFocus() end
         search.Visible=true
-        local width=math.min(230,math.floor(win.AbsoluteSize.X/scale*.36),math.max(0,toolbar.AbsoluteSize.X/scale-84))
+        local width=math.min(230,math.floor(win.AbsoluteSize.X/scale*.36),math.max(0,toolbar.AbsoluteSize.X/scale-100-#toolbarButtons*42))
         local target=px(open and width or 0,31)
         if motion then
             local tween=Tween:Create(search,TweenInfo.new(.2/state.speed,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=target})
@@ -401,7 +415,7 @@ function UI.CreateWindow(opts)
         end
         if open then search:CaptureFocus() end
     end
-    local searchButton=caption(toolbar,"",px(34,31),px(46,5),field,function()
+    local searchButton=caption(toolbar,"",px(34,31),px(46,5),panel,function()
         setSearchOpen(not searchOpen)
     end)
     searchButton.ZIndex=20
@@ -602,6 +616,9 @@ function UI.CreateWindow(opts)
         local swapped=state.swap(q)
         local global=stars or q~="" or state.filter~=nil
         favorite.TextColor3=stars and accent or muted
+        for _,entry in ipairs(toolbarButtons) do
+            UI.SetIconColor(entry.Icon,surfaceTextColor(2))
+        end
         for _,p in ipairs(pages) do
             local selected=p==active and not global
             p.Button.BackgroundColor3=selected and accent or palette[2]
@@ -650,7 +667,7 @@ function UI.CreateWindow(opts)
             if not dead then refresh() end
         end)
     end
-    favorite=caption(toolbar,"★",px(34,31),px(4,5),field,function()
+    favorite=caption(toolbar,"★",px(34,31),px(4,5),panel,function()
         api:BuildAll()
         stars=not stars
         refresh()
@@ -661,6 +678,13 @@ function UI.CreateWindow(opts)
         local v=root.AbsoluteSize / scale
         if v.X<1 or v.Y<1 then return end
         local a,b=math.min(w,math.max(1,v.X-12)),math.min(h,math.max(1,v.Y-12))
+        paneWidth=sidePaneWidth>0 and math.min(sidePaneWidth,math.floor(a*.38)) or 0
+        local inset=paneWidth>0 and paneWidth+12 or 0
+        sidePane.Visible=paneWidth>0 and not collapsed
+        sidePane.Position=px(12,tabPosition=="Left" and 52 or 100)
+        sidePane.Size=rect(0,paneWidth,1,tabPosition=="Left" and -110 or -158)
+        body.Position=px(12+inset,44)
+        body.Size=rect(1,-24-inset,1,-54)
         local sw=math.min(230,math.floor(a*.36))
         local sidebarWidth=tabPosition=="Left" and math.min(150,math.floor(a*.3)) or 0
         local left=sidebarWidth>0 and sidebarWidth+10 or 0
@@ -687,13 +711,13 @@ function UI.CreateWindow(opts)
         toolbar.Position=rect(0,left,1,-42)
         toolbar.Size=rect(1,-left,0,42)
         empty.Position=px(left+8,tabPosition=="Left" and 4 or 50)
-        if not searchTween then search.Size=px(searchOpen and math.min(sw,math.max(0,a-left-100)) or 0,31) end
+        if not searchTween then search.Size=px(searchOpen and math.min(sw,math.max(0,a-left-inset-100-#toolbarButtons*42)) or 0,31) end
         search.Position=px(90,5)
         if collapsed then b=44 end
         x=math.clamp(x or (v.X-a)/2,0,v.X-a)
         y=math.clamp(y or (v.Y-b)/2,0,math.max(0,v.Y-b))
         win.Position,win.Size=px(x,y),px(a,b)
-        local k=math.clamp(math.floor((a-left-14)/342),1,capacity)
+        local k=math.clamp(math.floor((a-left-inset-14)/342),1,capacity)
         local changed=count~=k
         count=k
         layoutSections()
@@ -709,6 +733,24 @@ function UI.CreateWindow(opts)
         tabs.CanvasPosition=Vector2.zero
         translate()
         layout()
+    end
+    function api:SetSidePane(width)
+        assert(type(width)=="number" and width>=0 and width<=800,"Invalid side pane width")
+        sidePaneWidth=width
+        layout()
+        return sidePane
+    end
+    function api:AddToolbarButton(name,icon,callback)
+        assert(type(callback)=="function","Expected toolbar callback")
+        assert(table.find(UI.Icons,icon),"Unknown toolbar icon")
+        local index=#toolbarButtons+1
+        local button=caption(toolbar,"",px(34,31),rect(1,-24-index*42,0,5),panel,function() safe(callback) end)
+        button.Name=name
+        button.ZIndex=20
+        local image=UI.CreateIcon(button,icon,surfaceTextColor(2),18)
+        image.Position=px(8,6)
+        table.insert(toolbarButtons,{Button=button,Icon=image})
+        return button
     end
     root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
     api:SetTabPosition(tabPosition)
@@ -1772,6 +1814,12 @@ function UI.CreateWindow(opts)
     function api:ThemeSnapshot()
         return {palette[1],palette[2],palette[3],accent}
     end
+    function api:GetAppearance()
+        local radii={Modern=8,Classic=1,Minimal=4,Compact=4,Soft=12}
+        return {Colors=self:ThemeSnapshot(),Radius=state.geometry.radius or radii[state.style] or 10,
+            TextSize=customTextSize or 13,Font=face,Border=border.Color,BorderWidth=border.Thickness,
+            Opacity=1-win.BackgroundTransparency,Scale=scale}
+    end
     function api:ApplyPalette(colors)
         for i=1,3 do api:Surface(i,colors[i]) end
         api:SetAccent(colors[4])
@@ -2336,8 +2384,9 @@ function UI.CreateWindow(opts)
         function page:Select()
             state.filter,state.localOnly,state.focus=nil,nil,nil
             if page~=active and motion then
-                body.Position=px(12,49)
-                animate(body,.17,{Position=px(12,44)})
+                local left=12+(paneWidth>0 and paneWidth+12 or 0)
+                body.Position=px(left,49)
+                animate(body,.17,{Position=px(left,44)})
             end
             active=page
             page:Build()

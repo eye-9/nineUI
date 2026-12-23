@@ -1,3 +1,9 @@
+# 0.6.11 preview
+
+- Added optional side panes and an appearance snapshot for live previews.
+- Added toolbar buttons with GitHub and Discord icons.
+- Matched search and favorites controls to tab colors.
+
 # 0.6.10 preview
 
 - Added shaded header and footer bands, separated tabs, and spaced toolbar buttons.
