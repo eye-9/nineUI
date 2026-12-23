@@ -1,4 +1,4 @@
-# NineUI 0.6.31 · preview
+# NineUI 0.6.32 · preview
 
 ## Section layout
 
@@ -367,3 +367,7 @@ window:Unmount("audio")
 Mount(id, init) returns a scope. IDs are unique within a window. An error in init releases registered resources and propagates to the caller. Register connections with scope:Connect, tasks with scope:Spawn and scope:Delay, and other resources with scope:OnCleanup. Use scope:Spawn for long initialization. Code that unmounts its own integration finishes its current call and can use scope:IsMounted() for cooperative cancellation.
 
 Unmount(id) returns true when an integration is removed and false if it is already absent. When the window is destroyed, all connections and tasks are released before cleanup callbacks. Integrations are cleaned up in reverse registration order, followed by the window's OnUnload callbacks.
+
+## Color picker
+
+Use `window:PickColor(initialColor, onChanged, {Title = "Color"})` for the shared picker. Changes apply immediately. Close it with the top-right button. An optional `Palette` accepts up to 14 Color3 values and `OnClose` runs on dismissal. Section ColorPicker controls use the same editor.

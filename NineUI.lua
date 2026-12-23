@@ -1,12 +1,12 @@
--- NineUI 0.6.31 | Client ModuleScript
+-- NineUI 0.6.32 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.31",
-    ReleaseNotes="0.6.31\nFixed paragraph height feedback, section placement and drag previews.\nRestored the stable section layout.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches.\n\n0.6.27\nBalanced landing-page spacing and smoothed title hover."
+    Version="0.6.32",
+    ReleaseNotes="0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -1705,6 +1705,85 @@ function UI.CreateWindow(opts)
             layer:Destroy()
         end
         return box
+    end
+    -- Shared color editor. Only the close button dismisses it.
+    function api:PickColor(initial,onChanged,options)
+        assert(typeof(initial)=="Color3","Expected Color3")
+        options=options or {}
+        local box=popup(nil,350,330,options.OnClose,true)
+        state.modal=true
+        local h,s,v=initial:ToHSV()
+        local current=initial
+        local title=createCaption(box,options.Title or (lang=="ru" and "Выбор цвета" or "Color picker"),px(220,32),px(14,8))
+        title.Font=Enum.Font.GothamBold; title.TextSize=17
+        local close=createCaption(box,"×",px(32,30),rect(1,-44,0,9),palette[3],closeFloat)
+        close.Font=Enum.Font.GothamBold; close.TextSize=27
+        local plane=block("Frame",box,rect(1,-28,0,122),px(14,48),Color3.fromHSV(h,1,1))
+        make("UIGradient",plane,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromHSV(h,1,1))})
+        local shade=block("Frame",plane,UDim2.fromScale(1,1),nil,Color3.new(0,0,0))
+        make("UIGradient",shade,{Rotation=90,Transparency=NumberSequence.new(1,0)})
+        local cursor=block("Frame",shade,px(10,10),nil,Color3.new(1,1,1),5)
+        cursor.AnchorPoint=Vector2.new(.5,.5)
+        make("UIStroke",cursor,{Color=Color3.new(0,0,0),Thickness=1})
+        local hue=block("Frame",box,rect(1,-28,0,15),px(14,178),Color3.new(1,1,1),4)
+        local keys={}
+        for i=0,6 do keys[i+1]=ColorSequenceKeypoint.new(i/6,Color3.fromHSV(i/6,1,1)) end
+        make("UIGradient",hue,{Color=ColorSequence.new(keys)})
+        local tick=block("Frame",hue,px(5,19),nil,Color3.new(1,1,1),2)
+        tick.AnchorPoint=Vector2.new(.5,.5)
+        local swatches={}
+        local colors=options.Palette or {
+            Color3.fromRGB(255,255,255),Color3.fromRGB(185,190,199),Color3.fromRGB(100,109,119),Color3.fromRGB(32,35,41),
+            Color3.fromRGB(255,80,92),Color3.fromRGB(255,141,168),Color3.fromRGB(255,174,87),
+            Color3.fromRGB(244,218,88),Color3.fromRGB(76,222,134),Color3.fromRGB(53,216,192),
+            Color3.fromRGB(54,201,245),Color3.fromRGB(64,139,255),Color3.fromRGB(152,101,255),Color3.fromRGB(210,138,255)}
+        assert(type(colors)=="table" and #colors>0 and #colors<=14,"Expected 1–14 colors")
+        local function paint(notify)
+            current=Color3.fromHSV(h,s,v)
+            plane.BackgroundColor3=Color3.fromHSV(h,1,1)
+            local gradient=plane:FindFirstChildOfClass("UIGradient")
+            gradient.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromHSV(h,1,1))
+            cursor.Position=UDim2.fromScale(s,1-v)
+            tick.Position=UDim2.fromScale(h,.5)
+            for i,sw in ipairs(swatches) do
+                local selected=colors[i]==current
+                sw.Thickness=selected and 2 or 1
+                sw.Transparency=selected and 0 or .65
+            end
+            if notify and onChanged then safe(onChanged,current) end
+        end
+        local function setColor(color)
+            h,s,v=color:ToHSV()
+            paint(true)
+        end
+        for i,color in ipairs(colors) do
+            local index=i
+            local sw=createCaption(box,"",rect(1/7,-5,0,25),rect((i-1)%7/7,14-(i-1)%7*4,0,203+math.floor((i-1)/7)*29),color,function()
+                setColor(colors[index])
+            end)
+            sw.AutoButtonColor=false
+            swatches[i]=make("UIStroke",sw,{Color=surfaceTextColor(2)})
+        end
+        createCaption(box,lang=="ru" and "Сброс" or "Reset",rect(1,-28,0,30),px(14,269),palette[3],function()
+            setColor(initial)
+        end)
+        local function planeInput(obj,isHue)
+            handle(obj,function()
+                return function(point)
+                    local pos,size=obj.AbsolutePosition,obj.AbsoluteSize
+                    local x=math.clamp((point.X-pos.X)/math.max(1,size.X),0,1)
+                    if isHue then h=x else
+                        s=x
+                        v=1-math.clamp((point.Y-pos.Y)/math.max(1,size.Y),0,1)
+                    end
+                    paint(true)
+                end
+            end)
+        end
+        planeInput(shade,false)
+        planeInput(hue,true)
+        paint(false)
+        return current
     end
     function api:ShowAbout(options)
         options=options or {}
@@ -3852,195 +3931,28 @@ function UI.CreateWindow(opts)
             end
             function s:ColorPicker(label,initial,callback)
                 local c=item(label)
-                local editor=block("Frame",c.Row,rect(1,-24,0,328),px(12,10))
-                editor.Visible=false
-                local previous=initial
-                local btn
-                local function openEditor()
-                    previous=c:Get()
-                    local box=popup(btn,326,354,function()
-                        editor.Visible=false
-                        editor.Parent=c.Row
-                        local v=c:Get()
-                        table.insert(history,1,v)
-                        if #history>12 then table.remove(history) end
-                    end)
-                    editor.Parent=box
-                    editor.Visible=true
-                    c.ShowHistory()
-                    c.Paint()
-                end
-                btn=caption(c.Row,"",rect(.44,0,0,28),rect(.56,0,0,1),nil,openEditor)
-                function c:Open() openEditor() end
-                btn.AnchorPoint=Vector2.new(1,.5)
-                btn.Position=rect(1,-2,0,15)
-                btn.Size=px(28,22)
-                btn.Text=""
-                local swatchText=caption(btn,"",px(0,0))
-                swatchText.Visible=false
-                btn.BackgroundTransparency=0
+                local colors
+                local btn=caption(c.Row,"",px(28,22),rect(1,-30,0,4),nil,function()
+                    api:PickColor(c:Get(),function(color) c:Set(color) end,{Title=tr(label),Palette=colors})
+                end)
                 local corner=btn:FindFirstChildOfClass("UICorner") or make("UICorner",btn,{})
                 corner.CornerRadius=UDim.new(0,3)
-                local white,black=rgb(255,255,255),rgb(0,0,0)
-                local sv=block("Frame",editor,rect(1,0,0,106),nil,white)
-                local gradient=make("UIGradient",sv,{})
-                local shade=block("Frame",sv,UDim2.fromScale(1,1),nil,black)
-                make("UIGradient",shade,{Rotation=90,Transparency=NumberSequence.new(1,0)})
-                local hue=block("Frame",editor,rect(1,0,0,15),px(0,116),white)
-                local keys={}
-                for i=0,6 do keys[i+1]=ColorSequenceKeypoint.new(i/6,Color3.fromHSV(i/6,1,1)) end
-                make("UIGradient",hue,{Color=ColorSequence.new(keys)})
-                local function marker(parent,width,height)
-                    local dot=block("Frame",parent,px(width,height),nil,white,6)
-                    dot.AnchorPoint=Vector2.new(.5,.5)
-                    make("UIStroke",dot,{Color=black,Thickness=1})
-                    return dot
-                end
-                local cursor=marker(shade,9,9)
-                local tick=marker(hue,5,19)
-                local hex=block("TextBox",editor,rect(.39,0,0,29),px(0,142),field,5)
-                hex.TextColor3=surfaceTextColor(3)
-                hex.Font=Enum.Font.Code
-                hex.TextSize=13
-                hex.ClearTextOnFocus=false
-                local values={}
-                for i=1,3 do
-                    local box=block("TextBox",editor,rect(.2,-4,0,29),rect(.4+.2*(i-1),4,0,142),field,5)
-                    box.TextColor3=surfaceTextColor(3)
-                    box.TextSize=13
-                    box.Font=Enum.Font.Code
-                    values[i]=box
-                    box.FocusLost:Connect(function()
-                        local n=tonumber(box.Text)
-                        if n then
-                            local v=c:Get()
-                            local channels={v.R*255,v.G*255,v.B*255}
-                            channels[i]=math.clamp(math.floor(n+.5),0,255)
-                            c:Set(rgb(channels[1],channels[2],channels[3]))
-                        end
-                        c.Paint()
-                    end)
-                end
-                hex.FocusLost:Connect(function()
-                    if hex.Text:match("^#?%x%x%x%x%x%x$") then c:Set(Color3.fromHex((hex.Text:gsub("#","")))) end
-                    c.Paint()
-                end)
-                local recent={}
-                for i=1,12 do
-                    recent[i]=caption(editor,"",rect(1/12,-2,0,21),rect((i-1)/12,0,0,179),nil,function()
-                        if history[i] then c:Set(history[i]) end
-                    end)
-                    recent[i].BackgroundTransparency=0
-                end
-                function c.ShowHistory()
-                    for i,b in ipairs(recent) do
-                        b.Visible=history[i]~=nil
-                        b.BackgroundColor3=history[i] or palette[3]
-                    end
-                end
-                local H,S,V=initial:ToHSV()
-                local hsv={}
-                local before=caption(editor,"",rect(.23,0,0,26),px(0,242),nil,function() c:Set(previous) end)
-                before.BackgroundTransparency=0
-                local resetColor=caption(editor,"Reset",rect(.23,0,0,26),rect(.26,0,0,242),field,function() c:Reset() end)
-                caption(editor,"+ / -",rect(.23,0,0,26),rect(.52,0,0,242),field,function()
-                    c:Set(Color3.fromHSV((H+.5)%1,S,V))
-                end)
-                caption(editor,"OK",rect(.22,0,0,26),rect(.78,0,0,242),field,closeFloat)
-                for i,key in ipairs({"H","S","V"}) do
-                    local box=block("TextBox",editor,rect(1/3,-22,0,25),rect((i-1)/3,18,0,210),field,4)
-                    caption(editor,key,px(16,25),rect((i-1)/3,0,0,210))
-                    hsv[i]=box
-                    box.TextSize=12
-                    box.TextColor3=surfaceTextColor(3)
-                    box.FocusLost:Connect(function()
-                        local n=tonumber(box.Text)
-                        if n then
-                            local v={H,S,V}
-                            v[i]=math.clamp(n/(i==1 and 360 or 100),0,1)
-                            c:Set(Color3.fromHSV(table.unpack(v)))
-                        end
-                        c.Paint()
-                    end)
-                end
-                local alpha=block("Frame",editor,rect(1,0,0,14),px(0,278),field,5)
-                local presetColors={"FFFFFF","9CA3AF","20242B","EF4444","F97316","EAB308","22C55E","14B8A6","06B6D4","3B82F6","8B5CF6","EC4899"}
-                local swatches={}
-                for i,hexColor in ipairs(presetColors) do
-                    local swatch=caption(editor,"",rect(1/#presetColors,-3,0,22),rect((i-1)/#presetColors,0,0,300),
-                        Color3.fromHex(hexColor),function() c:Set(Color3.fromHex(presetColors[i])) end)
-                    swatches[i]=swatch
-                end
-                function c:SetPalette(colors)
-                    assert(type(colors)=="table" and #colors>0 and #colors<=12,"Expected 1–12 Color3 values")
-                    for i,color in ipairs(colors) do
-                        assert(typeof(color)=="Color3","Expected Color3")
-                        presetColors[i]=color:ToHex()
-                    end
-                    for i=#colors+1,#presetColors do presetColors[i]=nil end
-                    for i,swatch in ipairs(swatches) do
-                        swatch.Visible=i<=#colors
-                        if swatch.Visible then
-                            swatch.BackgroundColor3=colors[i]
-                            swatch.Size=rect(1/#colors,-3,0,22)
-                            swatch.Position=rect((i-1)/#colors,0,0,300)
-                        end
-                    end
+                function c:Open() api:PickColor(self:Get(),function(color) self:Set(color) end,{Title=tr(label),Palette=colors}) end
+                function c:SetPalette(values)
+                    assert(type(values)=="table" and #values>0 and #values<=14,"Expected 1–14 colors")
+                    for _,v in ipairs(values) do assert(typeof(v)=="Color3","Expected Color3") end
+                    colors=table.clone(values)
                     return self
                 end
-                local opacity=block("Frame",alpha,UDim2.fromScale(1,1),nil,initial,5)
                 c.Alpha=1
-                function c:OnAlpha(fn) c.AlphaCallback=fn return c end
+                function c:OnAlpha(fn) self.AlphaCallback=fn; return self end
                 function c:SetAlpha(v,silent)
                     self.Alpha=math.clamp(v,0,1)
-                    opacity.Size=UDim2.fromScale(self.Alpha,1)
-                    if self.AlphaCallback and not silent then
-                        local ok,err=pcall(self.AlphaCallback,self.Alpha)
-                        if not ok then
-                            bounded(state.errors,tostring(err))
-                            error(err,0)
-                        end
-                    end
+                    if self.AlphaCallback and not silent then safe(self.AlphaCallback,self.Alpha) end
                 end
-                handle(alpha,function() return function(p)
-                    c:SetAlpha((p.X-alpha.AbsolutePosition.X)/math.max(1,alpha.AbsoluteSize.X))
-                end end)
-                local editing=false
-                local function draw(v)
-                    resetColor.Text=lang=="ru" and "Сброс" or "Reset"
-                    if not editing then
-                        local nh,ns,nv=v:ToHSV()
-                        if ns>0 then H=nh end
-                        if nv>0 then S=ns end
-                        V=nv
-                    end
-                    before.BackgroundColor3=previous
-                    opacity.BackgroundColor3=v
-                    for i,n in ipairs({H*360,S*100,V*100}) do hsv[i].Text=tostring(math.floor(n+.5)) end
-                    gradient.Color=ColorSequence.new(white,Color3.fromHSV(H,1,1))
-                    cursor.Position=UDim2.fromScale(S,1-V)
-                    tick.Position=UDim2.fromScale(H,.5)
-                    btn.BackgroundColor3=v
-                    btn.TextColor3=foreground(v)
-                    hex.Text="#"..v:ToHex():upper()
-                    for i,n in ipairs({v.R,v.G,v.B}) do values[i].Text=tostring(math.floor(n*255+.5)) end
-                end
-                local function plane(obj,isHue)
-                    handle(obj,function()
-                        return function(p)
-                            local point,size=p-Vector3.new(obj.AbsolutePosition.X,obj.AbsolutePosition.Y,0),obj.AbsoluteSize
-                            local u=math.clamp(point.X/math.max(1,size.X),0,1)
-                            if isHue then H=u else S=u V=1-math.clamp(point.Y/math.max(1,size.Y),0,1) end
-                            editing=true
-                            local color=Color3.fromHSV(H,S,V)
-                            if color==c:Get() then draw(color) else c:Set(color) end
-                            editing=false
-                        end
-                    end)
-                end
-                plane(hue,true)
-                plane(shade,false)
-                return bind(c,initial,draw,callback,function(v) assert(typeof(v)=="Color3") return v end)
+                return bind(c,initial,function(v) btn.BackgroundColor3=v end,callback,function(v)
+                    assert(typeof(v)=="Color3") return v
+                end)
             end
 
             function s:Button(label,callback,options)
