@@ -1,9 +1,3 @@
-# 0.6.19 preview
-
-- Added active toolbar states, softer tab outlines and a refined config manager.
-- Added animated section collapse, snap thresholds and a Lucide settings glyph.
-- Added notification previews and volume controls to settings.
-
 # 0.6.18 preview
 
 - Highlight selected section favorites with a white button.
