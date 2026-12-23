@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.44
+
+- Added spacing around preview panels and scrollbars.
+- Refined the local health bar illustration.
+
 ## 0.6.43
 
 - Restored visible background gradients without multiplying dark colors.

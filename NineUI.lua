@@ -1,12 +1,12 @@
--- NineUI 0.6.43 | Client ModuleScript
+-- NineUI 0.6.44 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.43",
-    ReleaseNotes="0.6.43\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.44",
+    ReleaseNotes="0.6.44\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -1090,10 +1090,10 @@ function UI.CreateWindow(opts)
         local inset=paneWidth>0 and paneWidth+12 or 0
         previewWidth=(active and active.Preview and not state.homeVisible and a>=680)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
-        local rightInset=previewWidth>0 and previewWidth+10 or 0
+        local rightInset=previewWidth>0 and previewWidth+16 or 0
         tabPreviewHost.Visible=previewWidth>0 and not collapsed
         local previewTop=44+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or 59)+14
-        tabPreviewHost.Position=rect(1,-24-previewWidth,0,previewTop)
+        tabPreviewHost.Position=rect(1,-12-previewWidth,0,previewTop)
         tabPreviewHost.Size=px(previewWidth,math.min(340,math.max(1,b-previewTop-54)))
         tabPreviewHost.ZIndex=3
         for _,child in ipairs(tabPreviewHost:GetChildren()) do
@@ -1109,21 +1109,21 @@ function UI.CreateWindow(opts)
         local left=sidebarWidth>0 and sidebarWidth+10 or 0
         if hideTabs then
             content.Position=px(0,5)
-            content.Size=rect(1,0,1,-51)
+            content.Size=rect(1,previewWidth>0 and -8 or 0,1,-51)
             scrollRail.Position=rect(1,-8,0,5)
             scrollRail.Size=rect(0,8,1,-51)
         elseif tabPosition=="Left" then
             tabs.Position=px(0,0)
             tabs.Size=rect(0,sidebarWidth,1,0)
             content.Position=px(left,0)
-            content.Size=rect(1,-left,1,-46)
+            content.Size=rect(1,-left-(previewWidth>0 and 8 or 0),1,-46)
             scrollRail.Position=rect(1,-8,0,0)
             scrollRail.Size=rect(0,8,1,-46)
         else
             tabs.Position=px(0,0)
             tabs.Size=rect(1,0,0,39)
             content.Position=px(0,59)
-            content.Size=rect(1,0,1,-105)
+            content.Size=rect(1,previewWidth>0 and -8 or 0,1,-105)
             scrollRail.Position=rect(1,-8,0,59)
             scrollRail.Size=rect(0,8,1,-105)
         end
@@ -5418,7 +5418,8 @@ function UI.CreateMannequinPreview(parent)
     }
     for i=1,#pairsOfParts do bones[i]=frame(stage) end
     local tracer=frame(stage)
-    local health=frame(stage,rgb(65,205,125))
+    local healthBack=frame(stage,rgb(12,14,16))
+    local health=frame(stage,rgb(0,255,0))
     local name=label(stage,"Sample")
     local distance=label(stage,"24 m")
     local healthText=label(stage,"100 HP")
@@ -5507,12 +5508,18 @@ function UI.CreateMannequinPreview(parent)
         place(distance,left-20,bottom+1,right-left+40,20)
         health.Visible=opts.Health==true
         local hw=math.clamp(opts.HealthWidth or 3,1,8)
-        local hl=math.clamp(opts.HealthLength or 40,10,180)
+        local hl=math.clamp(opts.HealthLength or 20,10,20)
+        local hx,hy,barW,barH
         if opts.HealthOrientation=="Horizontal" then
-            place(health,cx-hl/2+(opts.HealthX or 0),bottom+5+(opts.HealthY or 0),hl,hw)
+            hx=cx-hl/2+(opts.HealthX or 0); hy=bottom+(opts.HealthY or 0)
+            barW,barH=hl,hw
         else
-            place(health,left-5-hw+(opts.HealthX or 0),cy-hl/2+(opts.HealthY or 0),hw,hl)
+            hx=left+(opts.HealthX or 0); hy=bottom+(opts.HealthY or 0)-hl
+            barW,barH=hw,hl
         end
+        healthBack.Visible=health.Visible
+        place(healthBack,hx-.75,hy-.75,barW+1.5,barH+1.5)
+        place(health,hx,hy,barW,barH)
         healthText.Visible=opts.Health==true and opts.HealthText==true
         healthText.Text=opts.HealthFormat=="PERCENT" and "100%" or (opts.HealthFormat=="HP/MAX" and "100/100" or "100 HP")
         local hpPos,hpSize=health.Position,health.Size
