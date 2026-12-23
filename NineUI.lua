@@ -1,12 +1,12 @@
--- NineUI 0.6.8 | Client ModuleScript
+-- NineUI 0.6.9 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.8",
-    ReleaseNotes="• Added saved themes, surface colors and opacity controls.\n• Added flexible section spans, pinning and left-side tabs.\n• Added built-in icons and adjustable layout density."
+    Version="0.6.9",
+    ReleaseNotes="• Balanced automatic section placement and inset section outlines.\n• Added draggable section resizing and an animated scrollbar.\n• Linked component outlines to the configurable window border."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -223,13 +223,18 @@ function UI.CreateWindow(opts)
     local function surfaceTextColor(index)
         return textOverride or foreground(palette[index])
     end
+    local border
     local surfaces={}
+    local componentBorders=setmetatable({},{__mode="k"})
     local function remember(obj,color)
         for i,col in ipairs({base,panel,field}) do
             if color==col then
                 surfaces[obj]=i
                 obj.BackgroundColor3=palette[i]
                 obj.BackgroundTransparency=1-surfaceOpacity[i]
+                local stroke=make("UIStroke",obj,{Color=border.Color,Thickness=border.Thickness,
+                    Transparency=.55,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+                componentBorders[stroke]=true
                 break
             end
         end
@@ -256,8 +261,9 @@ function UI.CreateWindow(opts)
         {Name=guiName,ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
     local root=block("Frame",gui,UDim2.fromScale(1,1))
     gui.DisplayOrder=20
-    local win=block("Frame",root,px(640,420),nil,base,12)
-    local border=make("UIStroke",win,{Color=opts.BorderColor or rgb(126,132,156),Thickness=opts.BorderWidth or 2})
+    local win=createBlock("Frame",root,px(640,420),nil,base,12)
+    border=make("UIStroke",win,{Color=opts.BorderColor or rgb(126,132,156),Thickness=opts.BorderWidth or 2})
+    surfaces[win]=1
     win.Visible=opts.DeferOpen~=true
     local api={Gui=gui,Version=UI.Version}
     if id then instances[id]=api end
@@ -272,7 +278,7 @@ function UI.CreateWindow(opts)
     mark.Visible=false
     mark.ZIndex=6
     local pages,sections,controls,connections={},{},{},{}
-    local active,drag,pointer,dead
+    local active,drag,pointer,dead,finishPointer
     local state={undo={},redo={},hooks={},logs={},errors={},changes={},recent={},saved={},started=os.clock(),style="Modern",performance="Balanced",geometry={},customThemes={},themeTransitions=opts.ThemeTransitions==true}
     state.speed=math.clamp(opts.AnimationSpeed or 1,.5,2)
     local activeAnimations={}
@@ -292,6 +298,10 @@ function UI.CreateWindow(opts)
         if width then
             border.Thickness=math.clamp(width,0,5)
             state.geometry.border=nil
+        end
+        for stroke in pairs(componentBorders) do
+            if stroke.Parent then stroke.Color=border.Color; stroke.Thickness=border.Thickness
+            else componentBorders[stroke]=nil end
         end
     end
     local function bounded(t,v)
@@ -373,7 +383,24 @@ function UI.CreateWindow(opts)
     lensHandle.Rotation=45
     local content=scroll(body,rect(1,0,1,-92),px(0,46))
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
-    content.VerticalScrollBarPosition=Enum.VerticalScrollBarPosition.Right
+    content.ScrollBarThickness=0
+    local scrollRail=block("Frame",body,rect(0,12,1,-92),rect(1,-12,0,46))
+    local scrollHandle=block("Frame",scrollRail,px(12,30))
+    local scrollThumb=block("Frame",scrollHandle,rect(0,5,1,0),rect(.5,0,0,0),muted,4)
+    scrollThumb.AnchorPoint=Vector2.new(.5,0)
+    local function updateScrollbar()
+        local view=math.max(1,content.AbsoluteSize.Y/scale)
+        local total=math.max(view,content.CanvasSize.Y.Offset)
+        local range=total-view
+        scrollRail.Visible=range>1
+        local thumb=math.clamp(view*view/total,math.min(24,view),view)
+        local fraction=range>0 and math.clamp(content.CanvasPosition.Y/range,0,1) or 0
+        scrollHandle.Size=px(12,thumb)
+        scrollHandle.Position=px(0,(view-thumb)*fraction)
+    end
+    content:GetPropertyChangedSignal("CanvasPosition"):Connect(updateScrollbar)
+    content:GetPropertyChangedSignal("CanvasSize"):Connect(updateScrollbar)
+    content:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScrollbar)
     local cols={}
     local count=1
     local layoutQueued=false
@@ -397,7 +424,8 @@ function UI.CreateWindow(opts)
         end)
         local ordinal=0
         local pinnedBand=true
-        for _,entry in ipairs(ordered) do
+        for index=1,#ordered do
+            local entry=ordered[index]
             local section=entry.section
             if pinnedBand and not section.Pinned then
                 local bottom=0
@@ -406,10 +434,38 @@ function UI.CreateWindow(opts)
                 pinnedBand=false
                 ordinal=0
             end
+            -- Fill an empty column before placing a wide card, when order is automatic.
+            if count>1 and (section.FullWidth or (section.Span or 1)>1) and not section.Column then
+                local occupied,emptyColumn=false,false
+                for i=1,count do
+                    if heights[i]>0 then occupied=true else emptyColumn=true end
+                end
+                if occupied and emptyColumn then
+                    for j=index+1,#ordered do
+                        local candidate=ordered[j].section
+                        if (candidate.Pinned==true)~=(section.Pinned==true) then break end
+                        if not candidate.Column and not candidate.FullWidth and (candidate.Span or 1)==1 then
+                            entry=table.remove(ordered,j)
+                            table.insert(ordered,index,entry)
+                            section=entry.section
+                            break
+                        end
+                    end
+                end
+            end
             local span=section.FullWidth and count or math.min(count,section.Span or 1)
             local column
             ordinal=ordinal+1
-            column=math.clamp(section.Column or ((ordinal-1)%count+1),1,count-span+1)
+            if section.Column then
+                column=math.clamp(section.Column,1,count-span+1)
+            else
+                local best=math.huge
+                for candidate=1,count-span+1 do
+                    local level=0
+                    for i=candidate,candidate+span-1 do level=math.max(level,heights[i]) end
+                    if level<best then best=level; column=candidate end
+                end
+            end
             local top=0
             for i=column,column+span-1 do top=math.max(top,heights[i]) end
             local baseWidth=columnWidth*span+gap*(span-1)
@@ -424,14 +480,19 @@ function UI.CreateWindow(opts)
                 card.Size=UDim2.fromOffset(cardWidth,minHeight)
                 section.LayoutWriting=false
             end
-            card.Position=UDim2.fromOffset((column-1)*(columnWidth+gap),top)
+            card.Position=UDim2.fromOffset(4+(column-1)*(columnWidth+gap),top+4)
             section.LayoutColumn=column
             local cardHeight=math.max(minHeight,card.AbsoluteSize.Y/scale)
+            if section.ResizeGrip then
+                section.ResizeGrip.Position=px(card.Position.X.Offset+cardWidth-17,top+4+cardHeight-17)
+                section.ResizeGrip.Visible=not state.lock
+            end
             for i=column,column+span-1 do heights[i]=top+cardHeight+gap end
         end
         local height=0
         for i=1,count do height=math.max(height,heights[i]) end
-        content.CanvasSize=px(0,height+4)
+        content.CanvasSize=px(0,height+8)
+        updateScrollbar()
         for i,col in ipairs(cols) do
             col.Visible=i<=count
             col.Size=px(columnWidth,math.max(height,content.AbsoluteSize.Y/scale))
@@ -526,6 +587,7 @@ function UI.CreateWindow(opts)
                 found=found or show
             end
             s.Frame.Visible=found and not s.Moving
+            if s.ResizeGrip then s.ResizeGrip.Visible=found and not s.Moving and not state.lock end
             if found then
                 n=n+1
                 s.Header.Text=(s.Closed and not global and "    +  " or "    ")..
@@ -566,12 +628,16 @@ function UI.CreateWindow(opts)
             tabs.Position=px(0,0)
             tabs.Size=rect(0,sidebarWidth,1,0)
             content.Position=px(left,0)
-            content.Size=rect(1,-left,1,-46)
+            content.Size=rect(1,-left-16,1,-46)
+            scrollRail.Position=rect(1,-12,0,0)
+            scrollRail.Size=rect(0,12,1,-46)
         else
             tabs.Position=px(0,0)
             tabs.Size=rect(1,0,0,31)
             content.Position=px(0,46)
-            content.Size=rect(1,0,1,-92)
+            content.Size=rect(1,-16,1,-92)
+            scrollRail.Position=rect(1,-12,0,46)
+            scrollRail.Size=rect(0,12,1,-92)
         end
         toolbar.Position=rect(0,left,1,-42)
         toolbar.Size=rect(1,-left,0,42)
@@ -605,16 +671,27 @@ function UI.CreateWindow(opts)
     local function listen(signal,fn)
         table.insert(connections,signal:Connect(fn))
     end
-    local function handle(obj,start)
+    local function handle(obj,start,finish)
         obj.Active=true
         obj.InputBegan:Connect(function(e)
             if pointer or (e.UserInputType~=Enum.UserInputType.MouseButton1 and
                 e.UserInputType~=Enum.UserInputType.Touch) then return end
             pointer=e
+            finishPointer=finish
             drag=start(e.Position)
             drag(e.Position)
         end)
     end
+    handle(scrollHandle,function(p)
+        animate(scrollThumb,.12,{Size=rect(0,9,1,0)})
+        local initial=content.CanvasPosition.Y
+        local view=math.max(1,content.AbsoluteSize.Y/scale)
+        local range=math.max(0,content.CanvasSize.Y.Offset-view)
+        local travel=math.max(1,view-scrollHandle.Size.Y.Offset)
+        return function(q)
+            content.CanvasPosition=Vector2.new(0,math.clamp(initial+(q.Y-p.Y)/scale*range/travel,0,range))
+        end
+    end,function() animate(scrollThumb,.16,{Size=rect(0,5,1,0)}) end)
     handle(bar,function(p)
         local left,top=x or 0,y or 0
         return function(t)
@@ -668,7 +745,10 @@ function UI.CreateWindow(opts)
     end)
     local function release(commit)
         local drop=state.drop
+        local finish=finishPointer
+        finishPointer=nil
         state.drop,pointer,drag=nil,nil,nil
+        if finish then finish() end
         if drop then drop(commit==true and not dead) end
     end
     -- Keep model order unchanged throughout the gesture. Only a drop commits it.
@@ -1396,7 +1476,7 @@ function UI.CreateWindow(opts)
         state.filter=predicate
         refresh()
     end
-    function api:LockLayout(v) state.lock=v end
+    function api:LockLayout(v) state.lock=v; refresh() end
     function api:SetStyle(name)
         local spec=assert(({Modern={8,13,5},Classic={1,13,4},Minimal={4,13,3},Compact={4,12,1},Soft={12,14,9}})[name])
         state.style=name
@@ -1877,7 +1957,12 @@ function UI.CreateWindow(opts)
         for _,s in ipairs(sections) do s.Header.TextSize=state.titleSize or 16 end
         if spec.stripe then stripe.Size=rect(1,-30,0,spec.stripe) end
         if spec.opacity then win.BackgroundTransparency=1-spec.opacity end
-        if spec.border then win:FindFirstChildOfClass("UIStroke").Thickness=spec.border end
+        if spec.border then
+            border.Thickness=spec.border
+            for stroke in pairs(componentBorders) do
+                if stroke.Parent then stroke.Thickness=spec.border else componentBorders[stroke]=nil end
+            end
+        end
     end
     function api:SetWatermarkStyle(spec)
         if spec.offset then mark.Position=spec.offset end
@@ -2253,13 +2338,41 @@ function UI.CreateWindow(opts)
             local shapeCorner=f:FindFirstChildOfClass("UICorner")
             if shapeCorner and options.Shape then shapeCorner:SetAttribute("NineUISectionShape",radius) end
             f.LayoutOrder=2*#sections
-            s.Outline=make("UIStroke",f,{Color=rgb(90,95,115),Thickness=1,Transparency=.28})
+            s.Outline=f:FindFirstChildOfClass("UIStroke") or make("UIStroke",f,{Color=border.Color,Thickness=border.Thickness})
+            s.Outline.Transparency=.55
             f.MouseEnter:Connect(function() animate(s.Outline,.15,{Transparency=0}) end)
-            f.MouseLeave:Connect(function() animate(s.Outline,.16,{Transparency=.28}) end)
+            f.MouseLeave:Connect(function() animate(s.Outline,.16,{Transparency=.55}) end)
+            local resize=block("Frame",content,px(17,17),nil)
+            resize.ZIndex=4
+            s.ResizeGrip=resize
+            for i=0,1 do
+                local line=block("Frame",resize,px(7+i*4,2),px(7-i*4,11),muted,1)
+                line.Rotation=-45
+            end
+            handle(resize,function(p)
+                if state.lock then return function() end end
+                local initialWidth=f.Size.X.Offset
+                local initialHeight=math.max(s.MinHeight,f.AbsoluteSize.Y/scale)
+                local gap=state.geometry.gap or 10
+                local columnWidth=math.max(1,(content.AbsoluteSize.X/scale-8-gap*(count-1))/count)
+                return function(q)
+                    local dx,dy=(q.X-p.X)/scale,(q.Y-p.Y)/scale
+                    if math.abs(dx)>4 then
+                        local wanted=math.max(columnWidth*.35,initialWidth+dx)
+                        local span=math.clamp(math.floor((wanted+gap)/(columnWidth+gap)+.5),1,count)
+                        local baseWidth=columnWidth*span+gap*(span-1)
+                        s.FullWidth=false
+                        s.Span=span
+                        s.WidthFactor=math.clamp(wanted/baseWidth,.35,1)
+                    end
+                    if math.abs(dy)>4 then s.MinHeight=math.clamp(initialHeight+dy,0,2000) end
+                    requestSectionLayout()
+                end
+            end)
             f.AutomaticSize=Enum.AutomaticSize.Y
             s.Stack=stack(f,false,state.geometry.gap or (compact and 3 or 9))
             make("UIPadding",f,{PaddingLeft=UDim.new(0,9),PaddingRight=UDim.new(0,9),
-                PaddingBottom=UDim.new(0,9),PaddingTop=UDim.new(0,5)})
+                PaddingBottom=UDim.new(0,16),PaddingTop=UDim.new(0,5)})
             s.Header=caption(f,title,rect(1,0,0,30),nil,nil,function()
                 if not stars and search.Text=="" then s.Closed=not s.Closed refresh() end
             end)
@@ -2408,11 +2521,12 @@ function UI.CreateWindow(opts)
                 local knob=block("Frame",track,px(14,14),nil,accent,7)
                 knob.AnchorPoint=Vector2.new(.5,.5)
                 handle(hit,function()
+                    animate(knob,.12,{Size=px(18,18)})
                     return function(p)
                         local t=math.clamp((p.X-hit.AbsolutePosition.X)/math.max(1,hit.AbsoluteSize.X),0,1)
                         c:Set(lo+t*(hi-lo))
                     end
-                end)
+                end,function() animate(knob,.15,{Size=px(14,14)}) end)
                 return bind(c,initial,function(v)
                     number.Text=tostring(v)
                     local fraction=(v-lo)/(hi-lo)

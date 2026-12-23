@@ -1,4 +1,4 @@
-# NineUI 0.6.8 · preview
+# NineUI 0.6.9 · preview
 
 `UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 
@@ -86,6 +86,8 @@ K toggles visibility. The search and favorites buttons sit in a separate bottom 
 - CreateWindow accepts Parent, ID, Title, Width, Height, Key, Accent, Columns, Compact, Animations, Theme, Language, Translations, Snap, Store, and Fetch. Labels use stable English keys. Supply Russian translations through Translations. Missing translations fall back to the key.
 - Tab(name, builder) returns a tab with Select(), Build(), and Section(name). The lazy builder receives the tab. The first tab is created immediately. Search, favorites, and export can build all tabs.
 - Create a section with `tab:Section("Title", {Width="Full", Shape="Round"})` to span the content width. Width also accepts Column, while Shape accepts Square, Soft, or Round. Use `Span=2` for two columns and `MinHeight=120` for a minimum height. Sections share one scroll area and may appear anywhere in the layout. `section:SetLayout(options)` updates these properties, and `section:Pin(true)` places a section before unpinned sections.
+- Drag the lower-right section grip to adjust its width and minimum height. Automatic placement fills available columns and balances their heights. Lock layout to disable dragging and resizing. The scrollbar thumb and slider handles expand while held.
+- The window border color and width also apply to component outlines. Change them with `SetBorder(color, width)` or the appearance settings.
 - Section supports Toggle, Checkbox, Slider, RangeSlider, NumberInput, Dropdown, MultiDropdown, Segmented, RadioGroup, SubTabs, Input, TextArea, ColorPicker, Keybind, Button, ConfirmButton, ButtonGroup, DualToggle, InlineColorPicker, and InlineKeybind. Pass a {min,max} table for ranges, string arrays for choices, and an array of selected strings for multiple selection. Use :DependsOn(control,expected) for conditional controls. Multiple conditions are combined with AND.
 - Label, Paragraph, CodeBox, ProgressBar, Graph, List, Table, Image, Avatar, Spinner, Separator, Status, Badge, and Breadcrumbs display data. Table spaces its rows. SubTabs and RadioGroup use Segmented. Use DependsOn for conditional content. Custom(label,height,builder) passes a container and control to the builder. A function returned by the builder runs on unload.
 - Dropdown and MultiDropdown support SetOptions(options, silent) to replace available choices. Keybind accepts nil or "None" for an unbound key and rejects conflicts when assigning keys. Existing configs with duplicate keys still load and report a warning. Press Backspace while assigning a key to clear it. Pass {Hold=true} as the fourth argument to receive (pressed,key) on press and release.

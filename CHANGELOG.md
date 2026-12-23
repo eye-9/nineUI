@@ -1,3 +1,9 @@
+# 0.6.9 preview
+
+- Balanced automatic section placement and inset section outlines.
+- Added draggable section resizing and animated scroll and slider handles.
+- Linked component outlines to the configurable window border.
+
 # 0.6.8 preview
 
 - Added customizable and shareable saved themes, surface opacity, and theme transitions.
