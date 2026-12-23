@@ -1,9 +1,34 @@
-# NineUI 0.6.25 · preview
+# NineUI 0.6.26 · preview
 
 ## Interface showcase
 
 Run `Showcase.client.lua` in a Roblox client environment to explore the
 components interactively.
+
+## Optional landing page
+
+Configure a landing page before starting the window. It opens first and can
+be reopened by clicking the window title. Normal tabs remain available.
+
+```lua
+local window = UI.CreateWindow({Title = "My menu", DeferOpen = true})
+window:ConfigureHome({
+    Title = "My menu",
+    Subtitle = "A customizable interface",
+    Description = "A short description of this project.",
+    Creator = "Your name",
+    Version = "1.0",
+    OpenTab = "Main",
+    ActionText = "Open Main",
+})
+window:Tab("Main"):Section("General"):Toggle("Enabled", false)
+window:Start()
+```
+
+Set `OpenOnStart = false` to keep the current tab on startup. Use
+`window:ShowHome()` to reopen the page and `window:HideHome()` to hide it.
+An optional `OnAction` callback overrides the OpenTab action. Title hover
+respects the global animations setting. The page is opt-in.
 
 ## Standard buttons
 

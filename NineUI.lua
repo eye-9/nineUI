@@ -1,12 +1,12 @@
--- NineUI 0.6.25 | Client ModuleScript
+-- NineUI 0.6.26 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.25",
-    ReleaseNotes="0.6.25\nAdded clear subsection disclosure indicators and compact bounded steppers.\nUpdated Settings column and notification limit controls.\n\n0.6.24\nAdded nested and floating sections, standard buttons and new controls.\n\n0.6.23\nWrapped section labels and adjusted scroll spacing."
+    Version="0.6.26",
+    ReleaseNotes="0.6.26\nAdded optional landing pages with clickable titles and hover feedback.\n\n0.6.25\nImproved subsection disclosure and compact bounded steppers.\n\n0.6.24\nAdded nested and floating sections, standard buttons and new controls."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -443,7 +443,8 @@ function UI.CreateWindow(opts)
         end
     end
     updateChrome()
-    local bar=caption(win,opts.Title or "NineUI",rect(1,-196,0,44),px(16,0))
+    local bar=caption(win,opts.Title or "NineUI",rect(1,-196,0,44),px(16,0),nil,function() end)
+    bar.TextXAlignment=Enum.TextXAlignment.Left
     bar.TextSize=23
     bar.Font=Enum.Font.GothamBold
     bar.Active=not opts.FixedWindow
@@ -485,6 +486,17 @@ function UI.CreateWindow(opts)
         return label
     end
     if opts.TitleNeon~=false then api:StyleNeonText(bar) end
+    local titleDragged=false
+    bar.InputBegan:Connect(function() titleDragged=false end)
+    bar.Activated:Connect(function()
+        if state.homeOptions and not titleDragged then api:ShowHome() end
+    end)
+    bar.MouseEnter:Connect(function()
+        if state.homeOptions then animate(bar,.12,{TextSize=25}) end
+    end)
+    bar.MouseLeave:Connect(function()
+        if state.homeOptions then animate(bar,.12,{TextSize=23}) end
+    end)
     local body=block("Frame",win,rect(1,-24,1,-54),px(12,44))
     local sidePane=block("Frame",win,px(0,0),px(12,100),panel,10)
     sidePane.Visible=false
@@ -519,6 +531,7 @@ function UI.CreateWindow(opts)
     search.ClipsDescendants=true
     local function setSearchOpen(open)
         if hideToolbar then return end
+        if open and state.homeVisible then api:HideHome() end
         if searchTween then searchTween:Cancel(); searchTween=nil end
         searchOpen=open
         if state.searchButton and state.searchIcon then
@@ -565,7 +578,7 @@ function UI.CreateWindow(opts)
         local view=math.max(1,content.AbsoluteSize.Y/scale)
         local total=math.max(view,content.CanvasSize.Y.Offset)
         local range=total-view
-        scrollRail.Visible=range>1
+        scrollRail.Visible=range>1 and not state.homeVisible
         local thumb=math.clamp(view*view/total,math.min(24,view),view)
         local fraction=range>0 and math.clamp(content.CanvasPosition.Y/range,0,1) or 0
         scrollHandle.Size=px(12,thumb)
@@ -760,7 +773,7 @@ function UI.CreateWindow(opts)
             UI.SetIconColor(entry.Icon,selected and rgb(20,22,25) or surfaceTextColor(2))
         end
         for _,p in ipairs(pages) do
-            local selected=p==active and not global
+            local selected=p==active and not global and not state.homeVisible
             p.Button.BackgroundColor3=selected and accent or palette[2]
             p.Button.TextColor3=selected and foreground(accent) or surfaceTextColor(2)
             if p.Icon then
@@ -827,6 +840,7 @@ function UI.CreateWindow(opts)
         end)
     end
     favorite=caption(toolbar,"",px(34,31),px(4,5),panel,function()
+        if state.homeVisible then api:HideHome() end
         api:BuildAll()
         stars=not stars
         refresh()
@@ -1005,6 +1019,7 @@ function UI.CreateWindow(opts)
     if not opts.FixedWindow then handle(bar,function(p)
         local left,top=x or 0,y or 0
         return function(t)
+            if math.abs(t.X-p.X)+math.abs(t.Y-p.Y)>5 then titleDragged=true end
             x,y=left+(t.X-p.X)/scale,top+(t.Y-p.Y)/scale
             if opts.Snap~=false then
                 local edge=(root.AbsoluteSize-win.AbsoluteSize)/scale
@@ -2169,6 +2184,87 @@ function UI.CreateWindow(opts)
         return list
     end
 
+    -- Optional project landing page. It lives inside the window, outside the tab list.
+    function api:ConfigureHome(options)
+        assert(type(options)=="table","Expected home options")
+        state.homeOptions=options
+        bar.Size=px(math.min(280,math.max(100,#tostring(opts.Title or "NineUI")*15+14)),44)
+        if not state.homeIndicator then
+            state.homeIndicator=block("TextLabel",bar,px(16,28),rect(1,-16,.5,-14))
+            state.homeIndicator.BackgroundTransparency=1
+            state.homeIndicator.Text="v"
+            state.homeIndicator.TextSize=12
+            state.homeIndicator.TextColor3=muted
+        end
+        if state.homeFrame then state.homeFrame:Destroy(); state.homeFrame=nil end
+        return self
+    end
+    function api:HideHome()
+        if not state.homeVisible then return end
+        state.homeVisible=false
+        if state.homeFrame then state.homeFrame.Visible=false end
+        content.Visible=true
+        updateScrollbar()
+    end
+    function api:ShowHome()
+        local o=state.homeOptions
+        if not o or dead then return false end
+        if not state.homeFrame then
+            local home=scroll(body,content.Size,content.Position)
+            state.homeFrame=home
+            home.ZIndex=10
+            home.ScrollBarThickness=4
+            local hero=block("Frame",home,rect(1,-12,0,205),px(0,0),palette[2],10)
+            make("UIStroke",hero,{Color=border.Color,Transparency=.55})
+            local function homeText(parent,value,size,pos,font,textSize)
+                local label=createCaption(parent,tostring(value or ""),size,pos)
+                label.BackgroundTransparency=1
+                label.TextColor3=surfaceTextColor(2)
+                label.TextXAlignment=Enum.TextXAlignment.Left
+                label.Font=font or Enum.Font.GothamMedium
+                label.TextSize=textSize or 14
+                label.ZIndex=11
+                return label
+            end
+            local eyebrow=homeText(hero,lang=="ru" and "ДОБРО ПОЖАЛОВАТЬ" or "WELCOME",
+                rect(1,-40,0,22),px(20,14),Enum.Font.GothamBold,12)
+            eyebrow.TextColor3=accent
+            local heading=homeText(hero,o.Title or opts.Title or "NineUI",rect(1,-40,0,45),px(20,38),Enum.Font.GothamBold,30)
+            self:StyleNeonText(heading,true)
+            homeText(hero,o.Subtitle or "",rect(1,-40,0,27),px(20,85),Enum.Font.GothamMedium,16)
+            local description=homeText(hero,o.Description or "",rect(1,-40,0,65),px(20,119),nil,14)
+            description.TextWrapped=true
+            description.TextYAlignment=Enum.TextYAlignment.Top
+            local y=217
+            local details=block("Frame",home,rect(1,-12,0,130),px(0,y),palette[2],10)
+            make("UIStroke",details,{Color=border.Color,Transparency=.55})
+            homeText(details,lang=="ru" and "О скрипте" or "About this script",rect(1,-32,0,26),px(16,8),Enum.Font.GothamBold,16)
+            homeText(details,(lang=="ru" and "Автор  /  " or "Author  /  ")..tostring(o.Creator or "—"),rect(1,-32,0,23),px(16,37))
+            homeText(details,"Library  /  NineUI "..UI.Version,rect(1,-32,0,23),px(16,62))
+            homeText(details,(lang=="ru" and "Версия  /  " or "Version  /  ")..tostring(o.Version or "—"),rect(1,-32,0,23),px(16,87))
+            y=y+142
+            local guide=block("Frame",home,rect(1,-12,0,100),px(0,y),palette[2],10)
+            make("UIStroke",guide,{Color=border.Color,Transparency=.55})
+            homeText(guide,lang=="ru" and "Начало работы" or "Getting started",rect(1,-32,0,26),px(16,8),Enum.Font.GothamBold,16)
+            homeText(guide,o.Hint or (lang=="ru" and "Выбери вкладку выше." or "Select a tab above to explore."),rect(1,-32,0,23),px(16,34))
+            local action=caption(guide,o.ActionText or (lang=="ru" and "Открыть" or "Open"),
+                px(130,27),px(16,65),field,function()
+                    if o.OnAction then o.OnAction()
+                    elseif o.OpenTab then
+                        for _,page in ipairs(pages) do if page.Name==o.OpenTab then page:Select(); return end end
+                    elseif pages[1] then pages[1]:Select() end
+                end)
+            action.ZIndex=11
+            home.CanvasSize=px(0,y+112)
+        end
+        state.homeVisible=true
+        state.homeFrame.Visible=true
+        content.Visible=false
+        scrollRail.Visible=false
+        refresh()
+        return true
+    end
+
     -- Explicit startup barrier. A project can append yielding initializers.
     function api:Start(jobs)
         assert(not dead and not state.loading,"Window unavailable")
@@ -2244,6 +2340,7 @@ function UI.CreateWindow(opts)
             tween.Completed:Once(function() reveal:Destroy() end)
             tween:Play()
         end
+        if state.homeOptions and state.homeOptions.OpenOnStart~=false then self:ShowHome() end
         return true
     end
 
@@ -2962,6 +3059,7 @@ function UI.CreateWindow(opts)
             end
         end
         function page:Select()
+            api:HideHome()
             state.filter,state.localOnly,state.focus=nil,nil,nil
             local changedPage=page~=active
             if changedPage and state.tabFade then state.tabFade:Destroy(); state.tabFade=nil end

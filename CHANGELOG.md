@@ -1,3 +1,8 @@
+# 0.6.26 preview
+
+- Added optional landing pages opened from the window title.
+- Added title hover feedback and configurable project information.
+
 # 0.6.25 preview
 
 - Added disclosure indicators to nested sections.
