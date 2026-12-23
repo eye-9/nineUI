@@ -1,4 +1,4 @@
-# NineUI 0.6.33 · preview
+# NineUI 0.6.34 · preview
 
 ## Section layout
 
@@ -371,3 +371,5 @@ Unmount(id) returns true when an integration is removed and false if it is alrea
 ## Color picker
 
 Use `window:PickColor(initialColor, onChanged, {Title = "Color"})` for the shared picker. Changes apply immediately. Close it with the top-right button. An optional `Palette` accepts up to 14 Color3 values and `OnClose` runs on dismissal. Section ColorPicker controls use the same editor.
+
+Picker action icons are adapted from Lucide 0.468.0. Original SVGs and ISC license are in `assets/lucide`. Copy and paste use the internal color buffer, with system clipboard support when available.

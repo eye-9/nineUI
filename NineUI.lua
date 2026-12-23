@@ -1,12 +1,12 @@
--- NineUI 0.6.33 | Client ModuleScript
+-- NineUI 0.6.34 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.33",
-    ReleaseNotes="0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.34",
+    ReleaseNotes="0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -94,7 +94,8 @@ local brandRects={
     github={{14,0,4,1},{10,1,12,1},{8,2,16,1},{7,3,18,1},{5,4,22,1},{4,5,24,1},{3,6,26,1},{3,7,5,1},{10,7,12,1},{24,7,5,1},{2,8,5,2},{12,8,1,1},{19,8,1,1},{25,8,5,2},{1,10,6,2},{25,10,6,2},{0,12,7,1},{25,12,7,1},{0,13,6,6},{26,13,6,6},{0,19,7,2},{25,19,7,2},{1,21,7,1},{24,21,7,1},{1,22,9,1},{22,22,9,1},{2,23,3,1},{7,23,6,1},{19,23,11,1},{2,24,4,1},{7,24,5,1},{20,24,10,1},{3,25,3,1},{8,25,4,1},{20,25,9,1},{4,26,3,1},{20,26,8,1},{4,27,4,1},{20,27,7,1},{6,28,6,1},{20,28,6,1},{7,29,5,1},{20,29,5,1},{8,30,4,1},{20,30,4,1},{11,31,1,1},{20,31,1,1}},
     discord={{8,4,4,1},{20,4,4,1},{6,5,20,1},{4,6,24,2},{3,8,26,2},{2,10,28,2},{1,12,30,2},{1,14,8,1},{12,14,8,1},{23,14,8,1},{1,15,7,1},{13,15,6,5},{24,15,7,1},{0,16,8,3},{24,16,8,3},{0,19,9,1},{23,19,9,1},{0,20,32,4},{1,24,7,1},{10,24,12,1},{24,24,7,1},{2,25,8,1},{22,25,8,1},{4,26,5,1},{23,26,5,1},{6,27,3,1},{23,27,3,1}},
 }
-UI.Icons={"home","user","settings","search","star","info","folder","sliders","chart","eye","close","github","discord","config"}
+local colorClipboard=nil
+UI.Icons={"copy","clipboard-paste","rotate-ccw","home","user","settings","search","star","info","folder","sliders","chart","eye","close","github","discord","config"}
 function UI.CreateIcon(parent,name,color,size)
     assert(typeof(parent)=="Instance","Expected icon parent")
     assert(type(name)=="string","Expected icon name")
@@ -124,7 +125,31 @@ function UI.CreateIcon(parent,name,color,size)
         stroke:SetAttribute("NineUIIconStroke",true)
         return part
     end
-    if name=="home" then
+    local function roundedRect(x,y,w,h,r)
+        local part=make("Frame",icon,{Position=rect(x,0,y,0),Size=rect(w,0,h,0),BackgroundTransparency=1,BorderSizePixel=0})
+        make("UICorner",part,{CornerRadius=UDim.new(r,0)})
+        local stroke=make("UIStroke",part,{Color=color,Thickness=math.max(1,size*.08)})
+        stroke:SetAttribute("NineUIIconStroke",true)
+    end
+    -- Native UI adaptations of Lucide copy, clipboard-paste and rotate-ccw.
+    -- Source SVGs and ISC license are in assets/lucide.
+    if name=="copy" then
+        roundedRect(.34,.34,.53,.53,.16)
+        line(.17,.65,.17,.22); line(.17,.22,.22,.17); line(.22,.17,.65,.17)
+    elseif name=="clipboard-paste" then
+        roundedRect(.17,.17,.63,.70,.14)
+        roundedRect(.34,.08,.28,.18,.3)
+        line(.46,.57,.87,.57); line(.71,.41,.87,.57); line(.87,.57,.71,.73)
+    elseif name=="rotate-ccw" then
+        local lastX,lastY
+        for i=0,18 do
+            local angle=math.rad(210+i*15)
+            local x,y=.5+.33*math.cos(angle),.5+.33*math.sin(angle)
+            if lastX then line(lastX,lastY,x,y) end
+            lastX,lastY=x,y
+        end
+        line(.13,.18,.13,.42); line(.13,.42,.37,.42)
+    elseif name=="home" then
         line(.12,.47,.5,.13); line(.5,.13,.88,.47); line(.23,.41,.23,.84)
         line(.23,.84,.77,.84); line(.77,.84,.77,.41)
         line(.43,.84,.43,.61); line(.43,.61,.58,.61); line(.58,.61,.58,.84)
@@ -1710,14 +1735,14 @@ function UI.CreateWindow(opts)
     function api:PickColor(initial,onChanged,options)
         assert(typeof(initial)=="Color3","Expected Color3")
         options=options or {}
-        local box=popup(nil,350,330,options.OnClose,true)
+        local box=popup(nil,380,386,options.OnClose,true)
         state.modal=true
         local h,s,v=initial:ToHSV()
         local current=initial
         local title=createCaption(box,options.Title or (lang=="ru" and "Выбор цвета" or "Color picker"),px(220,32),px(14,8))
         title.Font=Enum.Font.GothamBold; title.TextSize=17
         local close=createCaption(box,"×",px(32,30),rect(1,-44,0,9),palette[3],closeFloat)
-        close.Font=Enum.Font.GothamBold; close.TextSize=27
+        close.Font=Enum.Font.GothamBold; close.TextSize=30
         local plane=block("Frame",box,rect(1,-28,0,122),px(14,48),Color3.fromHSV(h,1,1))
         make("UIGradient",plane,{Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromHSV(h,1,1))})
         local shade=block("Frame",plane,UDim2.fromScale(1,1),nil,Color3.new(0,0,0))
@@ -1756,17 +1781,57 @@ function UI.CreateWindow(opts)
             h,s,v=color:ToHSV()
             paint(true)
         end
+        local swWidth=(box.Size.X.Offset-28-6*8)/7
         for i,color in ipairs(colors) do
             local index=i
-            local sw=createCaption(box,"",rect(1/7,-5,0,25),rect((i-1)%7/7,14-(i-1)%7*4,0,203+math.floor((i-1)/7)*29),color,function()
+            local col,row=(i-1)%7,math.floor((i-1)/7)
+            local sw=createCaption(box,"",px(swWidth,25),px(14+col*(swWidth+8),203+row*32),color,function()
                 setColor(colors[index])
             end)
             sw.AutoButtonColor=false
             swatches[i]=make("UIStroke",sw,{Color=surfaceTextColor(2)})
         end
-        createCaption(box,lang=="ru" and "Сброс" or "Reset",rect(1,-28,0,30),px(14,269),palette[3],function()
-            setColor(initial)
+        local hexLabel=createCaption(box,"HEX",px(42,30),px(14,273))
+        hexLabel.TextColor3=surfaceTextColor(2)
+        local hex=block("TextBox",box,rect(1,-114,0,30),px(62,273),palette[3],5)
+        hex.ClearTextOnFocus=false
+        hex.Font=Enum.Font.Code; hex.TextSize=14; hex.TextColor3=surfaceTextColor(3)
+        hex.Text="#"..initial:ToHex():upper()
+        local preview=block("Frame",box,px(24,24),rect(1,-38,0,276),initial,4)
+        local oldPaint=paint
+        paint=function(notify)
+            oldPaint(notify)
+            hex.Text="#"..current:ToHex():upper()
+            preview.BackgroundColor3=current
+        end
+        hex.FocusLost:Connect(function()
+            local value=hex.Text:match("^#?(%x%x%x%x%x%x)$")
+            if value then setColor(Color3.fromHex(value))
+            else hex.Text="#"..current:ToHex():upper() end
         end)
+        local function action(label,icon,index,fn)
+            local width=(box.Size.X.Offset-28-12)/3
+            local btn=createCaption(box,"",px(width,34),px(14+(index-1)*(width+6),321),palette[3],fn)
+            local glyph=UI.CreateIcon(btn,icon,surfaceTextColor(3),16)
+            glyph.Position=px(7,9)
+            local text=createCaption(btn,label,rect(1,-27,1,0),px(27,0))
+            text.TextSize=11; text.TextColor3=surfaceTextColor(3)
+        end
+        action("Copy Color","copy",1,function()
+            colorClipboard=current
+            if type(setclipboard)=="function" then pcall(setclipboard,"#"..current:ToHex():upper()) end
+        end)
+        action("Paste Color","clipboard-paste",2,function()
+            local value
+            local reader=type(getclipboard)=="function" and getclipboard or nil
+            if reader then
+                local ok,text=pcall(reader)
+                if ok and type(text)=="string" then value=text:match("^#?(%x%x%x%x%x%x)$") end
+            end
+            if value then setColor(Color3.fromHex(value))
+            elseif colorClipboard then setColor(colorClipboard) end
+        end)
+        action("Reset","rotate-ccw",3,function() setColor(initial) end)
         local function planeInput(obj,isHue)
             handle(obj,function()
                 return function(point)
