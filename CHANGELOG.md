@@ -1,3 +1,9 @@
+# 0.6.17 preview
+
+- Updated the About title and subtitle and refined window buttons.
+- Corrected vector icon positioning and section header separators.
+- Adjusted section action spacing and resize grip alignment.
+
 # 0.6.16 preview
 
 - Balanced section margins and increased spacing below tabs.

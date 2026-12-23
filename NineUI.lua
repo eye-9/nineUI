@@ -1,12 +1,12 @@
--- NineUI 0.6.16 | Client ModuleScript
+-- NineUI 0.6.17 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.16",
-    ReleaseNotes="• Refined About and release notes layout.\n• Balanced section spacing and added section favorites.\n• Improved window preview and animation controls."
+    Version="0.6.17",
+    ReleaseNotes="Refined the About heading and window controls.\nCorrected icon alignment and section separators.\nAligned section resize handles to their borders."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -112,8 +112,8 @@ function UI.CreateIcon(parent,name,color,size)
     end
     local function line(x1,y1,x2,y2)
         local dx,dy=(x2-x1)*size,(y2-y1)*size
-        local part=fill(x1,y1,math.sqrt(dx*dx+dy*dy)/size,.09,true)
-        part.AnchorPoint=Vector2.new(0,.5)
+        local part=fill((x1+x2)/2,(y1+y2)/2,math.sqrt(dx*dx+dy*dy)/size,.09,true)
+        part.AnchorPoint=Vector2.new(.5,.5)
         part.Rotation=math.deg(math.atan2(dy,dx))
         return part
     end
@@ -133,13 +133,20 @@ function UI.CreateIcon(parent,name,color,size)
         line(.18,.84,.22,.68); line(.22,.68,.36,.56); line(.36,.56,.64,.56)
         line(.64,.56,.78,.68); line(.78,.68,.82,.84)
     elseif name=="settings" then
-        outline(.32,.32,.36,.36,true)
-        for i=0,7 do
-            local angle=i*math.pi/4
-            line(.5+math.cos(angle)*.29,.5+math.sin(angle)*.29,.5+math.cos(angle)*.43,.5+math.sin(angle)*.43)
+        outline(.34,.34,.32,.32,true)
+        local points={}
+        for tooth=0,7 do
+            for _,step in ipairs({{-.5,.34},{-.27,.44},{.27,.44},{.5,.34}}) do
+                local angle=(tooth+step[1])*math.pi/4
+                table.insert(points,{.5+math.cos(angle)*step[2],.5+math.sin(angle)*step[2]})
+            end
+        end
+        for i=1,#points do
+            local a,b=points[i],points[i%#points+1]
+            if math.abs(a[1]-b[1])+math.abs(a[2]-b[2])>.001 then line(a[1],a[2],b[1],b[2]) end
         end
     elseif name=="search" then
-        outline(.16,.12,.48,.48,true); line(.57,.56,.84,.84)
+        outline(.16,.16,.52,.52,true); line(.62,.62,.86,.86)
     elseif name=="star" then
         local points={{.5,.1},{.61,.38},{.91,.39},{.68,.58},{.76,.88},{.5,.71},{.24,.88},{.32,.58},{.09,.39},{.39,.38},{.5,.1}}
         for i=1,#points-1 do line(points[i][1],points[i][2],points[i+1][1],points[i+1][2]) end
@@ -520,7 +527,7 @@ function UI.CreateWindow(opts)
     end)
     searchButton.ZIndex=20
     search.ZIndex=20
-    local searchIcon=UI.CreateIcon(searchButton,"search",surfaceTextColor(2),22)
+    local searchIcon=UI.CreateIcon(searchButton,"search",surfaceTextColor(2),20)
     searchIcon.AnchorPoint=Vector2.new(.5,.5)
     searchIcon.Position=UDim2.fromScale(.5,.5)
     searchButton.Visible=not hideToolbar
@@ -665,7 +672,7 @@ function UI.CreateWindow(opts)
     content:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestSectionLayout)
     local empty=caption(body,"No matches",rect(1,0,0,36),px(8,50))
     empty.Visible=false
-    local favorite
+    local favorite,favoriteIcon
     local function fold(text)
         local result={}
         for _,n in utf8.codes(string.lower(text)) do
@@ -716,7 +723,7 @@ function UI.CreateWindow(opts)
         local q=fold(search.Text)
         local swapped=state.swap(q)
         local global=stars or q~="" or state.filter~=nil
-            favorite.TextColor3=stars and accent or surfaceTextColor(2)
+            UI.SetIconColor(favoriteIcon,stars and accent or surfaceTextColor(2))
         for _,entry in ipairs(toolbarButtons) do
             UI.SetIconColor(entry.Icon,surfaceTextColor(2))
         end
@@ -744,7 +751,7 @@ function UI.CreateWindow(opts)
             end
             s.Frame.Visible=found and not s.Moving
             if s.StarButton then
-                s.StarButton.TextColor3=s.Favorite and accent or muted
+                UI.SetIconColor(s.StarIcon,s.Favorite and accent or muted)
             end
             if s.ResizeGrip then s.ResizeGrip.Visible=found and not s.Moving and not state.lock end
             if s.GripButton then s.GripButton.Visible=not state.lock end
@@ -770,12 +777,14 @@ function UI.CreateWindow(opts)
             if not dead then refresh() end
         end)
     end
-    favorite=caption(toolbar,"★",px(34,31),px(4,5),panel,function()
+    favorite=caption(toolbar,"",px(34,31),px(4,5),panel,function()
         api:BuildAll()
         stars=not stars
         refresh()
     end)
-    favorite.TextSize=34
+    favoriteIcon=UI.CreateIcon(favorite,"star",surfaceTextColor(2),22)
+    favoriteIcon.AnchorPoint=Vector2.new(.5,.5)
+    favoriteIcon.Position=UDim2.fromScale(.5,.5)
     favorite.Visible=not hideToolbar
     favorite.ZIndex=20
     search:GetPropertyChangedSignal("Text"):Connect(function() if search.Text~="" then api:BuildAll() end schedule() end)
@@ -1239,9 +1248,10 @@ function UI.CreateWindow(opts)
         body.Visible,grip.Visible=not collapsed,not collapsed and not opts.FixedWindow
         layout()
     end)
+    minimize.TextSize=24; minimize.Font=Enum.Font.GothamBold
     minimize.Visible=not opts.FixedWindow
     local windowClose=caption(win,"×",px(34,28),rect(1,-42,0,8),panel,function() api:RequestUnload() end)
-    windowClose.TextSize=32
+    windowClose.TextSize=30
     windowClose.Font=Enum.Font.GothamBold
     local integrations,integrationOrder={},{}
     local function detachIntegration(entry)
@@ -1401,12 +1411,16 @@ function UI.CreateWindow(opts)
             label.TextColor3=surfaceTextColor(2)
             return label
         end
-        local heading=text(box,"9i Roblox Interface Library",px(math.max(80,width-280),42),
-            rect(.5,0,0,12),Enum.Font.GothamBold,width<520 and 16 or 24)
+        local heading=text(box,"Nine UI",px(math.max(80,width-280),32),
+            rect(.5,0,0,5),Enum.Font.GothamBold,width<520 and 18 or 25)
         heading.AnchorPoint=Vector2.new(.5,0)
         heading.TextXAlignment=Enum.TextXAlignment.Center
         heading.TextTruncate=Enum.TextTruncate.AtEnd
-        api:StyleNeonText(heading,true)
+        api:StyleNeonText(heading)
+        local subtitle=text(box,"Roblox Interface Library",px(math.max(80,width-280),20),
+            rect(.5,0,0,38),Enum.Font.GothamMedium,12)
+        subtitle.AnchorPoint=Vector2.new(.5,0)
+        subtitle.TextXAlignment=Enum.TextXAlignment.Center
         local version=text(box,UI.Version,px(68,30),rect(1,-132,0,18),Enum.Font.GothamBold,13)
         version.TextXAlignment=Enum.TextXAlignment.Center
         local close=createCaption(box,"×",px(34,30),rect(1,-46,0,16),palette[3],closeFloat)
@@ -1551,14 +1565,14 @@ function UI.CreateWindow(opts)
     function api:SetAccent(value)
         accent=value
         edgeHover(false)
-        if stars then favorite.TextColor3=accent end
+        if stars then UI.SetIconColor(favoriteIcon,accent) end
         if active and not stars and search.Text=="" then
             active.Button.BackgroundColor3=accent
             active.Button.TextColor3=foreground(accent)
         end
         for _,s in ipairs(sections) do s.Header.TextColor3=surfaceTextColor(2) s.Rail.BackgroundColor3=accent end
         for _,s in ipairs(sections) do
-            if s.StarButton and s.Favorite then s.StarButton.TextColor3=accent end
+            if s.StarIcon and s.Favorite then UI.SetIconColor(s.StarIcon,accent) end
         end
         for _,c in ipairs(controls) do
             if c.Tinted then c.Paint() end
@@ -2747,7 +2761,8 @@ function UI.CreateWindow(opts)
             resize.ZIndex=4
             s.ResizeGrip=resize
             for i=0,1 do
-                local line=block("Frame",resize,px(7+i*4,2),px(7-i*4,11),muted,1)
+                local line=block("Frame",resize,px(7+i*5,2),px(12-i*4,12-i*4),muted,1)
+                line.AnchorPoint=Vector2.new(.5,.5)
                 line.Rotation=-45
             end
             handle(resize,function(p)
@@ -2779,20 +2794,23 @@ function UI.CreateWindow(opts)
                 if not stars and search.Text=="" then s.Closed=not s.Closed refresh() end
             end)
             s.Header.TextXAlignment=Enum.TextXAlignment.Left
-            s.Header.Size=rect(1,hideToolbar and 0 or -66,0,38)
+            s.Header.Size=rect(1,hideToolbar and 0 or -62,0,38)
             s.Rail=block("Frame",s.Header,px(3,18),px(0,9),accent,2)
-            block("Frame",s.Header,rect(1,33,0,1),rect(0,0,1,-1),rgb(96,102,121)).BackgroundTransparency=.45
-            local starButton=caption(s.Header,"★",px(28,28),rect(1,3,0,0),field,function()
+            block("Frame",s.Header,rect(1,hideToolbar and 0 or 62,0,1),rect(0,0,1,-1),border.Color).BackgroundTransparency=.48
+            local starButton=caption(s.Header,"",px(24,24),rect(1,1,0,2),field,function()
                 s.Favorite=not s.Favorite
                 refresh()
             end)
-            starButton.TextSize=22
+            local starIcon=UI.CreateIcon(starButton,"star",muted,17)
+            starIcon.AnchorPoint=Vector2.new(.5,.5)
+            starIcon.Position=UDim2.fromScale(.5,.5)
+            s.StarIcon=starIcon
             starButton.Visible=not hideToolbar
             s.StarButton=starButton
-            local gripButton=caption(s.Header,"",px(30,28),rect(1,33,0,0),field)
+            local gripButton=caption(s.Header,"",px(26,24),rect(1,34,0,2),field)
             s.GripButton=gripButton
             gripButton.TextXAlignment=Enum.TextXAlignment.Center
-            for i=0,5 do block("Frame",gripButton,px(3,3),px(10+i%2*7,6+math.floor(i/2)*6),muted,2) end
+            for i=0,5 do block("Frame",gripButton,px(3,3),px(8+i%2*7,4+math.floor(i/2)*6),muted,2) end
             handle(gripButton,function(p) return arrange(s,false,p) end)
             local function item(label,height)
                 local c={ID=name.."/"..title.."/"..label,Index=string.lower(name.." "..title.." "..label)}
