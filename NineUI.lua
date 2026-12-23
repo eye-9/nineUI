@@ -1,12 +1,12 @@
--- NineUI 0.6.22 | Client ModuleScript
+-- NineUI 0.6.23 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.22",
-    ReleaseNotes="Isolated optional notification styling from startup.\nRefined Configs and added inline actions."
+    Version="0.6.23",
+    ReleaseNotes="0.6.23\nWrapped section labels, adjusted scroll spacing and centered notification icons.\n\n0.6.22\nIsolated notification cards from startup and cached previews.\n\n0.6.21\nAdded inline Configs actions, themed notifications and custom colors."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -540,8 +540,8 @@ function UI.CreateWindow(opts)
     local content=scroll(body,rect(1,0,1,-92),px(0,46))
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
     content.ScrollBarThickness=0
-    local scrollRail=block("Frame",body,rect(0,12,1,-92),rect(1,-12,0,46))
-    local scrollHandle=block("Frame",scrollRail,px(12,30))
+    local scrollRail=block("Frame",body,rect(0,8,1,-92),rect(1,-8,0,46))
+    local scrollHandle=block("Frame",scrollRail,px(12,30),px(-2,0))
     local scrollThumb=block("Frame",scrollHandle,rect(0,5,1,0),rect(.5,0,0,0),muted,4)
     scrollThumb.AnchorPoint=Vector2.new(.5,0)
     local function updateScrollbar()
@@ -552,7 +552,7 @@ function UI.CreateWindow(opts)
         local thumb=math.clamp(view*view/total,math.min(24,view),view)
         local fraction=range>0 and math.clamp(content.CanvasPosition.Y/range,0,1) or 0
         scrollHandle.Size=px(12,thumb)
-        scrollHandle.Position=px(0,(view-thumb)*fraction)
+        scrollHandle.Position=px(-2,(view-thumb)*fraction)
     end
     content:GetPropertyChangedSignal("CanvasPosition"):Connect(updateScrollbar)
     content:GetPropertyChangedSignal("CanvasSize"):Connect(updateScrollbar)
@@ -820,22 +820,22 @@ function UI.CreateWindow(opts)
         if hideTabs then
             content.Position=px(0,5)
             content.Size=rect(1,0,1,-51)
-            scrollRail.Position=rect(1,-12,0,5)
-            scrollRail.Size=rect(0,12,1,-51)
+            scrollRail.Position=rect(1,-8,0,5)
+            scrollRail.Size=rect(0,8,1,-51)
         elseif tabPosition=="Left" then
             tabs.Position=px(0,0)
             tabs.Size=rect(0,sidebarWidth,1,0)
             content.Position=px(left,0)
             content.Size=rect(1,-left,1,-46)
-            scrollRail.Position=rect(1,-12,0,0)
-            scrollRail.Size=rect(0,12,1,-46)
+            scrollRail.Position=rect(1,-8,0,0)
+            scrollRail.Size=rect(0,8,1,-46)
         else
             tabs.Position=px(0,0)
             tabs.Size=rect(1,0,0,39)
             content.Position=px(0,59)
             content.Size=rect(1,0,1,-105)
-            scrollRail.Position=rect(1,-12,0,59)
-            scrollRail.Size=rect(0,12,1,-105)
+            scrollRail.Position=rect(1,-8,0,59)
+            scrollRail.Size=rect(0,8,1,-105)
         end
         local headerHeight=(collapsed or hideTabs or tabPosition=="Left") and 44 or 94
         header.Size=rect(1,0,0,headerHeight)
@@ -1764,12 +1764,11 @@ function UI.CreateWindow(opts)
             local b=createBlock("Frame",iconBack,px(12,2),px(10,12),tint,2)
             b.Rotation=-45
         elseif kind=="Warning" or kind=="Error" then
-            local mark=createCaption(iconBack,"!",UDim2.fromScale(1,1),nil)
-            mark.Font=Enum.Font.GothamBold; mark.TextColor3=tint
-            mark.TextXAlignment=Enum.TextXAlignment.Center
+            createBlock("Frame",iconBack,px(2,9),px(13,7),tint,2)
+            createBlock("Frame",iconBack,px(3,3),px(12.5,18),tint,2)
         else
-            local icon=UI.CreateIcon(iconBack,"info",tint,18)
-            icon.AnchorPoint=Vector2.new(.5,.5); icon.Position=UDim2.fromScale(.5,.5)
+            createBlock("Frame",iconBack,px(3,3),px(12.5,7),tint,2)
+            createBlock("Frame",iconBack,px(2,9),px(13,12),tint,2)
         end
         local labels={Info="Информация",Success="Успешно",Warning="Предупреждение",Error="Ошибка"}
         local heading=createCaption(card,lang=="ru" and (labels[kind] or kind) or kind,rect(1,-82,0,20),px(48,7))
@@ -3503,7 +3502,17 @@ function UI.CreateWindow(opts)
             end
             function s:Label(label)
                 local c=item(label)
-                c.Label.Size=rect(1,0,0,30)
+                c.Label.Size=rect(1,-4,0,30)
+                c.Label.TextWrapped=true
+                c.Label.TextTruncate=Enum.TextTruncate.None
+                c.Label.AutomaticSize=Enum.AutomaticSize.Y
+                c.Label.TextYAlignment=Enum.TextYAlignment.Center
+                local function fitLabel()
+                    local height=math.max(32,math.ceil(c.Label.AbsoluteSize.Y/scale)+2)
+                    if c.Row.Size.Y.Offset~=height then c.Row.Size=rect(1,0,0,height) end
+                end
+                c.Label:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitLabel)
+                fitLabel()
                 function c:Set(v) c.Caption=nil c.Label.Text=tostring(v) end
                 return c
             end

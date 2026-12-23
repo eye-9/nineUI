@@ -1,4 +1,7 @@
-# NineUI 0.6.22 · preview
+# NineUI 0.6.23 · preview
+
+Section labels wrap and expand vertically. About and startup release notes
+include the latest three NineUI releases through the module's ReleaseNotes.
 
 Notification cards are opt-in through `window:EnableNotificationCards(true)`.
 The default startup path retains the original notification style.

@@ -1,3 +1,9 @@
+# 0.6.23 preview
+
+- Wrap long section labels and resize their rows automatically.
+- Center notification icons and move the scrollbar toward the right edge.
+- Include the latest three releases in the bundled release notes.
+
 # 0.6.22 preview
 
 - Restored the stable initialization path and made notification cards opt-in.
