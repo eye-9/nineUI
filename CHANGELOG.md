@@ -1,3 +1,9 @@
+# 0.6.21 preview
+
+- Redesigned Configs with inline rename and duplicate, and confirmed defaults restoration.
+- Added themed notification cards, type-specific icons, custom colors and centered previews.
+- Applied neon styling to dialog titles.
+
 # 0.6.20 preview
 
 - Restored the stable startup path and made notification previews opt-in.

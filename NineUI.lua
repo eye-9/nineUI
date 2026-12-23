@@ -1,12 +1,12 @@
--- NineUI 0.6.20 | Client ModuleScript
+-- NineUI 0.6.21 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.20",
-    ReleaseNotes="Refined window controls and config styling.\nAdded optional section animation and notification previews."
+    Version="0.6.21",
+    ReleaseNotes="Redesigned Configs with inline actions and restore defaults.\nAdded themed notification cards and custom colors."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -1491,6 +1491,8 @@ function UI.CreateWindow(opts)
         state.modal=true
         local header=createCaption(box,title,rect(1,-36,0,32),px(18,12))
         header.TextSize=17
+        header.Font=Enum.Font.GothamBold
+        api:StyleNeonText(header)
         local info=createCaption(box,description,rect(1,-36,0,92),px(18,45))
         info.TextWrapped=true
         info.TextTruncate=Enum.TextTruncate.None
@@ -1505,79 +1507,102 @@ function UI.CreateWindow(opts)
     function api:ShowConfigManager(options)
         options=options or {}
         local ru=lang=="ru"
-        local box=popup(nil,490,370)
+        local box=popup(nil,450,382,nil,true)
         state.modal=true
-        local title=createCaption(box,ru and "Конфигурации" or "Configs",px(200,32),px(16,8))
-        title.TextSize=17
-        title.Font=Enum.Font.GothamBold
-        createCaption(box,"×",px(30,28),rect(1,-40,0,10),field,closeFloat)
-        createBlock("Frame",box,rect(1,-32,0,1),px(16,40),border.Color).BackgroundTransparency=.6
-        createCaption(box,ru and "Конфигурация" or "Config name",px(250,18),px(16,42))
-        createCaption(box,ru and "Новое имя" or "New name",px(190,18),px(280,42))
-        local name=createBlock("TextBox",box,px(250,30),px(16,61),field,6)
-        name.PlaceholderText=ru and "Название" or "Config name"
+        local function t(en,other) return ru and other or en end
+        local title=createCaption(box,t("Configs","Конфигурации"),px(250,34),px(16,8))
+        title.TextSize=21; title.Font=Enum.Font.GothamBold
+        api:StyleNeonText(title)
+        local close=createCaption(box,"×",px(32,30),rect(1,-44,0,10),field,closeFloat)
+        close.TextSize=28; close.Font=Enum.Font.GothamBold
+        local name=createBlock("TextBox",box,rect(1,-112,0,32),px(16,52),field,6)
+        name.PlaceholderText=t("Config name","Имя конфигурации")
         name.Text=""; name.TextColor3=surfaceTextColor(3); name.ClearTextOnFocus=false
-        local target=createBlock("TextBox",box,px(190,30),px(280,61),field,6)
-        target.PlaceholderText=ru and "Новое имя" or "New name"
-        target.Text=""; target.TextColor3=surfaceTextColor(3); target.ClearTextOnFocus=false
-        createBlock("Frame",box,px(258,251),px(12,104),palette[1],7)
-        local list=scroll(box,px(250,243),px(16,108))
-        local function listNames()
-            if options.List then return options.List() end
-            return self:Profiles()
-        end
-        local function populate()
-            list:ClearAllChildren()
-            stack(list,false,4)
-            for i,n in ipairs(listNames() or {}) do
-                local row=createCaption(list,n,rect(1,-6,0,28),nil,field,function() name.Text=n end)
-                row.LayoutOrder=i
-            end
-        end
-        local function execute(fn,...)
-            local ok,result,reason=pcall(fn,...)
-            if not ok or result==false then
-                api:Notify(tostring(ok and reason or result),4,"Error")
-                return false
-            end
-            return true
-        end
-        local function valid(value)
-            if value:match("%S") then return true end
-            api:Notify(ru and "Введите имя" or "Enter a config name",3,"Warning")
-            return false
-        end
+        local selected,editing,mode
+        local list=scroll(box,rect(1,-32,1,-154),px(16,94))
+        list.ScrollBarThickness=4
+        list.ClipsDescendants=true
+        local listNames=options.List or function() return self:Profiles() end
         local save=options.Save or function(n) self:SaveProfile(n) end
         local load=options.Load or function(n) self:LoadProfile(n) end
         local remove=options.Delete or function(n) self:DeleteProfile(n) end
         local rename=options.Rename or function(a,b) self:CopyProfile(a,b,true) end
         local duplicate=options.Duplicate or function(a,b) self:CopyProfile(a,b,false) end
-        local actions={
-            {ru and "Сохранить" or "Save",function()
-                if valid(name.Text) and execute(save,name.Text) then populate() end
-            end},
-            {ru and "Загрузить" or "Load",function()
-                if valid(name.Text) and execute(load,name.Text) then closeFloat() end
-            end},
-            {ru and "Удалить" or "Delete",function()
-                local n=name.Text
-                if valid(n) then api:Confirm(ru and "Удалить конфигурацию?" or "Delete config?",n,function()
-                    execute(remove,n); api:ShowConfigManager(options)
-                end,ru and "Удалить" or "Delete") end
-            end},
-            {ru and "Переименовать" or "Rename",function()
-                if valid(name.Text) and valid(target.Text) and execute(rename,name.Text,target.Text) then
-                    name.Text=target.Text; target.Text=""; populate()
-                end
-            end},
-            {ru and "Дублировать" or "Duplicate",function()
-                if valid(name.Text) and valid(target.Text) and execute(duplicate,name.Text,target.Text) then populate() end
-            end}
-        }
-        for i,action in ipairs(actions) do
-            local button=createCaption(box,action[1],px(190,33),px(280,108+(i-1)*39),field,action[2])
-            if i==3 then button.BackgroundColor3=palette[3]:Lerp(rgb(155,57,65),.23) end
+        local function execute(fn,...)
+            local ok,result,reason=pcall(fn,...)
+            if not ok or result==false then
+                self:Notify(tostring(ok and reason or result),4,"Error")
+                return false
+            end
+            return true
         end
+        local function valid(value)
+            if type(value)=="string" and value:match("%S") then return true end
+            self:Notify(t("Enter a config name","Введите имя"),3,"Warning")
+            return false
+        end
+        local populate
+        populate=function()
+            list:ClearAllChildren()
+            stack(list,false,6)
+            for i,n in ipairs(listNames() or {}) do
+                local holder=createBlock("Frame",list,rect(1,-8,0,selected==n and (editing and 100 or 70) or 32),nil,nil)
+                holder.LayoutOrder=i
+                local row=createCaption(holder,n,rect(1,0,0,32),nil,selected==n and palette[3]:Lerp(accent,.2) or field,function()
+                    selected=selected==n and nil or n
+                    editing=nil; mode=nil; populate()
+                end)
+                row.TextXAlignment=Enum.TextXAlignment.Center
+                row.Font=Enum.Font.GothamBold
+                row.TextStrokeColor3=accent; row.TextStrokeTransparency=.7
+                if selected==n then
+                    api:StyleNeonText(row,true)
+                    if editing then
+                        local input=createBlock("TextBox",holder,rect(1,-8,0,28),px(4,36),palette[1],5)
+                        input.Text=n; input.PlaceholderText=t("New name","Новое имя")
+                        input.TextColor3=surfaceTextColor(1); input.ClearTextOnFocus=false
+                        local function commit()
+                            local value=input.Text
+                            if valid(value) and execute(mode=="rename" and rename or duplicate,n,value) then
+                                selected=value; editing=nil; mode=nil; populate()
+                            end
+                        end
+                        createCaption(holder,mode=="rename" and t("Rename","Переименовать") or t("Duplicate","Дублировать"),
+                            rect(.5,-6,0,26),px(4,68),field,commit)
+                        createCaption(holder,t("Cancel","Отмена"),rect(.5,-6,0,26),rect(.5,2,0,68),field,function()
+                            editing=nil; mode=nil; populate()
+                        end)
+                    else
+                        local actions={
+                            {t("Load","Загрузить"),function() if execute(load,n) then closeFloat() end end},
+                    {t("Rename","Сменить имя"),function() editing=true; mode="rename"; populate() end},
+                            {t("Duplicate","Копия"),function() editing=true; mode="duplicate"; populate() end},
+                            {t("Delete","Удалить"),function()
+                                self:Confirm(t("Delete config?","Удалить конфигурацию?"),n,function()
+                                    execute(remove,n); self:ShowConfigManager(options)
+                                end,t("Delete","Удалить"))
+                            end}
+                        }
+                        for j,action in ipairs(actions) do
+                            local b=createCaption(holder,action[1],rect(.25,-5,0,28),rect((j-1)/4,2,0,38),field,action[2])
+                            if j==4 then b.BackgroundColor3=field:Lerp(rgb(155,57,65),.23) end
+                        end
+                    end
+                end
+            end
+        end
+        createCaption(box,t("Save","Сохранить"),px(78,32),rect(1,-94,0,52),field,function()
+            if valid(name.Text) and execute(save,name.Text) then selected=nil; editing=nil; populate() end
+        end)
+        local restore=createCaption(box,t("Restore to Defaults","Восстановить по умолчанию"),rect(1,-32,0,32),rect(0,16,1,-48),field,function()
+            if not options.Restore then
+                self:Notify(t("No defaults callback provided","Сброс не подключён"),4,"Warning"); return
+            end
+            self:Confirm(t("Restore defaults?","Восстановить настройки?"),
+                t("Current settings will be reset. Saved configs stay intact.","Текущие настройки будут сброшены. Сохранённые конфиги останутся."),function()
+                    if execute(options.Restore) then self:ShowConfigManager(options) end
+                end,t("Restore","Восстановить"))
+        end)
         populate()
         for _,entry in ipairs(toolbarButtons) do
             if entry.Kind=="config" then
@@ -1607,6 +1632,7 @@ function UI.CreateWindow(opts)
 
     function api:SetAccent(value)
         accent=value
+        if self.SetNotifications then self:SetNotifications({}) end
         edgeHover(false)
         if stars then UI.SetIconColor(favoriteIcon,rgb(20,22,25)) end
         if active and not stars and search.Text=="" then
@@ -1706,10 +1732,15 @@ function UI.CreateWindow(opts)
     local notificationSound=make("Sound",gui,{Name="NineUINotification"})
     function api:SetNotifications(config)
         for k,v in pairs(config) do notices[k]=v end
+        if state.noticePreviewUpdates then
+            for frame,update in pairs(state.noticePreviewUpdates) do
+                if frame.Parent then update() else state.noticePreviewUpdates[frame]=nil end
+            end
+        end
         local right=notices.Side~="Left"
         local bottom=notices.Vertical~="Top"
         notices.Limit=math.clamp(math.floor(notices.Limit),1,6)
-        local height=notices.Limit*55
+        local height=notices.Limit*73
         local m=notices.Margin
         feed.Size=rect(.9,0,0,height)
         constraint.MaxSize=Vector2.new(notices.Width,height)
@@ -1717,9 +1748,54 @@ function UI.CreateWindow(opts)
         feed.Position=rect(right and 1 or 0,right and -m or m,bottom and 1 or 0,bottom and -m or m)
         feedLayout.VerticalAlignment=bottom and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
     end
+    function api:ResetNotificationColors()
+        for _,kind in ipairs({"Info","Success","Warning","Error"}) do notices["Color"..kind]=nil end
+        self:SetNotifications({})
+    end
     api:SetNotifications(opts.Notifications or {})
     local queue,live={},0
     local colors={Error=rgb(233,92,102),Success=rgb(92,210,157),Warning=rgb(255,191,85),Info=rgb(110,174,255)}
+    local function noticeColor(kind)
+        local custom=notices["Color"..kind]
+        if type(custom)=="string" then
+            local ok,c=pcall(Color3.fromHex,custom)
+            if ok then return c end
+        end
+        if kind=="Info" then return accent end
+        return colors[kind] or accent
+    end
+    local function noticeCard(parent,kind,message,interactive,onClose,onAction)
+        local tint=noticeColor(kind)
+        local card=createBlock("Frame",parent,rect(1,0,0,66),nil,palette[2],8)
+        local outline=make("UIStroke",card,{Color=tint,Transparency=.42,Thickness=1})
+        createBlock("Frame",card,px(3,46),px(0,10),tint,2)
+        local iconBack=createBlock("Frame",card,px(28,28),px(12,10),palette[3],14)
+        if kind=="Success" then
+            local a=createBlock("Frame",iconBack,px(7,2),px(6,15),tint,2)
+            a.Rotation=45
+            local b=createBlock("Frame",iconBack,px(12,2),px(10,12),tint,2)
+            b.Rotation=-45
+        elseif kind=="Warning" or kind=="Error" then
+            local mark=createCaption(iconBack,"!",UDim2.fromScale(1,1),nil)
+            mark.Font=Enum.Font.GothamBold; mark.TextColor3=tint
+            mark.TextXAlignment=Enum.TextXAlignment.Center
+        else
+            local icon=UI.CreateIcon(iconBack,"info",tint,18)
+            icon.AnchorPoint=Vector2.new(.5,.5); icon.Position=UDim2.fromScale(.5,.5)
+        end
+        local labels={Info="Информация",Success="Успешно",Warning="Предупреждение",Error="Ошибка"}
+        local heading=createCaption(card,lang=="ru" and (labels[kind] or kind) or kind,rect(1,-82,0,20),px(48,7))
+        heading.Font=Enum.Font.GothamBold; heading.TextColor3=tint
+        local label=createCaption(card,message,rect(1,-82,0,23),px(48,27),nil,onAction)
+        label.TextXAlignment=Enum.TextXAlignment.Left
+        if interactive then
+            local close=createCaption(card,"×",px(24,24),rect(1,-30,0,7),nil,onClose)
+            close.TextSize=22; close.Font=Enum.Font.GothamBold
+        end
+        local track=createBlock("Frame",card,rect(1,-24,0,4),px(12,57),palette[3],2)
+        local progress=createBlock("Frame",track,rect(.65,0,1,0),nil,tint,2)
+        return card,progress,outline,heading,label
+    end
     local function pump()
         if dead or #queue==0 or live>=notices.Limit then return end
         local n=table.remove(queue,1)
@@ -1733,11 +1809,13 @@ function UI.CreateWindow(opts)
         end
         live=live+1
         local done,paused=false,false
-        local holder=createBlock("Frame",feed,rect(1,0,0,48))
-        local node=createBlock("Frame",holder,rect(1,0,0,48),px(notices.Side=="Left" and -65 or 65,0),panel,6)
-        make("UIStroke",node,{Color=colors[n.kind] or accent,Transparency=.35})
+        local holder=createBlock("Frame",feed,rect(1,0,0,66))
+        local finish
+        local node,progress=noticeCard(holder,n.kind,n.text,true,function() if finish then finish() end end,
+            n.action and function() if finish then finish() end; safe(n.action) end or nil)
+        node.Position=px(notices.Side=="Left" and -65 or 65,0)
         animate(node,.24,{Position=px(0,0)})
-        local function finish()
+        finish=function()
             if done or dead then return end
             done=true
             animate(node,.14,{Position=rect(notices.Side=="Left" and -1 or 1,0,0,0)})
@@ -1748,13 +1826,6 @@ function UI.CreateWindow(opts)
                 pump()
             end)
         end
-        createCaption(node,n.text,rect(1,-42,1,-4),px(6,0),nil,function()
-            if done or dead then return end
-            finish()
-            if n.action then safe(n.action) end
-        end)
-        createCaption(node,"x",px(30,34),rect(1,-34,0,4),nil,finish)
-        local line=createBlock("Frame",node,rect(1,0,0,2),rect(0,0,1,-2),colors[n.kind] or accent)
         node.MouseEnter:Connect(function() paused=true end)
         node.MouseLeave:Connect(function() paused=false end)
         local remaining=n.duration
@@ -1762,7 +1833,7 @@ function UI.CreateWindow(opts)
             if done or dead or gui.Parent==nil then return end
             if not paused then remaining=remaining-.1 end
             if remaining<=0 then finish() return end
-            if motion then line.Size=rect(remaining/n.duration,0,0,2) end
+            if motion then progress.Size=rect(math.clamp(remaining/n.duration,0,1),0,1,0) end
             task.delay(.1,tickNotice)
         end
         task.delay(.1,tickNotice)
@@ -1776,27 +1847,25 @@ function UI.CreateWindow(opts)
         bounded(queue,n)
         pump()
     end
-    function api:CreateNotificationPreview(parent)
-        local frame=createBlock("Frame",parent,rect(1,0,1,0),px(0,0),palette[1],6)
-        frame.ClipsDescendants=true
-        local card=createBlock("Frame",frame,rect(1,-16,0,48),px(8,12),palette[2],6)
-        local stroke=make("UIStroke",card,{Color=colors.Info,Transparency=.35})
-        local label=createCaption(card,lang=="ru" and "Пример уведомления" or "Notification preview",rect(1,-16,1,0),px(8,0))
-        local line=createBlock("Frame",card,rect(1,0,0,2),rect(0,0,1,-2),colors.Info)
-        local function update()
-            frame.BackgroundColor3=palette[1]
-            card.BackgroundColor3=palette[2]
-            label.TextColor3=surfaceTextColor(2)
-            local left=notices.Side=="Left"
-            card.AnchorPoint=Vector2.new(left and 0 or 1,0)
-            card.Position=rect(left and 0 or 1,left and 8 or -8,notices.Vertical=="Top" and 0 or 1,notices.Vertical=="Top" and 8 or -56)
-            card.Size=rect(.8,-8,0,48)
+    function api:CreateNotificationPreview(parent,kind)
+        local frame=createBlock("Frame",parent,rect(1,0,1,0))
+        local current
+        local function update(newKind)
+            if newKind then kind=newKind end
+            if current then current:Destroy() end
+            current=noticeCard(frame,kind or "Info",lang=="ru" and "Пример уведомления" or "Notification preview",false)
+            current.Size=rect(1,-16,0,66)
+            current.AnchorPoint=Vector2.new(.5,.5)
+            current.Position=UDim2.fromScale(.5,.5)
         end
         update()
+        state.noticePreviewUpdates=state.noticePreviewUpdates or setmetatable({},{__mode="k"})
+        state.noticePreviewUpdates[frame]=update
+        frame.Destroying:Once(function() state.noticePreviewUpdates[frame]=nil end)
         return frame,update
     end
-    function api:PreviewNotification()
-        self:Notify(lang=="ru" and "Пример уведомления" or "Notification preview",notices.Duration,"Info")
+    function api:PreviewNotification(kind)
+        self:Notify(lang=="ru" and "Пример уведомления" or "Notification preview",notices.Duration,kind or "Info")
     end
     function api:NotificationPosition(position,anchor)
         feed.Position=position
@@ -2597,6 +2666,10 @@ function UI.CreateWindow(opts)
             if n.Duration~=nil then number(n.Duration,"notification duration",-100000,100000) end
             if n.Margin~=nil then number(n.Margin,"notification margin",0,1000) end
             if n.Width~=nil then number(n.Width,"notification width",1,5000) end
+            for _,kind in ipairs({"Info","Success","Warning","Error"}) do
+                local c=n["Color"..kind]
+                assert(c==nil or (type(c)=="string" and c:match("^%x%x%x%x%x%x$")),"Invalid notification color")
+            end
             if n.SoundVolume~=nil then number(n.SoundVolume,"sound volume",-100000,100000) end
             assert(n.SoundEnabled==nil or type(n.SoundEnabled)=="boolean","Invalid sound setting")
             assert(n.SoundId==nil or type(n.SoundId)=="string","Invalid sound ID")
@@ -3972,7 +4045,15 @@ function UI.CreateWindow(opts)
         values.soundId=notifications:Input("Sound ID",type(notices.SoundId)=="string" and notices.SoundId or "",function(v) self:SetNotifications({SoundId=v}) end):Transient()
         values.volume=notifications:Slider("Volume",0,100,5,math.floor((tonumber(notices.SoundVolume) or .4)*100+.5),function(v) self:SetNotifications({SoundVolume=v/100}) end):Transient()
         notifications:Button("Preview notification",function() self:PreviewNotification() end)
-        notifications:Custom("Notification preview",74,function(holder) self:CreateNotificationPreview(holder) end)
+        for _,kind in ipairs({"Info","Success","Warning","Error"}) do
+            notifications:ColorPicker(kind.." color",noticeColor(kind),function(v)
+                self:SetNotifications({["Color"..kind]=v:ToHex()})
+            end):Transient()
+        end
+        notifications:Button("Use theme notification colors",function()
+            self:ResetNotificationColors()
+        end)
+        notifications:Custom("Notification preview",82,function(holder) self:CreateNotificationPreview(holder) end)
         notifications:Button("Diagnostics",function() self:ShowDiagnostics() end)
         sync=function()
             values.language:Set(lang,true)

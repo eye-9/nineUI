@@ -1,4 +1,11 @@
-# NineUI 0.6.20 · preview
+# NineUI 0.6.21 · preview
+
+Configs opens with a single name field and inline actions. Rename and Duplicate
+ask for a new name in the selected row. Pass a Restore callback to
+ShowConfigManager to enable the confirmed reset of current settings.
+Notifications and previews share a card renderer. SetNotifications accepts
+ColorInfo, ColorSuccess, ColorWarning and ColorError as six-digit hex strings.
+ResetNotificationColors restores theme defaults.
 
 The settings icon is based on [Lucide Settings](https://lucide.dev/icons/settings)
 (ISC license, included in assets/lucide). Toolbar controls highlight while open.
