@@ -1,3 +1,10 @@
+# 0.6.28 preview
+
+- Added optional card virtualization and lazy tab builders.
+- Added cached fuzzy search, graph rate limits and preset color swatches.
+- Added meters, split buttons, developer APIs and profile timestamps.
+- Added an optional animated tab indicator.
+
 # 0.6.27 preview
 
 - Balanced landing-page margins and removed the title chevron.

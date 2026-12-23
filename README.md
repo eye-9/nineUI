@@ -1,4 +1,56 @@
-# NineUI 0.6.27 · preview
+# NineUI 0.6.28 · preview
+
+## Performance and developer tools
+
+```lua
+local window = UI.CreateWindow({
+    Title = "Example", DeferOpen = true, LazyTabs = true, TabIndicator = true,
+})
+window:SetCardVirtualization(true, 180) -- optional overscan in pixels
+window:Tab("Main", function(page)
+    local section = page:Section("Status")
+    local level = section:Stepper("Level", 0, 10, 1, 3)
+    level:Aliases({"strength", "уровень"}):Tooltip("Current level")
+    level:Validate(function(v) return v <= 8, "Maximum is 8" end)
+    level:OnChanged(print)
+    section:Meter("Memory", 62, 0, 100, {Unit = "%"})
+    section:Chart("History", {1, 3, 2}):SetUpdateRate(15)
+    section:ColorPicker("Accent", Color3.fromRGB(90, 160, 240))
+    section:SplitButton("Run", function() print("Run") end, {
+        {"Details", function() print("Details") end},
+    })
+end)
+window:Start()
+```
+
+LazyTabs defers **builder functions** until a tab is selected. Controls
+created directly on a page remain eager. Searching all tabs and exporting or
+importing a config build all tabs. Use BuildAll() to prewarm them.
+Card virtualization parks off-screen sections under a hidden parent. It keeps
+their instances and values in memory, and restores them on scroll. Nested and
+floating sections follow their parent or remain floating. Test with your own
+custom controls before enabling it in production.
+
+Graphs update at up to 30 Hz by default. SetUpdateRate(0) disables throttling.
+Search caches results per query and supports approximate spelling and
+per-control Aliases(). Tooltip() includes the control's default value when
+available. SetPalette({Color3, ...}) on a color picker replaces its preset
+swatches (up to 12 colors).
+
+Bound controls support OnChanged(fn), OnHover(fn), OnFocus(fn), Validate(fn),
+SetState("Enabled" | "Disabled" | "Loading") and Destroy(). A validator returns
+false and an optional error message to reject a value. Silent sets can update
+disabled controls. Window:Batch(fn) groups layout refreshes. Inspect(),
+ShowInspector(), CheckKeybind(key) and GetPerformanceStats() expose diagnostics.
+RegisterComponent(name, factory) adds a factory callable as
+section:Component(name, ...). Prompt(title, initial, callback) and
+CommandPalette({{label, callback}, ...}) open input and command dialogs.
+
+Profiles saved with SaveProfile retain creation and modification timestamps
+in their JSON metadata. GetProfileMetadata(name) returns these Unix times.
+For a custom config backend, pass Metadata = function(name) return
+{createdAt = unixTime, modifiedAt = unixTime} end to ShowConfigManager.
+Existing profiles acquire timestamps on their next save.
 
 ## Interface showcase
 
