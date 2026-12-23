@@ -1,12 +1,12 @@
--- NineUI 0.6.30 | Client ModuleScript
+-- NineUI 0.6.31 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.30",
-    ReleaseNotes="0.6.30\nFixed split-pane sizing and section divider overflow.\nAdded explicit custom-control height updates.\n\n0.6.29\nAdded responsive split sections with optional detail panes.\n\n0.6.28\nAdded optional card culling, lazy tabs, fuzzy search and new developer controls."
+    Version="0.6.31",
+    ReleaseNotes="0.6.31\nFixed paragraph height feedback, section placement and drag previews.\nRestored the stable section layout.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches.\n\n0.6.27\nBalanced landing-page spacing and smoothed title hover."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -1311,8 +1311,10 @@ function UI.CreateWindow(opts)
                         local reference=sequence[idx] and sequence[idx].Frame
                         local last=sequence[#sequence] and sequence[#sequence].Frame
                         local slotY=reference and reference.Position.Y.Offset
-                            or (last and last.Position.Y.Offset+last.AbsoluteSize.Y/scale+10 or 0)
-                        slot.Position=px(target.Position.X.Offset,slotY)
+                            or (last and last.Position.Y.Offset+last.AbsoluteSize.Y/scale+math.max(12,state.geometry.gap or 10) or 14)
+                        slot.Size=px(size.X/scale,3)
+                        slot.Position=px(target.Position.X.Offset,math.max(0,slotY-2))
+                        slot.BackgroundTransparency=.1
                         local snap=slot.AbsolutePosition-root.AbsolutePosition
                         local current=Vector2.new(ghost.Position.X.Offset,ghost.Position.Y.Offset)
                         if math.abs(current.X-snap.X)<=12*scale then current=Vector2.new(snap.X,current.Y) end
@@ -3429,8 +3431,7 @@ function UI.CreateWindow(opts)
             s.Header.TextXAlignment=Enum.TextXAlignment.Left
             s.Header.Size=rect(1,hideToolbar and 0 or -62,0,38)
             s.Rail=block("Frame",s.Header,px(3,18),px(0,9),accent,2)
-            s.Divider=block("Frame",s.Header,rect(1,hideToolbar and 0 or 62,0,1),rect(0,0,1,-1),border.Color)
-            s.Divider.BackgroundTransparency=.48
+            block("Frame",s.Header,rect(1,hideToolbar and 0 or 62,0,1),rect(0,0,1,-1),border.Color).BackgroundTransparency=.48
             local starButton=caption(s.Header,"",px(24,24),rect(1,1,0,2),field,function()
                 s.Favorite=not s.Favorite
                 refresh()
@@ -3855,7 +3856,7 @@ function UI.CreateWindow(opts)
                 editor.Visible=false
                 local previous=initial
                 local btn
-                btn=caption(c.Row,"",rect(.44,0,0,28),rect(.56,0,0,1),nil,function()
+                local function openEditor()
                     previous=c:Get()
                     local box=popup(btn,326,354,function()
                         editor.Visible=false
@@ -3868,7 +3869,9 @@ function UI.CreateWindow(opts)
                     editor.Visible=true
                     c.ShowHistory()
                     c.Paint()
-                end)
+                end
+                btn=caption(c.Row,"",rect(.44,0,0,28),rect(.56,0,0,1),nil,openEditor)
+                function c:Open() openEditor() end
                 btn.AnchorPoint=Vector2.new(1,.5)
                 btn.Position=rect(1,-2,0,15)
                 btn.Size=px(28,22)
@@ -3876,7 +3879,8 @@ function UI.CreateWindow(opts)
                 local swatchText=caption(btn,"",px(0,0))
                 swatchText.Visible=false
                 btn.BackgroundTransparency=0
-                make("UICorner",btn,{CornerRadius=UDim.new(0,6)})
+                local corner=btn:FindFirstChildOfClass("UICorner") or make("UICorner",btn,{})
+                corner.CornerRadius=UDim.new(0,3)
                 local white,black=rgb(255,255,255),rgb(0,0,0)
                 local sv=block("Frame",editor,rect(1,0,0,106),nil,white)
                 local gradient=make("UIGradient",sv,{})
@@ -4069,6 +4073,8 @@ function UI.CreateWindow(opts)
                 c.Label.AutomaticSize=Enum.AutomaticSize.Y
                 c.Label.TextYAlignment=Enum.TextYAlignment.Center
                 local function fitLabel()
+                    -- A full-height label must not resize its own containing row.
+                    if c.Label.Size.Y.Scale~=0 then return end
                     local height=math.max(32,math.ceil(c.Label.AbsoluteSize.Y/scale)+2)
                     if c.Row.Size.Y.Offset~=height then c.Row.Size=rect(1,0,0,height) end
                 end
@@ -4261,6 +4267,7 @@ function UI.CreateWindow(opts)
             s.Status=s.Badge
             function s:Paragraph(text,height)
                 local c=self:Label(text)
+                c.Label.AutomaticSize=Enum.AutomaticSize.None
                 c.Row.Size=rect(1,0,0,height or 62)
                 c.Label.Size=rect(1,0,1,0)
                 c.Label.TextWrapped=true
@@ -4694,7 +4701,6 @@ function UI.CreateWindow(opts)
                 child.StarButton.Visible=false
                 child.GripButton.Visible=false
                 child.Header.Size=rect(1,0,0,38)
-                child.Divider.Size=rect(1,0,0,1)
                 child.Closed=true
                 child.Rail.Visible=false
                 child.Disclosure=block("TextLabel",child.Header,px(18,30),px(7,4))
@@ -4725,72 +4731,6 @@ function UI.CreateWindow(opts)
                 end
                 schedule()
                 return children,selector
-            end
-            -- Two independently populated sections inside one resizable card.
-            function s:SplitSections(leftTitle,rightTitle)
-                local left=self:Subsection(leftTitle)
-                local right=self:Subsection(rightTitle)
-                for _,child in ipairs({left,right}) do
-                    local index=table.find(self.Items,child.ParentRow)
-                    if index then table.remove(self.Items,index) end
-                    child.Closed=false
-                    child.Disclosure.Visible=false
-                    child.PaneVisible=true
-                end
-                local split=block("Frame",f,rect(1,0,0,1))
-                local index=fold(name.." "..title.." "..leftTitle.." "..rightTitle)
-                table.insert(self.Items,{Row=split,Name=leftTitle,Index=index,LocalIndex=index,RU=index})
-                local a,b=left.ParentRow.Row,right.ParentRow.Row
-                a.Parent=split; b.Parent=split
-                -- Measure the pane's content, never its parent. AutomaticSize on
-                -- both the holder and its container can otherwise feed back.
-                for _,child in ipairs({left,right}) do
-                    child.ParentRow.Row.AutomaticSize=Enum.AutomaticSize.None
-                    child.Frame.AutomaticSize=Enum.AutomaticSize.None
-                end
-                local queuedSize=false
-                local function resize()
-                    if queuedSize or dead then return end
-                    queuedSize=true
-                    task.defer(function()
-                        queuedSize=false
-                        if dead or not split.Parent then return end
-                        local wide=split.AbsoluteSize.X/scale>=510 and right.PaneVisible
-                        local gap=10
-                        local function paneHeight(child)
-                            return math.max(child.MinHeight or 0,math.ceil(child.Stack.AbsoluteContentSize.Y/scale)+21)
-                        end
-                        local ah,bh=paneHeight(left),right.PaneVisible and paneHeight(right) or 0
-                        a.Size=wide and rect(.5,-gap/2,0,ah) or rect(1,0,0,ah)
-                        a.Position=px(0,0)
-                        b.Size=wide and rect(.5,-gap/2,0,bh) or rect(1,0,0,bh)
-                        left.Frame.Size=rect(1,0,0,ah)
-                        right.Frame.Size=rect(1,0,0,bh)
-                        b.Position=wide and rect(.5,gap/2,0,0) or px(0,ah+gap)
-                        local height=wide and math.max(ah,bh) or (ah+(right.PaneVisible and gap+bh or 0))
-                        if split.Size.Y.Offset~=height then
-                            split.Size=rect(1,0,0,height)
-                            requestSectionLayout()
-                        end
-                    end)
-                end
-                for _,signal in ipairs({
-                    split:GetPropertyChangedSignal("AbsoluteSize"),
-                    left.Stack:GetPropertyChangedSignal("AbsoluteContentSize"),
-                    right.Stack:GetPropertyChangedSignal("AbsoluteContentSize")
-                }) do
-                    table.insert(connections,signal:Connect(resize))
-                end
-                function right:SetPaneVisible(visible)
-                    self.PaneVisible=visible==true
-                    self.ParentRow.Condition=function() return self.PaneVisible end
-                    self.ParentRow.Row.Visible=self.PaneVisible
-                    resize()
-                    refresh()
-                end
-                resize()
-                refresh()
-                return left,right
             end
             function s:Floatable()
                 assert(not self.ParentSection,"Nested sections cannot float")

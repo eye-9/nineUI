@@ -1,20 +1,9 @@
-# NineUI 0.6.30 · preview
+# NineUI 0.6.31 · preview
 
-## Split sections
+## Section layout
 
-Use a section spanning two columns to host a list and a detail panel:
-
-```lua
-local workspace = page:Section("Workspace", {Span = 2})
-local list, details = workspace:SplitSections("List", "Details")
-list:Button("Select", function() details:SetPaneVisible(true) end)
-details:Label("Selected item")
-details:Button("Close", function() details:SetPaneVisible(false) end)
-details:SetPaneVisible(false)
-```
-
-Both panes accept the usual section controls. On narrow windows they stack
-vertically. The detail pane can be hidden without destroying its controls.
+Use ordinary sections for independently movable cards. Their heights follow their contents.
+For custom controls, use `control:SetHeight(pixels)` to update the row height.
 
 ## Performance and developer tools
 
