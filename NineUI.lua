@@ -1,12 +1,12 @@
--- NineUI 0.6.12 | Client ModuleScript
+-- NineUI 0.6.13 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.12",
-    ReleaseNotes="• Added a configuration manager and optional background patterns.\n• Updated brand icons, resize handles and section alignment.\n• Added borderless toolbar icons."
+    Version="0.6.13",
+    ReleaseNotes="• Added a static About panel with version and release information.\n• Refined toolbar icons, resize handles and title animation.\n• Added reusable neon text styling for interface controls."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -67,7 +67,8 @@ local function caption(parent,title,size,pos,color,fn)
     obj.Text=title
     obj.TextColor3=ink
     obj.Font=Enum.Font.GothamMedium
-    obj.TextSize=13
+    obj.TextSize=title=="×" and 24 or 13
+    if title=="×" then obj.TextXAlignment=Enum.TextXAlignment.Center end
     obj.TextTruncate=Enum.TextTruncate.AtEnd
     if fn then
         obj.Selectable=true
@@ -93,7 +94,7 @@ local brandRects={
     github={{14,0,4,1},{10,1,12,1},{8,2,16,1},{7,3,18,1},{5,4,22,1},{4,5,24,1},{3,6,26,1},{3,7,5,1},{10,7,12,1},{24,7,5,1},{2,8,5,2},{12,8,1,1},{19,8,1,1},{25,8,5,2},{1,10,6,2},{25,10,6,2},{0,12,7,1},{25,12,7,1},{0,13,6,6},{26,13,6,6},{0,19,7,2},{25,19,7,2},{1,21,7,1},{24,21,7,1},{1,22,9,1},{22,22,9,1},{2,23,3,1},{7,23,6,1},{19,23,11,1},{2,24,4,1},{7,24,5,1},{20,24,10,1},{3,25,3,1},{8,25,4,1},{20,25,9,1},{4,26,3,1},{20,26,8,1},{4,27,4,1},{20,27,7,1},{6,28,6,1},{20,28,6,1},{7,29,5,1},{20,29,5,1},{8,30,4,1},{20,30,4,1},{11,31,1,1},{20,31,1,1}},
     discord={{8,4,4,1},{20,4,4,1},{6,5,20,1},{4,6,24,2},{3,8,26,2},{2,10,28,2},{1,12,30,2},{1,14,8,1},{12,14,8,1},{23,14,8,1},{1,15,7,1},{13,15,6,5},{24,15,7,1},{0,16,8,3},{24,16,8,3},{0,19,9,1},{23,19,9,1},{0,20,32,4},{1,24,7,1},{10,24,12,1},{24,24,7,1},{2,25,8,1},{22,25,8,1},{4,26,5,1},{23,26,5,1},{6,27,3,1},{23,27,3,1}},
 }
-UI.Icons={"home","user","settings","search","star","info","folder","sliders","chart","eye","close","github","discord"}
+UI.Icons={"home","user","settings","search","star","info","folder","sliders","chart","eye","close","github","discord","config"}
 function UI.CreateIcon(parent,name,color,size)
     assert(typeof(parent)=="Instance","Expected icon parent")
     assert(type(name)=="string","Expected icon name")
@@ -144,6 +145,10 @@ function UI.CreateIcon(parent,name,color,size)
         for i=1,#points-1 do line(points[i][1],points[i][2],points[i+1][1],points[i+1][2]) end
     elseif name=="info" then
         outline(.1,.1,.8,.8,true); fill(.46,.25,.08,.08,true); line(.5,.45,.5,.72)
+    elseif name=="config" then
+        local label=make("TextLabel",icon,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,
+            Text="C",TextColor3=color,Font=Enum.Font.GothamBold,TextSize=size})
+        label:SetAttribute("NineUIIconText",true)
     elseif name=="folder" then
         line(.12,.3,.38,.3); line(.38,.3,.46,.4); line(.46,.4,.88,.4)
         line(.88,.4,.82,.82); line(.82,.82,.12,.82); line(.12,.82,.12,.3)
@@ -171,6 +176,7 @@ end
 function UI.SetIconColor(icon,color)
     assert(typeof(icon)=="Instance" and typeof(color)=="Color3","Expected icon and color")
     for _,part in ipairs(icon:GetDescendants()) do
+        if part:GetAttribute("NineUIIconText") then part.TextColor3=color end
         if part:GetAttribute("NineUIIconFill") then part.BackgroundColor3=color end
         if part:GetAttribute("NineUIIconStroke") then part.Color=color end
     end
@@ -415,10 +421,46 @@ function UI.CreateWindow(opts)
     local bar=caption(win,opts.Title or "NineUI",rect(1,-196,0,44),px(16,0))
     bar.TextSize=17
     bar.Active=true
+    local neonLabels={}
+    local function neonMotion(enabled)
+        for label,entry in pairs(neonLabels) do
+            if entry.Tween then entry.Tween:Cancel(); entry.Tween=nil end
+            if label.Parent then
+                entry.Gradient.Enabled=enabled
+                label.TextColor3=Color3.new(1,1,1)
+                if enabled then
+                    entry.Gradient.Offset=Vector2.new(-1,0)
+                    entry.Tween=Tween:Create(entry.Gradient,TweenInfo.new(2.8,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Offset=Vector2.new(1,0)})
+                    entry.Tween:Play()
+                end
+            end
+        end
+    end
+    function api:StyleNeonText(label)
+        assert(label:IsA("TextLabel") or label:IsA("TextButton"),"Expected text control")
+        if neonLabels[label] then return label end
+        local gradient=make("UIGradient",label,{Color=ColorSequence.new({
+            ColorSequenceKeypoint.new(0,Color3.fromRGB(205,211,219)),
+            ColorSequenceKeypoint.new(.38,Color3.fromRGB(205,211,219)),
+            ColorSequenceKeypoint.new(.5,Color3.new(1,1,1)),
+            ColorSequenceKeypoint.new(.62,Color3.fromRGB(205,211,219)),
+            ColorSequenceKeypoint.new(1,Color3.fromRGB(205,211,219))})})
+        neonLabels[label]={Gradient=gradient}
+        label.Destroying:Once(function()
+            local entry=neonLabels[label]
+            if entry and entry.Tween then entry.Tween:Cancel() end
+            neonLabels[label]=nil
+        end)
+        neonMotion(motion)
+        return label
+    end
+    if opts.TitleNeon~=false then api:StyleNeonText(bar) end
     local body=block("Frame",win,rect(1,-24,1,-54),px(12,44))
     local sidePane=block("Frame",win,px(0,0),px(12,100),panel,10)
     sidePane.Visible=false
     local sidePaneWidth,paneWidth=0,0
+    local hideTabs=opts.HideTabs==true
+    local hideToolbar=opts.HideToolbarControls==true
     local tabPosition=opts.TabPosition or "Top"
     assert(tabPosition=="Top" or tabPosition=="Left","Invalid tab position")
     local tabs=scroll(body,rect(0.58,-6,0,36),px(0,0),true)
@@ -427,6 +469,7 @@ function UI.CreateWindow(opts)
         PaddingTop=UDim.new(0,4),PaddingBottom=UDim.new(0,4)})
     tabs.ScrollBarThickness=0
     tabs.ClipsDescendants=true
+    tabs.Visible=not hideTabs
     local toolbar=block("Frame",body,rect(1,0,0,42),rect(0,0,1,-42))
     local toolbarButtons={}
     local leftToolbarCount,plainRightCount=0,0
@@ -445,6 +488,7 @@ function UI.CreateWindow(opts)
     local layout
     search.ClipsDescendants=true
     local function setSearchOpen(open)
+        if hideToolbar then return end
         if searchTween then searchTween:Cancel(); searchTween=nil end
         searchOpen=open
         if not open then search.Text=""; search:ReleaseFocus() end
@@ -471,10 +515,10 @@ function UI.CreateWindow(opts)
     end)
     searchButton.ZIndex=20
     search.ZIndex=20
-    local lens=block("Frame",searchButton,px(12,12),px(9,7),nil,6)
-    local lensStroke=make("UIStroke",lens,{Color=ink,Thickness=1.5})
-    local lensHandle=block("Frame",searchButton,px(7,2),px(19,19),ink,1)
-    lensHandle.Rotation=45
+    local searchIcon=UI.CreateIcon(searchButton,"search",surfaceTextColor(2),22)
+    searchIcon.AnchorPoint=Vector2.new(.5,.5)
+    searchIcon.Position=UDim2.fromScale(.5,.53)
+    searchButton.Visible=not hideToolbar
     local content=scroll(body,rect(1,0,1,-92),px(0,46))
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
     content.ScrollBarThickness=0
@@ -666,7 +710,7 @@ function UI.CreateWindow(opts)
         local q=fold(search.Text)
         local swapped=state.swap(q)
         local global=stars or q~="" or state.filter~=nil
-            favorite.TextColor3=stars and accent or muted
+            favorite.TextColor3=stars and accent or surfaceTextColor(2)
         for _,entry in ipairs(toolbarButtons) do
             UI.SetIconColor(entry.Icon,surfaceTextColor(2))
         end
@@ -696,6 +740,7 @@ function UI.CreateWindow(opts)
             end
             s.Frame.Visible=found and not s.Moving
             if s.ResizeGrip then s.ResizeGrip.Visible=found and not s.Moving and not state.lock end
+            if s.GripButton then s.GripButton.Visible=not state.lock end
             if found then
                 n=n+1
                 s.Header.Text=(s.Closed and not global and "    +  " or "    ")..
@@ -723,7 +768,8 @@ function UI.CreateWindow(opts)
         stars=not stars
         refresh()
     end)
-    favorite.TextSize=21
+    favorite.TextSize=23
+    favorite.Visible=not hideToolbar
     favorite.ZIndex=20
     search:GetPropertyChangedSignal("Text"):Connect(function() if search.Text~="" then api:BuildAll() end schedule() end)
     layout=function()
@@ -733,14 +779,19 @@ function UI.CreateWindow(opts)
         paneWidth=sidePaneWidth>0 and math.min(sidePaneWidth,math.floor(a*.38)) or 0
         local inset=paneWidth>0 and paneWidth+12 or 0
         sidePane.Visible=paneWidth>0 and not collapsed
-        sidePane.Position=px(12,tabPosition=="Left" and 52 or 100)
-        sidePane.Size=rect(0,paneWidth,1,tabPosition=="Left" and -110 or -158)
+        sidePane.Position=px(12,(hideTabs or tabPosition=="Left") and 52 or 100)
+        sidePane.Size=rect(0,paneWidth,1,(hideTabs or tabPosition=="Left") and -110 or -158)
         body.Position=px(12+inset,44)
         body.Size=rect(1,-24-inset,1,-54)
         local sw=math.min(230,math.floor(a*.36))
         local sidebarWidth=tabPosition=="Left" and math.min(150,math.floor(a*.3)) or 0
         local left=sidebarWidth>0 and sidebarWidth+10 or 0
-        if tabPosition=="Left" then
+        if hideTabs then
+            content.Position=px(0,0)
+            content.Size=rect(1,-16,1,-46)
+            scrollRail.Position=rect(1,-12,0,0)
+            scrollRail.Size=rect(0,12,1,-46)
+        elseif tabPosition=="Left" then
             tabs.Position=px(0,0)
             tabs.Size=rect(0,sidebarWidth,1,0)
             content.Position=px(left,0)
@@ -755,7 +806,7 @@ function UI.CreateWindow(opts)
             scrollRail.Position=rect(1,-12,0,52)
             scrollRail.Size=rect(0,12,1,-98)
         end
-        local headerHeight=collapsed and 44 or (tabPosition=="Left" and 44 or 94)
+        local headerHeight=(collapsed or hideTabs or tabPosition=="Left") and 44 or 94
         header.Size=rect(1,0,0,headerHeight)
         headerFill.Position=px(0,headerHeight==94 and 44 or 22)
         headerFill.Size=rect(1,0,0,headerHeight==94 and 50 or 22)
@@ -858,8 +909,10 @@ function UI.CreateWindow(opts)
     end)
     local grip=block("Frame",win,px(28,28),rect(1,-28,1,-28))
     grip.ZIndex=6
-    local edgeX=block("Frame",grip,px(16,2),px(9,19),accent,2)
-    local edgeY=block("Frame",grip,px(8,2),px(17,21),accent,2)
+    local edgeX=block("Frame",grip,px(13,2),px(16,19),accent,2)
+    local edgeY=block("Frame",grip,px(7,2),px(21,22),accent,2)
+    edgeX.AnchorPoint=Vector2.new(.5,.5)
+    edgeY.AnchorPoint=Vector2.new(.5,.5)
     edgeX.Rotation=-45; edgeY.Rotation=-45
     local function edgeHover(on)
         for _,obj in ipairs({edgeX,edgeY}) do
@@ -1177,7 +1230,8 @@ function UI.CreateWindow(opts)
         body.Visible,grip.Visible=not collapsed,not collapsed
         layout()
     end)
-    caption(win,"×",px(34,28),rect(1,-42,0,8),panel,function() api:RequestUnload() end)
+    local windowClose=caption(win,"×",px(34,28),rect(1,-42,0,8),panel,function() api:RequestUnload() end)
+    windowClose.TextSize=24
     local integrations,integrationOrder={},{}
     local function detachIntegration(entry)
         entry.active=false
@@ -1261,6 +1315,7 @@ function UI.CreateWindow(opts)
     local function cleanup(guiDestroying)
         if dead then return end
         dead=true
+        neonMotion(false)
         releaseHeldKeybinds()
         for _,releaseShortcut in ipairs(heldShortcuts) do safe(releaseShortcut) end
         table.clear(heldShortcuts)
@@ -1320,6 +1375,53 @@ function UI.CreateWindow(opts)
             if onClose then onClose() end
             layer:Destroy()
         end
+        return box
+    end
+    function api:ShowAbout(options)
+        options=options or {}
+        local box=popup(nil,600,438)
+        state.modal=true
+        local function label(text,size,pos,font,fontsize)
+            local obj=createCaption(box,text,size,pos)
+            obj.Font=font or Enum.Font.GothamMedium
+            obj.TextSize=fontsize or 14
+            obj.TextColor3=surfaceTextColor(2)
+            return obj
+        end
+        local heading=label("NineUI",rect(1,-100,0,48),px(22,16),Enum.Font.GothamBold,32)
+        api:StyleNeonText(heading)
+        label("Interface library  /  "..UI.Version,rect(1,-100,0,26),px(22,63),nil,14)
+        local close=createCaption(box,"×",px(36,32),rect(1,-48,0,14),field,closeFloat)
+        close.TextSize=24
+        close.TextXAlignment=Enum.TextXAlignment.Center
+        close.TextColor3=surfaceTextColor(2)
+        local function rule(y)
+            local line=createBlock("Frame",box,rect(1,-44,0,1),px(22,y),border.Color)
+            line.BackgroundTransparency=.65
+        end
+        rule(98)
+        label("ABOUT NINEUI",rect(1,-44,0,24),px(22,107),Enum.Font.GothamBold,13)
+        local description=label("A customizable Roblox interface library for building organized windows, controls and configuration panels.",rect(1,-44,0,48),px(22,133),nil,14)
+        description.TextWrapped=true
+        description.TextYAlignment=Enum.TextYAlignment.Top
+        label("Created by  "..(options.Creator or "NineUI contributors"),rect(1,-44,0,24),px(22,182))
+        label("Repository  /  "..(options.Repository or "eye-9 / nineeyes"),rect(1,-44,0,24),px(22,207))
+        rule(242)
+        label("LATEST CHANGES",rect(1,-44,0,25),px(22,251),Enum.Font.GothamBold,13)
+        local notes=label(UI.ReleaseNotes or "Release notes unavailable.",rect(1,-44,0,86),px(22,278),nil,13)
+        notes.TextWrapped=true
+        notes.TextYAlignment=Enum.TextYAlignment.Top
+        local function link(name,icon,x,callback)
+            local button=createCaption(box,"     "..name,px(116,32),rect(0,x,1,-46),field,function()
+                if callback then safe(callback) end
+            end)
+            button.TextXAlignment=Enum.TextXAlignment.Center
+            button.TextColor3=surfaceTextColor(3)
+            local image=UI.CreateIcon(button,icon,surfaceTextColor(3),16)
+            image.Position=px(8,8)
+        end
+        link("GitHub","github",22,options.OnGitHub)
+        link("Discord","discord",148,options.OnDiscord)
         return box
     end
     function api:Confirm(title,description,fn,yes)
@@ -1456,11 +1558,11 @@ function UI.CreateWindow(opts)
             if animated then animate(obj,.22,{BackgroundColor3=palette[i]}) else obj.BackgroundColor3=palette[i] end
         end
         for obj in pairs(fonts) do obj.TextColor3=surfaceTextColor(surfaces[obj] or 2) end
+        for label in pairs(neonLabels) do if label.Parent then label.TextColor3=Color3.new(1,1,1) end end
         for obj,i in pairs(surfaces) do if obj:IsA("TextBox") then obj.TextColor3=foreground(palette[i]) end end
         for _,c in ipairs(controls) do if c.Alpha then c.Paint() end end
         search.TextColor3=surfaceTextColor(3)
-        lensStroke.Color=surfaceTextColor(3)
-        lensHandle.BackgroundColor3=surfaceTextColor(3)
+        UI.SetIconColor(searchIcon,surfaceTextColor(2))
         api:SetAccent(Color3.fromHex(t[4]))
         refresh()
     end
@@ -1484,6 +1586,7 @@ function UI.CreateWindow(opts)
     end
     function api:SetAnimations(enabled)
         motion=enabled
+        neonMotion(motion)
         if not motion then
             if searchTween then
                 searchTween:Cancel()
@@ -1852,6 +1955,7 @@ function UI.CreateWindow(opts)
         if match then match.Run() end
     end)
     function api:Palette(localOnly)
+        if hideToolbar then return end
         setSearchOpen(true)
         state.localOnly,state.filter,state.focus=localOnly,nil,nil
         api:SetVisible(true)
@@ -1917,10 +2021,10 @@ function UI.CreateWindow(opts)
         end
         if index==2 then
             for obj in pairs(fonts) do if not surfaces[obj] then obj.TextColor3=surfaceTextColor(2) end end
+            for label in pairs(neonLabels) do if label.Parent then label.TextColor3=Color3.new(1,1,1) end end
         elseif index==3 then
             search.TextColor3=surfaceTextColor(3)
-            lensStroke.Color=surfaceTextColor(3)
-            lensHandle.BackgroundColor3=surfaceTextColor(3)
+            UI.SetIconColor(searchIcon,surfaceTextColor(2))
         end
         api:SetAccent(accent)
         refresh()
@@ -1939,12 +2043,12 @@ function UI.CreateWindow(opts)
         assert(color==nil or typeof(color)=="Color3","Expected text color")
         textOverride=color
         for obj in pairs(fonts) do obj.TextColor3=surfaceTextColor(surfaces[obj] or 2) end
+        for label in pairs(neonLabels) do if label.Parent then label.TextColor3=Color3.new(1,1,1) end end
         for obj,i in pairs(surfaces) do
             if obj:IsA("TextBox") then obj.TextColor3=surfaceTextColor(i) end
         end
         search.TextColor3=surfaceTextColor(3)
-        lensStroke.Color=surfaceTextColor(3)
-        lensHandle.BackgroundColor3=surfaceTextColor(3)
+        UI.SetIconColor(searchIcon,surfaceTextColor(2))
         api:SetAccent(accent)
         refresh()
     end
@@ -2612,6 +2716,7 @@ function UI.CreateWindow(opts)
             end)
             f.AutomaticSize=Enum.AutomaticSize.Y
             s.Stack=stack(f,false,state.geometry.gap or (compact and 3 or 9))
+            s.Stack.HorizontalAlignment=Enum.HorizontalAlignment.Center
             make("UIPadding",f,{PaddingLeft=UDim.new(0,9),PaddingRight=UDim.new(0,9),
                 PaddingBottom=UDim.new(0,16),PaddingTop=UDim.new(0,5)})
             s.Header=caption(f,title,rect(1,0,0,30),nil,nil,function()
@@ -2622,6 +2727,7 @@ function UI.CreateWindow(opts)
             s.Rail=block("Frame",s.Header,px(3,18),px(0,9),accent,2)
             block("Frame",s.Header,rect(1,33,0,1),rect(0,0,1,-1),rgb(96,102,121)).BackgroundTransparency=.45
             local gripButton=caption(s.Header,"",px(30,28),rect(1,3,0,0),field)
+            s.GripButton=gripButton
             gripButton.TextXAlignment=Enum.TextXAlignment.Center
             for i=0,5 do block("Frame",gripButton,px(3,3),px(10+i%2*7,6+math.floor(i/2)*6),muted,2) end
             handle(gripButton,function(p) return arrange(s,false,p) end)

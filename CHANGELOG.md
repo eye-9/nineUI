@@ -1,3 +1,12 @@
+# 0.6.13 preview
+
+- Added a fixed About panel with the library version, release notes and configurable links.
+- Added animated white text styling that respects the global animation setting.
+- Added settings-window options to hide tabs and toolbar controls.
+- Refined close buttons, resize grips and search icon alignment. Added a C config icon.
+
+# Previous releases
+
 # 0.6.12 preview
 
 - Added a reusable config manager and optional background patterns and images.

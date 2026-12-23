@@ -1,8 +1,18 @@
-# NineUI 0.6.12 · preview
+# NineUI 0.6.13 · preview
 
 `UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
 
 NineUI is a client-side UI library for Roblox scripts written in Luau. Load NineUI.lua with an executor or install it as a ModuleScript. The example and smoke test are separate files.
+
+## About and appearance
+
+Use window:ShowAbout({Creator="Your name", Repository="owner / project",
+OnGitHub=function() end, OnDiscord=function() end}) to open a fixed About panel.
+The panel displays the loaded library's version and release notes automatically.
+Set HideTabs=true and HideToolbarControls=true when creating a settings window.
+Use window:StyleNeonText(label) for a white animated text highlight. Global
+animations can be disabled with SetAnimations(false). Use the config icon for
+a letter C. SetBackgroundPattern("Grid") enables the grid pattern.
 
 ## Interface
 
