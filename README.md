@@ -1,4 +1,4 @@
-# NineUI 0.6.36 · preview
+# NineUI 0.6.38 · preview
 
 ## Section layout
 
@@ -400,3 +400,13 @@ overlay:SetEditing(true)
 ```
 
 Use `GetLayout()` and `SetLayout(layout)` to save and restore positions. Set `EditWhenHidden = true` on a group to make it available in the editor even when hidden. The editor's red border and guides are only shown while editing.
+
+
+Overlay options include `Responsive`, `ReferenceWidth`, `ReferenceHeight`, `MoveItems`, `SafeZones` and `ShowSafeZones`. Safe zones use normalized screen coordinates and appear in the editor. Set `MoveItems = false` to move each group as a unit. `EditorStyles`, `GetStyle` and `OnStyleChanged` provide a centered style selector. `ToggleKey` accepts a key or a function returning one.
+
+```lua
+fps:SetValueColor(42, {
+    {Below = 25, Color = Color3.fromRGB(245,75,75)},
+    {Below = 45, Color = Color3.fromRGB(245,190,70)},
+}, Color3.new(1,1,1))
+```

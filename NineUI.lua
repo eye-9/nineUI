@@ -1,12 +1,12 @@
--- NineUI 0.6.36 | Client ModuleScript
+-- NineUI 0.6.38 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.36",
-    ReleaseNotes="0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.38",
+    ReleaseNotes="0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -2392,6 +2392,7 @@ function UI.CreateWindow(opts)
         feed.Position=position
         feed.AnchorPoint=anchor or Vector2.zero
     end
+    function api:GetHotkey() return menuKey end
     function api:SetHotkey(key)
         for _,c in ipairs(shortcuts) do assert(c:Get()~=key.Name,"Key in use") end
         menuKey=key
@@ -5309,11 +5310,15 @@ function UI.CreateOverlay(options)
     local overlay={}
     local function viewport()
         local v=root.AbsoluteSize
-        if v.X<1 or v.Y<1 then return Vector2.new(1920,1080) end
+        if not v or v.X<1 or v.Y<1 then return Vector2.new(1920,1080) end
         return v
     end
+    local responsive=options.Responsive==true
+    local refWidth,refHeight=options.ReferenceWidth or 1920,options.ReferenceHeight or 1080
     local function layout(g)
-        local sc=g.Scale
+        local vp=viewport()
+        local factor=responsive and math.clamp(math.min(vp.X/math.max(1,refWidth),vp.Y/math.max(1,refHeight)),.65,1.5) or 1
+        local sc=g.Scale*factor
         local x,y,w,h=0,0,0,0
         for _,item in ipairs(g.Items) do
             local iw,ih
@@ -5378,6 +5383,15 @@ function UI.CreateOverlay(options)
             it.Outline=makeGui("UIStroke",obj,{Color=Color3.fromRGB(115,125,137),Thickness=1,Enabled=editing})
             function it:SetText(v) if self.Kind~="Text" or self.Text==v then return end; self.Text=tostring(v); self.Frame.Text=self.Text; layout(g) end
             function it:SetColor(v) if self.Kind=="Text" then self.Frame.TextColor3=v else self.Fill.BackgroundColor3=v end end
+            function it:SetValueColor(value,rules,defaultColor)
+                local selected=defaultColor
+                for _,rule in ipairs(rules or {}) do
+                    if (rule.Below and value<rule.Below) or (rule.Above and value>rule.Above) then
+                        selected=rule.Color; break
+                    end
+                end
+                if selected then self:SetColor(selected) end
+            end
             function it:SetProgress(v) if self.Fill then self.Fill.Size=UDim2.fromScale(math.clamp(v,0,1),1) end end
             function it:SetVisible(v) if self.Visible~=(v==true) then self.Visible=v==true; layout(g) end end
             function it:SetOffset(x,y) self.X,self.Y=x,y; layout(g) end
@@ -5387,8 +5401,13 @@ function UI.CreateOverlay(options)
                 layout(g)
             end
             it.Grip=makeGui("TextButton",obj,{Text="◢",Size=UDim2.fromOffset(12,12),Position=UDim2.new(1,-12,1,-12),TextSize=10,BackgroundColor3=Color3.fromRGB(39,42,49),TextColor3=Color3.new(1,1,1),BorderSizePixel=0,ZIndex=25,Visible=editing})
-            bind(obj,g,it,"Item")
-            bind(it.Grip,g,it,"Scale")
+            if options.MoveItems==false then
+                bind(obj,g,nil,"Move")
+                it.Grip.Visible=false
+            else
+                bind(obj,g,it,"Item")
+                bind(it.Grip,g,it,"Scale")
+            end
             table.insert(g.Items,it); layout(g)
             return it
         end
@@ -5420,14 +5439,42 @@ function UI.CreateOverlay(options)
             end
         end
     end
+    local zoneFrames={}
+    local function drawZones()
+        for _,z in ipairs(zoneFrames) do z:Destroy() end
+        table.clear(zoneFrames)
+        if not editing or options.ShowSafeZones==false then return end
+        for _,z in ipairs(options.SafeZones or {}) do
+            local f=makeGui("Frame",root,{Position=UDim2.fromScale(z.X or 0,z.Y or 0),Size=UDim2.fromScale(z.Width or .1,z.Height or .1),
+                BackgroundColor3=Color3.fromRGB(228,157,72),BackgroundTransparency=.90,BorderSizePixel=0,ZIndex=15})
+            makeGui("UIStroke",f,{Color=Color3.fromRGB(228,157,72),Transparency=.45,Thickness=1})
+            makeGui("TextLabel",f,{Text=z.Name or "Safe zone",Size=UDim2.new(1,0,0,18),BackgroundTransparency=1,
+                TextColor3=Color3.fromRGB(240,185,112),TextSize=11,Font=Enum.Font.GothamMedium,ZIndex=16})
+            table.insert(zoneFrames,f)
+        end
+    end
+    function overlay:SetResponsive(enabled,width,height)
+        responsive=enabled==true
+        refWidth=width or refWidth; refHeight=height or refHeight
+        for _,g in ipairs(groups) do layout(g) end
+    end
+    function overlay:SetSafeZones(zones,show)
+        options.SafeZones=zones or {}
+        options.ShowSafeZones=show~=false
+        drawZones()
+    end
+    table.insert(connections,root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if responsive then for _,g in ipairs(groups) do layout(g) end end
+    end))
     function overlay:SetEditing(value,commit)
         if dead or editing==(value==true) then return end
         editing=value==true
         if editing then backup=self:GetLayout()
         elseif commit==false and backup then self:SetLayout(backup) end
         drag=nil; border.Visible=editing; bar.Visible=editing; vx.Visible=false; hy.Visible=false
+        drawZones()
         for _,g in ipairs(groups) do
-            for _,it in ipairs(g.Items) do it.Outline.Enabled=editing; it.Grip.Visible=editing end
+            for _,it in ipairs(g.Items) do it.Outline.Enabled=editing and options.MoveItems~=false; it.Grip.Visible=editing and options.MoveItems~=false end
             layout(g)
         end
         if not editing and options.OnEditFinished then options.OnEditFinished(commit~=false,self:GetLayout()) end
@@ -5438,22 +5485,39 @@ function UI.CreateOverlay(options)
         for _,c in ipairs(connections) do c:Disconnect() end
         gui:Destroy()
     end
-    button(bar,"Apply",UDim2.fromOffset(132,4),UDim2.fromOffset(62,28),function() overlay:SetEditing(false,true) end)
+    local apply=button(bar,"Apply",UDim2.fromOffset(132,4),UDim2.fromOffset(62,28),function() overlay:SetEditing(false,true) end)
+    apply.TextColor3=Color3.fromRGB(163,232,255)
+    apply.TextStrokeColor3=Color3.fromRGB(60,185,255)
+    apply.TextStrokeTransparency=.35
+    apply.Font=Enum.Font.GothamBold
+    makeGui("UIStroke",apply,{Color=Color3.fromRGB(100,205,235),Transparency=.25,Thickness=1})
     button(bar,"Cancel",UDim2.fromOffset(197,4),UDim2.fromOffset(60,28),function() overlay:SetEditing(false,false) end)
-    if options.EditorActions then
-        local actions=options.EditorActions
-        bar.Size=UDim2.fromOffset(130+#actions*66,36)
-        bar.Position=UDim2.new(1,-(142+#actions*66),1,-48)
-        for i,action in ipairs(actions) do
-            button(bar,action.Name,UDim2.fromOffset((i-1)*66+3,4),UDim2.fromOffset(63,28),function() action.Run(overlay) end)
+    if options.EditorStyles then
+        local chooser=makeGui("Frame",root,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),
+            Size=UDim2.fromOffset(156,34),BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=30})
+        local list=makeGui("Frame",chooser,{Position=UDim2.fromOffset(0,36),Size=UDim2.fromOffset(156,#options.EditorStyles*30),
+            BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=31})
+        local current=options.CurrentStyle or options.EditorStyles[1]
+        local selectStyle=button(chooser,"Style: "..tostring(current).." ▾",UDim2.fromOffset(0,0),UDim2.fromOffset(156,34),function() list.Visible=not list.Visible end)
+        selectStyle.ZIndex=32
+        for i,name in ipairs(options.EditorStyles) do
+            local b=button(list,name,UDim2.fromOffset(0,(i-1)*30),UDim2.fromOffset(156,28),function()
+                current=name; selectStyle.Text="Style: "..name.." ▾"; list.Visible=false
+                if options.OnStyleChanged then options.OnStyleChanged(name) end
+            end)
+            b.ZIndex=32
         end
-        local children=bar:GetChildren()
-        local count=0
-        for _,child in ipairs(children) do
-            if child:IsA("TextButton") and (child.Text=="Apply" or child.Text=="Cancel") then
-                child.Position=UDim2.fromOffset(#actions*66+(child.Text=="Apply" and 3 or 66),4)
-            end
-        end
+        table.insert(connections,border:GetPropertyChangedSignal("Visible"):Connect(function()
+            chooser.Visible=border.Visible; list.Visible=false
+            if border.Visible and options.GetStyle then selectStyle.Text="Style: "..tostring(options.GetStyle()).." ▾" end
+        end))
+    end
+    if options.ToggleKey then
+        local keys=game:GetService("UserInputService")
+        table.insert(connections,keys.InputBegan:Connect(function(e,used)
+            local key=type(options.ToggleKey)=="function" and options.ToggleKey() or options.ToggleKey
+            if editing and not used and e.KeyCode==key then overlay:SetEditing(false,true) end
+        end))
     end
     local input=game:GetService("UserInputService")
     table.insert(connections,input.InputChanged:Connect(function(e)

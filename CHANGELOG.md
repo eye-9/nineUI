@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.38
+
+- Added responsive scaling, threshold colors and editor safe zones.
+- Added grouped movement, centered style selection and a hotkey to leave the editor.
+
+# Changelog
+
 ## 0.6.36
 
 - Added optional overlays with text, progress bars, grouped layout and an interactive editor.
