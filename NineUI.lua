@@ -1,4 +1,4 @@
--- NineUI 0.6.45 | Client ModuleScript
+-- NineUI 0.6.46 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,8 +6,8 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.45",
-    ReleaseNotes="0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.46",
+    ReleaseNotes="0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -5438,6 +5438,7 @@ function UI.CreateMannequinPreview(parent)
     local distance=label(stage,"24 m")
     local healthText=label(stage,"100 HP")
     local model,bounds,boundsSize,original=nil,nil,nil,{}
+    local snapshot,disposed=nil,false
     local opts={}
     local api={}
     local function place(obj,x,y,w,h)
@@ -5554,43 +5555,75 @@ function UI.CreateMannequinPreview(parent)
             end
         end
     end
-    function api:SetCharacter(character)
-        -- Keep the previous illustration until a replacement is ready.
-        if not character then
-            if model then model:Destroy() end
-            model,bounds,boundsSize,original=nil,nil,nil,{}
-            view.Visible=false; fallback.Visible=true
-            render()
-            return false
+    local function prepare(copy)
+        for _,obj in ipairs(copy:GetDescendants()) do
+            if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") or obj:IsA("Animator") then
+                obj:Destroy()
+            elseif obj:IsA("Humanoid") then
+                -- A viewport is a static illustration and must not enter the death state.
+                obj.BreakJointsOnDeath=false
+                obj.RequiresNeck=false
+                obj.EvaluateStateMachine=false
+                obj.Health=obj.MaxHealth
+                obj.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+            elseif obj:IsA("BasePart") then
+                obj.Anchored=true; obj.CanCollide=false; obj.CanTouch=false; obj.CanQuery=false
+            end
         end
+        assert(copy:FindFirstChild("Head"),"Incomplete avatar")
+        copy:PivotTo(CFrame.new())
+    end
+    local function install(copy)
+        local newBounds,newSize=copy:GetBoundingBox()
+        assert(newSize.Y>0,"Empty avatar")
+        local colors={}
+        for _,obj in ipairs(copy:GetDescendants()) do
+            if obj:IsA("BasePart") then colors[obj]=obj.Color end
+        end
+        local previous=model
+        model,bounds,boundsSize,original=copy,newBounds,newSize,colors
+        copy.Parent=world
+        if previous then previous:Destroy() end
+        view.Visible=true; fallback.Visible=false
+        copy.AncestryChanged:Connect(function()
+            if disposed or model~=copy or copy.Parent==world then return end
+            task.defer(function()
+                if disposed or model~=copy or not world.Parent or not snapshot then return end
+                local ok,replacement=pcall(function() return snapshot:Clone() end)
+                if ok and replacement then
+                    local installed=pcall(install,replacement)
+                    if installed then render() else replacement:Destroy() end
+                end
+            end)
+        end)
+    end
+    function api:SetCharacter(character)
+        if disposed or not character then return false end
+        local humanoid=character:FindFirstChildOfClass("Humanoid")
+        if humanoid and humanoid.Health<=0 then return false end
         local arch=character.Archivable
         local ok,copy=pcall(function() character.Archivable=true; return character:Clone() end)
         pcall(function() character.Archivable=arch end)
         if not ok or not copy then return false end
-        local newBounds,newSize,newOriginal
-        local ready=pcall(function()
-            for _,obj in ipairs(copy:GetDescendants()) do
-                if obj:IsA("LuaSourceContainer") or obj:IsA("Tool") then
-                    obj:Destroy()
-                elseif obj:IsA("BasePart") then
-                    obj.Anchored=true; obj.CanCollide=false; obj.CanTouch=false; obj.CanQuery=false
-                end
-            end
-            copy.Parent=world
-            copy:PivotTo(CFrame.new())
-            newBounds,newSize=copy:GetBoundingBox()
-            newOriginal={}
-            for _,obj in ipairs(copy:GetDescendants()) do
-                if obj:IsA("BasePart") then newOriginal[obj]=obj.Color end
-            end
+        local ready,backup=pcall(function()
+            prepare(copy)
+            copy.Archivable=true
+            return copy:Clone()
         end)
-        if not ready then copy:Destroy(); return false end
-        local previous=model
-        model,bounds,boundsSize,original=copy,newBounds,newSize,newOriginal
-        if previous then previous:Destroy() end
-        view.Visible=true; fallback.Visible=false
+        if not ready or not backup then copy:Destroy(); return false end
+        local installed=pcall(install,copy)
+        if not installed then backup:Destroy(); copy:Destroy(); return false end
+        local old=snapshot
+        snapshot=backup
+        if old then old:Destroy() end
         render()
         return true
+    end
+    if view.Destroying then
+        view.Destroying:Connect(function()
+            disposed=true
+            if snapshot then snapshot:Destroy(); snapshot=nil end
+        end)
     end
     function api:SetOptions(options) opts=options or {}; render() end
     stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(render)

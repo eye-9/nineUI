@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.46
+
+- Preserved a detached avatar snapshot and restored the preview if its model is removed.
+- Disabled humanoid simulation in the static viewport.
+
 ## 0.6.45
 
 - Preserved the previous avatar preview until a replacement is ready.
