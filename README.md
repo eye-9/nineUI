@@ -1,4 +1,8 @@
-# NineUI 0.6.51 · preview
+# NineUI 0.6.52
+
+Preview construction errors no longer interrupt window startup.
+
+# NineUI 0.6.52 · preview
 
 ## Section layout
 
