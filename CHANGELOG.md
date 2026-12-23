@@ -1,10 +1,3 @@
-# 0.6.15 preview
-
-- Balanced card margins and increased spacing below tabs.
-- Redesigned About with a centered masthead and a release-notes-only scroll area.
-- Moved favorites to sections and added live window bounds and section ordering.
-- Disabled neon strokes and gradients when animations are off.
-
 # 0.6.14 preview
 
 - Fixed section spacing and centered toolbar icons.
