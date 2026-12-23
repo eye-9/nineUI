@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.40
+
+- Fixed title-bar mouse dragging.
+- Moved overlay style, Apply and Cancel controls into a centered panel.
+
+# Changelog
+
 ## 0.6.39
 
 - Made the overlay style selector explicitly visible during editing and added a shortcut in the editor toolbar.

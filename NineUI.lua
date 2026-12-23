@@ -1,12 +1,12 @@
--- NineUI 0.6.39 | Client ModuleScript
+-- NineUI 0.6.40 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.39",
-    ReleaseNotes="0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.40",
+    ReleaseNotes="0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -1221,19 +1221,35 @@ function UI.CreateWindow(opts)
             content.CanvasPosition=Vector2.new(0,math.clamp(initial+(q.Y-p.Y)/scale*range/travel,0,range))
         end
     end,function() animate(scrollThumb,.16,{Size=rect(0,5,1,0)}) end)
-    if not opts.FixedWindow then handle(bar,function(p)
-        local left,top=x or 0,y or 0
-        return function(t)
-            if math.abs(t.X-p.X)+math.abs(t.Y-p.Y)>5 then titleDragged=true end
-            x,y=left+(t.X-p.X)/scale,top+(t.Y-p.Y)/scale
+    if not opts.FixedWindow then
+        local function startWindowDrag(e)
+            if windowDrag or (e.UserInputType~=Enum.UserInputType.MouseButton1 and e.UserInputType~=Enum.UserInputType.Touch) then return end
+            local p=e.UserInputType==Enum.UserInputType.Touch and Vector2.new(e.Position.X,e.Position.Y) or Input:GetMouseLocation()
+            windowDrag={Pointer=e,Start=p,X=x or 0,Y=y or 0}
+            titleDragged=false
+        end
+        listen(bar.InputBegan,startWindowDrag)
+        listen(Input.InputChanged,function(e)
+            local d=windowDrag
+            if not d then return end
+            local touch=d.Pointer.UserInputType==Enum.UserInputType.Touch
+            if (touch and e~=d.Pointer) or (not touch and e.UserInputType~=Enum.UserInputType.MouseMovement) then return end
+            local p=touch and Vector2.new(e.Position.X,e.Position.Y) or Input:GetMouseLocation()
+            local delta=p-d.Start
+            if math.abs(delta.X)+math.abs(delta.Y)>5 then titleDragged=true end
+            x,y=d.X+delta.X/scale,d.Y+delta.Y/scale
             if opts.Snap~=false then
                 local edge=(root.AbsoluteSize-win.AbsoluteSize)/scale
                 if x<9 then x=0 elseif x>edge.X-9 then x=edge.X end
                 if y<9 then y=0 elseif y>edge.Y-9 then y=edge.Y end
             end
             layout()
-        end
-    end) end
+        end)
+        listen(Input.InputEnded,function(e)
+            if windowDrag and (e==windowDrag.Pointer or
+                (e.UserInputType==Enum.UserInputType.MouseButton1 and windowDrag.Pointer.UserInputType==e.UserInputType)) then windowDrag=nil end
+        end)
+    end
     local grip=block("Frame",win,px(28,28),rect(1,-28,1,-28))
     grip.ZIndex=6
     local edgeX=block("Frame",grip,px(13,2),px(16,19),accent,2)
@@ -1276,7 +1292,9 @@ function UI.CreateWindow(opts)
         if drag and (e==pointer or (pointer.UserInputType==Enum.UserInputType.MouseButton1
             and e.UserInputType==Enum.UserInputType.MouseMovement)) then drag(e.Position) end
     end)
+    local windowDrag
     local function release(commit)
+        windowDrag=nil
         local drop=state.drop
         local finish=finishPointer
         finishPointer=nil
@@ -5306,7 +5324,7 @@ function UI.CreateOverlay(options)
         b.Activated:Connect(fn)
         return b
     end
-    local bar=makeGui("Frame",root,{Size=UDim2.fromOffset(260,36),Position=UDim2.new(1,-272,1,-48),BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=30})
+    local bar=makeGui("Frame",root,{AnchorPoint=Vector2.new(.5,.5),Size=UDim2.fromOffset(300,40),Position=UDim2.fromScale(.5,.5),BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=30})
     local overlay={}
     local function viewport()
         local v=root.AbsoluteSize
@@ -5466,7 +5484,7 @@ function UI.CreateOverlay(options)
     table.insert(connections,root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
         if responsive then for _,g in ipairs(groups) do layout(g) end end
     end))
-    local chooser,styleList,styleButton
+    local styleList,styleButton
     function overlay:SetEditing(value,commit)
         if dead or editing==(value==true) then return end
         editing=value==true
@@ -5474,10 +5492,9 @@ function UI.CreateOverlay(options)
         elseif commit==false and backup then self:SetLayout(backup) end
         drag=nil; border.Visible=editing; bar.Visible=editing; vx.Visible=false; hy.Visible=false
         drawZones()
-        if chooser then
-            chooser.Visible=editing
+        if styleList then
             styleList.Visible=false
-            if editing and options.GetStyle then styleButton.Text="Style: "..tostring(options.GetStyle()).." ▾" end
+            if editing and options.GetStyle then styleButton.Text="Style: "..tostring(options.GetStyle()) end
         end
         for _,g in ipairs(groups) do
             for _,it in ipairs(g.Items) do it.Outline.Enabled=editing and options.MoveItems~=false; it.Grip.Visible=editing and options.MoveItems~=false end
@@ -5491,30 +5508,23 @@ function UI.CreateOverlay(options)
         for _,c in ipairs(connections) do c:Disconnect() end
         gui:Destroy()
     end
-    local apply=button(bar,"Apply",UDim2.fromOffset(132,4),UDim2.fromOffset(62,28),function() overlay:SetEditing(false,true) end)
+    local apply=button(bar,"Apply",UDim2.fromOffset(143,5),UDim2.fromOffset(75,30),function() overlay:SetEditing(false,true) end)
     apply.TextColor3=Color3.fromRGB(163,232,255)
     apply.TextStrokeColor3=Color3.fromRGB(60,185,255)
     apply.TextStrokeTransparency=.35
     apply.Font=Enum.Font.GothamBold
     makeGui("UIStroke",apply,{Color=Color3.fromRGB(100,205,235),Transparency=.25,Thickness=1})
-    button(bar,"Cancel",UDim2.fromOffset(197,4),UDim2.fromOffset(60,28),function() overlay:SetEditing(false,false) end)
+    button(bar,"Cancel",UDim2.fromOffset(223,5),UDim2.fromOffset(72,30),function() overlay:SetEditing(false,false) end)
     if options.EditorStyles then
-        chooser=makeGui("Frame",root,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),
-            Size=UDim2.fromOffset(168,36),BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=30})
-        styleList=makeGui("Frame",root,{Position=UDim2.new(.5,-84,.5,21),Size=UDim2.fromOffset(168,#options.EditorStyles*32),
+        styleList=makeGui("Frame",root,{AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,.5,24),Size=UDim2.fromOffset(140,#options.EditorStyles*32),
             BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=31})
         local current=options.CurrentStyle or options.EditorStyles[1]
-        styleButton=button(chooser,"Style: "..tostring(current).." ▾",UDim2.fromOffset(0,0),UDim2.fromOffset(168,36),function()
-            styleList.Visible=not styleList.Visible
-        end)
-        styleButton.ZIndex=32
-        button(bar,"Style ▾",UDim2.fromOffset(4,4),UDim2.fromOffset(120,28),function()
-            chooser.Visible=true
+        styleButton=button(bar,"Style: "..tostring(current),UDim2.fromOffset(5,5),UDim2.fromOffset(133,30),function()
             styleList.Visible=not styleList.Visible
         end)
         for i,name in ipairs(options.EditorStyles) do
-            local b=button(styleList,name,UDim2.fromOffset(0,(i-1)*32),UDim2.fromOffset(168,30),function()
-                current=name; styleButton.Text="Style: "..name.." ▾"; styleList.Visible=false
+            local b=button(styleList,name,UDim2.fromOffset(0,(i-1)*32),UDim2.fromOffset(140,30),function()
+                current=name; styleButton.Text="Style: "..name; styleList.Visible=false
                 if options.OnStyleChanged then options.OnStyleChanged(name) end
             end)
             b.ZIndex=32
