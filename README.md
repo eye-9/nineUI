@@ -1,4 +1,4 @@
-# NineUI 0.6.35 · preview
+# NineUI 0.6.36 · preview
 
 ## Section layout
 
@@ -373,3 +373,30 @@ Unmount(id) returns true when an integration is removed and false if it is alrea
 Use `window:PickColor(initialColor, onChanged, {Title = "Color"})` for the shared picker. Changes apply immediately. Close it with the top-right button. An optional `Palette` accepts up to 14 Color3 values and `OnClose` runs on dismissal. Section ColorPicker controls use the same editor.
 
 Picker action icons are adapted from Lucide 0.468.0. Original SVGs and ISC license are in `assets/lucide`. Copy and paste use the internal color buffer, with system clipboard support when available.
+
+
+## Overlays
+
+Create an optional screen overlay independently of a window. Groups support horizontal or vertical layouts, position, scale and opacity. Text and bars can be updated independently. The editor provides drag handles, resize handles, center guides, Apply and Cancel.
+
+```lua
+local overlay = NineUI.CreateOverlay({
+    Name = "MyOverlay",
+    Snap = true,
+    SnapDistance = 12,
+    OnEditFinished = function(applied, layout)
+        if applied then print(layout[1].X, layout[1].Y) end
+    end,
+})
+local stats = overlay:AddGroup({X = .02, Y = .9, Layout = "Horizontal", Opacity = .3})
+local fps = stats:AddText("FPS: 60", Color3.new(1,1,1), {Size = 13})
+local hp = overlay:AddGroup({X = .45, Y = .87})
+local bar = hp:AddBar(Color3.fromRGB(80,220,130), {Width = 180, Height = 8})
+bar:SetProgress(.75)
+fps:SetText("FPS: 75")
+overlay:SetEditing(true)
+-- When no longer needed:
+-- overlay:Destroy()
+```
+
+Use `GetLayout()` and `SetLayout(layout)` to save and restore positions. Set `EditWhenHidden = true` on a group to make it available in the editor even when hidden. The editor's red border and guides are only shown while editing.

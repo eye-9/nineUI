@@ -1,12 +1,12 @@
--- NineUI 0.6.35 | Client ModuleScript
+-- NineUI 0.6.36 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.35",
-    ReleaseNotes="0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.36",
+    ReleaseNotes="0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -84,7 +84,7 @@ local function boldCross(button)
         local bar=block("Frame",button,px(15,3),rect(.5,0,.5,0),button.TextColor3,2)
         bar.AnchorPoint=Vector2.new(.5,.5)
         bar.Rotation=angle
-        bar.ZIndex=button.ZIndex+1
+        bar.ZIndex=(button.ZIndex or 1)+1
     end
 end
 local function stack(parent,horizontal,gap)
@@ -5274,6 +5274,227 @@ function UI.Demo()
     main:Select()
     w:Start()
     return w
+end
+
+-- Overlay API. Instances are created only on request; ordinary windows do not depend on it.
+function UI.CreateOverlay(options)
+    options=options or {}
+    local parent=options.Parent or Players.LocalPlayer:WaitForChild("PlayerGui")
+    local gui=Instance.new("ScreenGui")
+    gui.Name=options.Name or "NineUIOverlay"
+    gui.ResetOnSpawn=false
+    gui.IgnoreGuiInset=true
+    gui.DisplayOrder=options.DisplayOrder or 40
+    local groups={}
+    local editing,dead=false,false
+    local connections={}
+    local drag,backup
+    local function makeGui(class,p,props)
+        local obj=Instance.new(class)
+        for k,v in pairs(props) do obj[k]=v end
+        obj.Parent=p
+        return obj
+    end
+    local root=makeGui("Frame",gui,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,BorderSizePixel=0})
+    local border=makeGui("Frame",root,{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,BorderSizePixel=0,Visible=false,ZIndex=20})
+    makeGui("UIStroke",border,{Color=Color3.fromRGB(211,76,83),Thickness=2})
+    local vx=makeGui("Frame",root,{Size=UDim2.new(0,1,1,0),Position=UDim2.fromScale(.5,0),BackgroundColor3=Color3.fromRGB(100,205,235),BorderSizePixel=0,Visible=false,ZIndex=21})
+    local hy=makeGui("Frame",root,{Size=UDim2.new(1,0,0,1),Position=UDim2.fromScale(0,.5),BackgroundColor3=Color3.fromRGB(100,205,235),BorderSizePixel=0,Visible=false,ZIndex=21})
+    local function button(p,text,pos,size,fn)
+        local b=makeGui("TextButton",p,{Text=text,Position=pos,Size=size,BackgroundColor3=Color3.fromRGB(39,42,49),TextColor3=Color3.fromRGB(240,242,248),Font=Enum.Font.GothamMedium,TextSize=12,BorderSizePixel=0,ZIndex=30})
+        b.Activated:Connect(fn)
+        return b
+    end
+    local bar=makeGui("Frame",root,{Size=UDim2.fromOffset(260,36),Position=UDim2.new(1,-272,1,-48),BackgroundColor3=Color3.fromRGB(25,27,32),BorderSizePixel=0,Visible=false,ZIndex=30})
+    local overlay={}
+    local function viewport()
+        local v=root.AbsoluteSize
+        if v.X<1 or v.Y<1 then return Vector2.new(1920,1080) end
+        return v
+    end
+    local function layout(g)
+        local sc=g.Scale
+        local x,y,w,h=0,0,0,0
+        for _,item in ipairs(g.Items) do
+            local iw,ih
+            if item.Kind=="Text" then
+                iw=math.max(18,math.ceil(#item.Text*item.Size*sc*.60))
+                ih=math.ceil(item.Size*sc*1.35)
+                item.Frame.TextSize=math.clamp(item.Size*sc,8,64)
+            else
+                iw,ih=math.max(1,item.Width*sc),math.max(1,item.Height*sc)
+            end
+            item.Frame.Position=UDim2.fromOffset(x+item.X,y+item.Y)
+            item.Frame.Size=UDim2.fromOffset(iw,ih)
+            item.Frame.Visible=item.Visible or (editing and g.EditWhenHidden)
+            if item.Visible then
+                w=math.max(w,x+item.X+iw); h=math.max(h,y+item.Y+ih)
+                if g.Layout=="Horizontal" then x=x+iw+g.Gap*sc else y=y+ih+g.Gap*sc end
+            end
+        end
+        g.Frame.Size=UDim2.fromOffset(math.max(12,w+10),math.max(12,h+8))
+        g.Frame.Position=UDim2.fromScale(g.X,g.Y)
+        g.Frame.Visible=g.Visible or (editing and g.EditWhenHidden)
+        g.Frame.BackgroundTransparency=editing and .65 or 1-g.Opacity
+        g.Outline.Enabled=editing
+        g.Handle.Visible=editing
+        g.Grip.Visible=editing
+    end
+    local function bind(obj,g,item,mode)
+        obj.InputBegan:Connect(function(input)
+            if not editing or input.UserInputType~=Enum.UserInputType.MouseButton1 then return end
+            drag={Group=g,Item=item,Mode=mode,Mouse=game:GetService("UserInputService"):GetMouseLocation(),X=g.X,Y=g.Y,Scale=g.Scale,
+                IX=item and item.X or 0,IY=item and item.Y or 0,
+                BaseSize=item and item.Size,BaseWidth=item and item.Width,BaseHeight=item and item.Height}
+        end)
+    end
+    function overlay:AddGroup(spec)
+        assert(not dead,"Overlay destroyed")
+        spec=spec or {}
+        local f=makeGui("Frame",root,{BackgroundColor3=Color3.fromRGB(20,22,26),BorderSizePixel=0,Active=true})
+        local g={Frame=f,Items={},X=spec.X or .02,Y=spec.Y or .9,Scale=spec.Scale or 1,Layout=spec.Layout or "Horizontal",
+            Gap=spec.Gap or 8,Opacity=spec.Opacity or 0,Visible=spec.Visible~=false,EditWhenHidden=spec.EditWhenHidden==true}
+        g.Outline=makeGui("UIStroke",f,{Color=Color3.fromRGB(100,205,235),Thickness=1,Enabled=true})
+        g.Handle=makeGui("TextButton",f,{Text="Move",Size=UDim2.fromOffset(55,18),Position=UDim2.fromOffset(0,-18),BackgroundColor3=Color3.fromRGB(39,42,49),TextColor3=Color3.new(1,1,1),TextSize=11,ZIndex=25,BorderSizePixel=0})
+        g.Grip=makeGui("TextButton",f,{Text="◢",Size=UDim2.fromOffset(17,17),Position=UDim2.new(1,-17,1,-17),BackgroundColor3=Color3.fromRGB(39,42,49),TextColor3=Color3.new(1,1,1),TextSize=12,ZIndex=25,BorderSizePixel=0})
+        bind(g.Handle,g,nil,"Move"); bind(g.Grip,g,nil,"Scale")
+        function g:SetPosition(x,y) self.X,self.Y=x,y; layout(self) end
+        function g:SetScale(v) self.Scale=math.clamp(v,.5,2); layout(self) end
+        function g:SetLayout(v) assert(v=="Horizontal" or v=="Vertical"); self.Layout=v; layout(self) end
+        function g:SetVisible(v) self.Visible=v==true; layout(self) end
+        function g:SetOpacity(v) self.Opacity=math.clamp(v,0,1); layout(self) end
+        local function item(kind,text,color,sp)
+            sp=sp or {}
+            local obj
+            if kind=="Text" then
+                obj=makeGui("TextLabel",f,{Text=text,TextColor3=color or Color3.new(1,1,1),Font=Enum.Font.Code,BackgroundTransparency=1,BorderSizePixel=0,TextXAlignment=Enum.TextXAlignment.Left,Active=true})
+            else
+                obj=makeGui("Frame",f,{BackgroundColor3=Color3.fromRGB(35,38,43),BorderSizePixel=0,Active=true})
+            end
+            local it={Kind=kind,Frame=obj,Text=text or "",Size=sp.Size or 13,Width=sp.Width or 180,Height=sp.Height or 8,X=sp.X or 0,Y=sp.Y or 0,Visible=sp.Visible~=false}
+            if kind=="Bar" then
+                it.Fill=makeGui("Frame",obj,{Size=UDim2.fromScale(1,1),BackgroundColor3=color or Color3.new(1,1,1),BorderSizePixel=0})
+            end
+            it.Outline=makeGui("UIStroke",obj,{Color=Color3.fromRGB(115,125,137),Thickness=1,Enabled=editing})
+            function it:SetText(v) if self.Kind~="Text" or self.Text==v then return end; self.Text=tostring(v); self.Frame.Text=self.Text; layout(g) end
+            function it:SetColor(v) if self.Kind=="Text" then self.Frame.TextColor3=v else self.Fill.BackgroundColor3=v end end
+            function it:SetProgress(v) if self.Fill then self.Fill.Size=UDim2.fromScale(math.clamp(v,0,1),1) end end
+            function it:SetVisible(v) if self.Visible~=(v==true) then self.Visible=v==true; layout(g) end end
+            function it:SetOffset(x,y) self.X,self.Y=x,y; layout(g) end
+            function it:SetSize(w,h)
+                if self.Kind=="Text" then self.Size=math.clamp(w,8,64)
+                else self.Width=math.max(1,w); self.Height=math.max(1,h or self.Height) end
+                layout(g)
+            end
+            it.Grip=makeGui("TextButton",obj,{Text="◢",Size=UDim2.fromOffset(12,12),Position=UDim2.new(1,-12,1,-12),TextSize=10,BackgroundColor3=Color3.fromRGB(39,42,49),TextColor3=Color3.new(1,1,1),BorderSizePixel=0,ZIndex=25,Visible=editing})
+            bind(obj,g,it,"Item")
+            bind(it.Grip,g,it,"Scale")
+            table.insert(g.Items,it); layout(g)
+            return it
+        end
+        function g:AddText(text,color,sp) return item("Text",tostring(text),color,sp) end
+        function g:AddBar(color,sp) return item("Bar","",color,sp) end
+        table.insert(groups,g); layout(g)
+        return g
+    end
+    function overlay:GetLayout()
+        local data={}
+        for i,g in ipairs(groups) do
+            local row={X=g.X,Y=g.Y,Scale=g.Scale,Layout=g.Layout,Opacity=g.Opacity,Items={}}
+            for j,it in ipairs(g.Items) do row.Items[j]={X=it.X,Y=it.Y,Size=it.Size,Width=it.Width,Height=it.Height} end
+            data[i]=row
+        end
+        return data
+    end
+    function overlay:SetLayout(data)
+        for i,row in ipairs(data or {}) do
+            local g=groups[i]
+            if g then
+                g.X=row.X or g.X; g.Y=row.Y or g.Y; g.Scale=row.Scale or g.Scale
+                g.Layout=row.Layout or g.Layout; g.Opacity=row.Opacity or g.Opacity
+                for j,v in ipairs(row.Items or {}) do
+                    local it=g.Items[j]
+                    if it then it.X=v.X or 0; it.Y=v.Y or 0; it.Size=v.Size or it.Size; it.Width=v.Width or it.Width; it.Height=v.Height or it.Height end
+                end
+                layout(g)
+            end
+        end
+    end
+    function overlay:SetEditing(value,commit)
+        if dead or editing==(value==true) then return end
+        editing=value==true
+        if editing then backup=self:GetLayout()
+        elseif commit==false and backup then self:SetLayout(backup) end
+        drag=nil; border.Visible=editing; bar.Visible=editing; vx.Visible=false; hy.Visible=false
+        for _,g in ipairs(groups) do
+            for _,it in ipairs(g.Items) do it.Outline.Enabled=editing; it.Grip.Visible=editing end
+            layout(g)
+        end
+        if not editing and options.OnEditFinished then options.OnEditFinished(commit~=false,self:GetLayout()) end
+    end
+    function overlay:Destroy()
+        if dead then return end
+        dead=true
+        for _,c in ipairs(connections) do c:Disconnect() end
+        gui:Destroy()
+    end
+    button(bar,"Apply",UDim2.fromOffset(132,4),UDim2.fromOffset(62,28),function() overlay:SetEditing(false,true) end)
+    button(bar,"Cancel",UDim2.fromOffset(197,4),UDim2.fromOffset(60,28),function() overlay:SetEditing(false,false) end)
+    if options.EditorActions then
+        local actions=options.EditorActions
+        bar.Size=UDim2.fromOffset(130+#actions*66,36)
+        bar.Position=UDim2.new(1,-(142+#actions*66),1,-48)
+        for i,action in ipairs(actions) do
+            button(bar,action.Name,UDim2.fromOffset((i-1)*66+3,4),UDim2.fromOffset(63,28),function() action.Run(overlay) end)
+        end
+        local children=bar:GetChildren()
+        local count=0
+        for _,child in ipairs(children) do
+            if child:IsA("TextButton") and (child.Text=="Apply" or child.Text=="Cancel") then
+                child.Position=UDim2.fromOffset(#actions*66+(child.Text=="Apply" and 3 or 66),4)
+            end
+        end
+    end
+    local input=game:GetService("UserInputService")
+    table.insert(connections,input.InputChanged:Connect(function(e)
+        if not drag or e.UserInputType~=Enum.UserInputType.MouseMovement then return end
+        local d=input:GetMouseLocation()-drag.Mouse
+        local g,it=drag.Group,drag.Item
+        local vp=viewport()
+        vx.Visible=false; hy.Visible=false
+        if drag.Mode=="Scale" then
+            local factor=math.clamp(1+d.X/160,.5,2)
+            if it then
+                if it.Kind=="Text" then it.Size=math.clamp(drag.BaseSize*factor,8,64)
+                else
+                    it.Width=math.clamp(drag.BaseWidth*factor,20,600); it.Height=math.clamp(drag.BaseHeight*factor,3,32)
+                end
+            else g.Scale=math.clamp(drag.Scale*factor,.5,2) end
+        elseif it then
+            it.X,it.Y=drag.IX+d.X,drag.IY+d.Y
+        else
+            local x=math.clamp(drag.X+d.X/vp.X,0,.98)
+            local y=math.clamp(drag.Y+d.Y/vp.Y,0,.98)
+            if options.Snap~=false then
+                local threshold=options.SnapDistance or 12
+                local sz=g.Frame.AbsoluteSize
+                if math.abs(x*vp.X+sz.X/2-vp.X/2)<=threshold then x=(vp.X/2-sz.X/2)/vp.X; vx.Visible=true end
+                if math.abs(y*vp.Y+sz.Y/2-vp.Y/2)<=threshold then y=(vp.Y/2-sz.Y/2)/vp.Y; hy.Visible=true end
+            end
+            g.X,g.Y=x,y
+        end
+        layout(g)
+    end))
+    table.insert(connections,input.InputEnded:Connect(function(e)
+        if e.UserInputType==Enum.UserInputType.MouseButton1 then
+            if drag and drag.Item then drag.Item._baseSize=nil; drag.Item._baseWidth=nil; drag.Item._baseHeight=nil end
+            drag=nil; vx.Visible=false; hy.Visible=false
+        end
+    end))
+    parent=parent or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+    gui.Parent=parent
+    overlay.Gui=gui
+    return overlay
 end
 
 return UI

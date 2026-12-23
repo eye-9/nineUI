@@ -1,3 +1,9 @@
+# Changelog
+
+## 0.6.36
+
+- Added optional overlays with text, progress bars, grouped layout and an interactive editor.
+
 # 0.6.29 preview
 
 - Added responsive split sections with independently visible detail panes.
