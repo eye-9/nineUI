@@ -1,3 +1,7 @@
+# 0.6.29 preview
+
+- Added responsive split sections with independently visible detail panes.
+
 # 0.6.28 preview
 
 - Added optional card virtualization and lazy tab builders.

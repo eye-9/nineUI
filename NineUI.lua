@@ -1,12 +1,12 @@
--- NineUI 0.6.28 | Client ModuleScript
+-- NineUI 0.6.29 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.28",
-    ReleaseNotes="0.6.28\nAdded optional card culling and lazy tabs, cached fuzzy search, graph throttling and color swatches.\nAdded meters, split buttons, developer tools and config timestamps.\n\n0.6.27\nBalanced landing-page spacing and smoothed title hover.\n\n0.6.26\nAdded configurable landing pages and clickable titles."
+    Version="0.6.29",
+    ReleaseNotes="0.6.29\nAdded responsive split sections with optional detail panes.\n\n0.6.28\nAdded optional card culling, lazy tabs, fuzzy search and new developer controls.\n\n0.6.27\nBalanced landing-page spacing and smoothed title hover."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -4713,6 +4713,58 @@ function UI.CreateWindow(opts)
                 end
                 schedule()
                 return children,selector
+            end
+            -- Two independently populated sections inside one resizable card.
+            function s:SplitSections(leftTitle,rightTitle)
+                local left=self:Subsection(leftTitle)
+                local right=self:Subsection(rightTitle)
+                for _,child in ipairs({left,right}) do
+                    local index=table.find(self.Items,child.ParentRow)
+                    if index then table.remove(self.Items,index) end
+                    child.Closed=false
+                    child.Disclosure.Visible=false
+                    child.PaneVisible=true
+                end
+                local split=block("Frame",f,rect(1,0,0,1))
+                local index=fold(name.." "..title.." "..leftTitle.." "..rightTitle)
+                table.insert(self.Items,{Row=split,Name=leftTitle,Index=index,LocalIndex=index,RU=index})
+                local a,b=left.ParentRow.Row,right.ParentRow.Row
+                a.Parent=split; b.Parent=split
+                local queuedSize=false
+                local function resize()
+                    if queuedSize or dead then return end
+                    queuedSize=true
+                    task.defer(function()
+                        queuedSize=false
+                        if dead or not split.Parent then return end
+                        local wide=split.AbsoluteSize.X/scale>=510 and right.PaneVisible
+                        local gap=10
+                        a.Size=wide and rect(.5,-gap/2,0,0) or rect(1,0,0,0)
+                        a.Position=px(0,0)
+                        b.Size=wide and rect(.5,-gap/2,0,0) or rect(1,0,0,0)
+                        local ah=a.AbsoluteSize.Y/scale
+                        local bh=right.PaneVisible and b.AbsoluteSize.Y/scale or 0
+                        b.Position=wide and rect(.5,gap/2,0,0) or px(0,ah+gap)
+                        local height=wide and math.max(ah,bh) or (ah+(right.PaneVisible and gap+bh or 0))
+                        if math.abs(split.Size.Y.Offset-height)>1 then
+                            split.Size=rect(1,0,0,math.max(1,height))
+                            requestSectionLayout()
+                        end
+                    end)
+                end
+                for _,obj in ipairs({split,a,b}) do
+                    table.insert(connections,obj:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+                end
+                function right:SetPaneVisible(visible)
+                    self.PaneVisible=visible==true
+                    self.ParentRow.Condition=function() return self.PaneVisible end
+                    self.ParentRow.Row.Visible=self.PaneVisible
+                    resize()
+                    refresh()
+                end
+                resize()
+                refresh()
+                return left,right
             end
             function s:Floatable()
                 assert(not self.ParentSection,"Nested sections cannot float")
