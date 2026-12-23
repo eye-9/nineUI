@@ -1,3 +1,9 @@
+# 0.6.10 preview
+
+- Added shaded header and footer bands, separated tabs, and spaced toolbar buttons.
+- Softened component outlines and added subtle column dividers.
+- Updated the Carbon palette and unified default section corner radii.
+
 # 0.6.9 preview
 
 - Balanced automatic section placement and inset section outlines.

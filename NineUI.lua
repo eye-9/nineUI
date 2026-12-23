@@ -1,12 +1,12 @@
--- NineUI 0.6.9 | Client ModuleScript
+-- NineUI 0.6.10 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.9",
-    ReleaseNotes="• Balanced automatic section placement and inset section outlines.\n• Added draggable section resizing and an animated scrollbar.\n• Linked component outlines to the configurable window border."
+    Version="0.6.10",
+    ReleaseNotes="• Added softly shaded header and footer bands with separated tabs.\n• Subdued inner borders and unified default card corners.\n• Added subtle column dividers and spaced toolbar controls."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -177,7 +177,7 @@ local themes={
     Espresso={"191410","2C221B","433429","D5AA82"},
     Amethyst={"130F1C","251934","3E2956","CB91FF"},
     Iris={"111217","1C1E25","2A2D37","B5A3FF"},
-    Carbon={"101010","1D1D1D","303030","EEEEEE"},
+    Carbon={"151719","1D1F21","292B2D","DEDEDE"},
     Graphite={"101318","1B2028","29313B","9CC4E8"},
     Lagoon={"071718","11292A","203F40","68E5CC"},
     Ember={"1A1213","291E20","403034","FFAC84"},
@@ -192,7 +192,7 @@ UI.Themes={"Iris","Lagoon","Ember","Arctic","Carbon","Crimson","Midnight","Sakur
 local instances={}
 function UI.CreateWindow(opts)
     opts=opts or {}
-    local initialTheme=opts.Theme or "Iris"
+    local initialTheme=opts.Theme or "Carbon"
     assert(themes[initialTheme],"Unknown theme")
     local id=opts.ID
     local parent=opts.Parent
@@ -223,7 +223,7 @@ function UI.CreateWindow(opts)
     local function surfaceTextColor(index)
         return textOverride or foreground(palette[index])
     end
-    local border
+    local border,updateChrome
     local surfaces={}
     local componentBorders=setmetatable({},{__mode="k"})
     local function remember(obj,color)
@@ -233,7 +233,7 @@ function UI.CreateWindow(opts)
                 obj.BackgroundColor3=palette[i]
                 obj.BackgroundTransparency=1-surfaceOpacity[i]
                 local stroke=make("UIStroke",obj,{Color=border.Color,Thickness=border.Thickness,
-                    Transparency=.55,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+                    Transparency=.68,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
                 componentBorders[stroke]=true
                 break
             end
@@ -262,7 +262,7 @@ function UI.CreateWindow(opts)
     local root=block("Frame",gui,UDim2.fromScale(1,1))
     gui.DisplayOrder=20
     local win=createBlock("Frame",root,px(640,420),nil,base,12)
-    border=make("UIStroke",win,{Color=opts.BorderColor or rgb(126,132,156),Thickness=opts.BorderWidth or 2})
+    border=make("UIStroke",win,{Color=opts.BorderColor or rgb(90,96,102),Thickness=opts.BorderWidth or 1})
     surfaces[win]=1
     win.Visible=opts.DeferOpen~=true
     local api={Gui=gui,Version=UI.Version}
@@ -303,6 +303,7 @@ function UI.CreateWindow(opts)
             if stroke.Parent then stroke.Color=border.Color; stroke.Thickness=border.Thickness
             else componentBorders[stroke]=nil end
         end
+        if updateChrome then updateChrome() end
     end
     local function bounded(t,v)
         table.insert(t,v)
@@ -326,19 +327,47 @@ function UI.CreateWindow(opts)
     local w,h=opts.Width or 1280,opts.Height or 720
     local x,y
     local collapsed,stars=false,false
+    -- Window chrome sits behind the controls and shares the active palette.
+    local header=createBlock("Frame",win,rect(1,0,0,88),nil,nil,12)
+    local headerFill=createBlock("Frame",header,rect(1,0,0,44),px(0,44))
+    local headerRule=createBlock("Frame",header,rect(1,-2,0,1),rect(0,1,1,-1))
+    local footer=createBlock("Frame",win,rect(1,0,0,52),rect(0,0,1,-52),nil,12)
+    local footerFill=createBlock("Frame",footer,rect(1,0,0,26),px(0,0))
+    local footerRule=createBlock("Frame",footer,rect(1,-2,0,1),px(1,0))
+    local dividers={}
+    updateChrome=function()
+        local a,b=palette[2],palette[3]
+        local shade=Color3.new(a.R*.3+b.R*.7,a.G*.3+b.G*.7,a.B*.3+b.B*.7)
+        for _,obj in ipairs({header,headerFill,footer,footerFill}) do
+            obj.BackgroundColor3=shade
+            obj.BackgroundTransparency=win.BackgroundTransparency
+        end
+        for _,obj in ipairs({headerRule,footerRule}) do
+            obj.BackgroundColor3=border.Color
+            obj.BackgroundTransparency=.72
+        end
+        for _,obj in ipairs(dividers) do
+            obj.BackgroundColor3=border.Color
+            obj.BackgroundTransparency=.88
+        end
+    end
+    updateChrome()
     local bar=caption(win,opts.Title or "NineUI",rect(1,-196,0,44),px(16,0))
     bar.TextSize=17
     bar.Active=true
-    local body=block("Frame",win,rect(1,-24,1,-62),px(12,44))
+    local body=block("Frame",win,rect(1,-24,1,-54),px(12,44))
     local tabPosition=opts.TabPosition or "Top"
     assert(tabPosition=="Top" or tabPosition=="Left","Invalid tab position")
     local tabs=scroll(body,rect(0.58,-6,0,36),px(0,0),true)
-    local tabStack=stack(tabs,true,5)
+    local tabStack=stack(tabs,true,8)
+    make("UIPadding",tabs,{PaddingLeft=UDim.new(0,4),PaddingRight=UDim.new(0,4),
+        PaddingTop=UDim.new(0,4),PaddingBottom=UDim.new(0,4)})
+    tabs.ScrollBarThickness=0
     tabs.ClipsDescendants=true
-    local toolbar=block("Frame",body,rect(1,0,0,42),rect(0,0,1,-42),base,6)
+    local toolbar=block("Frame",body,rect(1,0,0,42),rect(0,0,1,-42))
     toolbar.Name="BottomToolbar"
     toolbar.ZIndex=15
-    local search=block("TextBox",toolbar,px(0,31),px(80,5),field,6)
+    local search=block("TextBox",toolbar,px(0,31),px(90,5),field,8)
     search.PlaceholderText="Search all tabs"
     search.ClearTextOnFocus=false
     search.Text=""
@@ -372,7 +401,7 @@ function UI.CreateWindow(opts)
         end
         if open then search:CaptureFocus() end
     end
-    local searchButton=caption(toolbar,"",px(34,31),px(40,5),field,function()
+    local searchButton=caption(toolbar,"",px(34,31),px(46,5),field,function()
         setSearchOpen(not searchOpen)
     end)
     searchButton.ZIndex=20
@@ -498,6 +527,11 @@ function UI.CreateWindow(opts)
             col.Size=px(columnWidth,math.max(height,content.AbsoluteSize.Y/scale))
             col.Position=px((i-1)*(columnWidth+gap),0)
         end
+        for i,line in ipairs(dividers) do
+            line.Visible=i<count
+            line.Position=px(4+i*columnWidth+(i-.5)*gap,0)
+            line.Size=px(1,math.max(height,content.AbsoluteSize.Y/scale))
+        end
     end
     local function requestSectionLayout()
         if layoutQueued or dead then return end
@@ -508,6 +542,12 @@ function UI.CreateWindow(opts)
         end)
     end
     for i=1,3 do cols[i]=block("Frame",content,px(0,0)) end
+    for i=1,2 do
+        local line=block("Frame",content,px(1,0))
+        line.BackgroundColor3=border.Color
+        line.BackgroundTransparency=.88
+        dividers[i]=line
+    end
     content:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestSectionLayout)
     local empty=caption(body,"No matches",rect(1,0,0,36),px(8,50))
     empty.Visible=false
@@ -610,7 +650,7 @@ function UI.CreateWindow(opts)
             if not dead then refresh() end
         end)
     end
-    favorite=caption(toolbar,"★",px(34,31),px(0,5),field,function()
+    favorite=caption(toolbar,"★",px(34,31),px(4,5),field,function()
         api:BuildAll()
         stars=not stars
         refresh()
@@ -633,17 +673,22 @@ function UI.CreateWindow(opts)
             scrollRail.Size=rect(0,12,1,-46)
         else
             tabs.Position=px(0,0)
-            tabs.Size=rect(1,0,0,31)
-            content.Position=px(0,46)
-            content.Size=rect(1,-16,1,-92)
-            scrollRail.Position=rect(1,-12,0,46)
-            scrollRail.Size=rect(0,12,1,-92)
+            tabs.Size=rect(1,0,0,39)
+            content.Position=px(0,52)
+            content.Size=rect(1,-16,1,-98)
+            scrollRail.Position=rect(1,-12,0,52)
+            scrollRail.Size=rect(0,12,1,-98)
         end
+        local headerHeight=collapsed and 44 or (tabPosition=="Left" and 44 or 94)
+        header.Size=rect(1,0,0,headerHeight)
+        headerFill.Position=px(0,headerHeight==94 and 44 or 22)
+        headerFill.Size=rect(1,0,0,headerHeight==94 and 50 or 22)
+        footer.Visible=not collapsed
         toolbar.Position=rect(0,left,1,-42)
         toolbar.Size=rect(1,-left,0,42)
         empty.Position=px(left+8,tabPosition=="Left" and 4 or 50)
         if not searchTween then search.Size=px(searchOpen and math.min(sw,math.max(0,a-left-100)) or 0,31) end
-        search.Position=px(80,5)
+        search.Position=px(90,5)
         if collapsed then b=44 end
         x=math.clamp(x or (v.X-a)/2,0,v.X-a)
         y=math.clamp(y or (v.Y-b)/2,0,math.max(0,v.Y-b))
@@ -1227,6 +1272,7 @@ function UI.CreateWindow(opts)
         textOverride=nil
         local animated=(transition==nil and state.themeTransitions or transition==true) and motion
         for i=1,3 do palette[i]=Color3.fromHex(t[i]) end
+        updateChrome()
         for obj,i in pairs(surfaces) do
             if animated then animate(obj,.22,{BackgroundColor3=palette[i]}) else obj.BackgroundColor3=palette[i] end
         end
@@ -1682,6 +1728,7 @@ function UI.CreateWindow(opts)
         assert(type(index)=="number" and index%1==0 and index>=1 and index<=3,"Invalid surface")
         assert(typeof(color)=="Color3","Expected surface color")
         palette[index]=color
+        updateChrome()
         local animated=(transition==nil and state.themeTransitions or transition==true) and motion
         for obj,i in pairs(surfaces) do
             if i==index then
@@ -1707,6 +1754,7 @@ function UI.CreateWindow(opts)
         for obj,i in pairs(surfaces) do
             if i==index then obj.BackgroundTransparency=1-opacity end
         end
+        if index==1 then updateChrome() end
     end
     function api:SetTextColor(color)
         assert(color==nil or typeof(color)=="Color3","Expected text color")
@@ -1956,7 +2004,7 @@ function UI.CreateWindow(opts)
         if spec.text then state.titleSize=math.max(16,spec.text+3) end
         for _,s in ipairs(sections) do s.Header.TextSize=state.titleSize or 16 end
         if spec.stripe then stripe.Size=rect(1,-30,0,spec.stripe) end
-        if spec.opacity then win.BackgroundTransparency=1-spec.opacity end
+        if spec.opacity then win.BackgroundTransparency=1-spec.opacity; updateChrome() end
         if spec.border then
             border.Thickness=spec.border
             for stroke in pairs(componentBorders) do
@@ -2315,8 +2363,8 @@ function UI.CreateWindow(opts)
         active=active or page
         function page:Section(title,options)
             options=options or {}
-            local radii={Square=0,Soft=9,Round=18}
-            local radius=assert(radii[options.Shape or "Soft"],"Unknown section shape")
+            local radii={Square=0,Soft=10,Round=18}
+            local radius=options.Shape and assert(radii[options.Shape],"Unknown section shape") or state.geometry.radius or 10
             assert(options.Width==nil or options.Width=="Column" or options.Width=="Full","Unknown section width")
             local span=options.Span or 1
             local minHeight=options.MinHeight or 0
@@ -2339,9 +2387,9 @@ function UI.CreateWindow(opts)
             if shapeCorner and options.Shape then shapeCorner:SetAttribute("NineUISectionShape",radius) end
             f.LayoutOrder=2*#sections
             s.Outline=f:FindFirstChildOfClass("UIStroke") or make("UIStroke",f,{Color=border.Color,Thickness=border.Thickness})
-            s.Outline.Transparency=.55
-            f.MouseEnter:Connect(function() animate(s.Outline,.15,{Transparency=0}) end)
-            f.MouseLeave:Connect(function() animate(s.Outline,.16,{Transparency=.55}) end)
+            s.Outline.Transparency=.68
+            f.MouseEnter:Connect(function() animate(s.Outline,.15,{Transparency=.4}) end)
+            f.MouseLeave:Connect(function() animate(s.Outline,.16,{Transparency=.68}) end)
             local resize=block("Frame",content,px(17,17),nil)
             resize.ZIndex=4
             s.ResizeGrip=resize
