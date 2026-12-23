@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="610" viewBox="0 0 1000 610">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#181c20"/><stop offset="1" stop-color="#101416"/></linearGradient>
+    <linearGradient id="accent"><stop stop-color="#87e5dc"/><stop offset="1" stop-color="#a8a0ff"/></linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#a9bac5" stroke-opacity=".05"/></pattern>
+    <style>
+      text{font-family:Arial,sans-serif;fill:#e2e8ef;font-size:13px}
+      .muted{fill:#9ca8b5;font-size:11px}.title{font-weight:700;font-size:19px}
+      .head{font-weight:700;font-size:15px}.card{fill:#202528;stroke:#353d44}
+      .button{fill:#2b3136;stroke:#3b444c}.line{stroke:#3a4249}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="998" height="608" rx="14" fill="url(#bg)" stroke="#56616b"/>
+  <rect x="2" y="86" width="996" height="482" fill="url(#grid)"/>
+  <path d="M2 85H998M2 568H998" class="line"/>
+  <text x="20" y="30" class="title" fill="url(#accent)">NineUI Showcase</text>
+  <rect x="769" y="12" width="72" height="28" rx="7" class="button"/><text x="785" y="30">About</text>
+  <rect x="849" y="12" width="90" height="28" rx="7" class="button"/><text x="859" y="30">Settings</text>
+  <rect x="947" y="12" width="34" height="28" rx="7" class="button"/><text x="958" y="30">×</text>
+  <rect x="20" y="48" width="92" height="27" rx="7" fill="#d9e3eb"/><text x="35" y="66" style="fill:#172027">Overview</text>
+  <rect x="120" y="48" width="67" height="27" rx="7" class="button"/><text x="136" y="66">Lists</text>
+  <rect x="18" y="102" width="310" height="249" rx="11" class="card"/>
+  <text x="34" y="129" class="head">Appearance</text><path d="M34 140H312" class="line"/>
+  <rect x="34" y="151" width="91" height="25" rx="6" fill="#d9e3eb"/><text x="46" y="168" style="fill:#172027">General</text>
+  <rect x="131" y="151" width="92" height="25" rx="6" class="button"/><text x="143" y="168">Advanced</text>
+  <rect x="34" y="188" width="278" height="145" rx="8" fill="#191e21" stroke="#353d44"/>
+  <text x="48" y="212" class="head">Colors</text><text x="48" y="238" class="muted">Accent color</text>
+  <rect x="266" y="224" width="28" height="21" rx="5" fill="#87e5dc"/>
+  <text x="48" y="274" class="muted">Animations</text><rect x="263" y="259" width="33" height="19" rx="10" fill="#87e5dc"/><circle cx="286" cy="268.5" r="7" fill="#1b2428"/>
+  <rect x="48" y="295" width="246" height="22" rx="5" class="button"/><text x="113" y="311">Apply theme</text>
+  <rect x="18" y="365" width="310" height="184" rx="11" class="card"/>
+  <text x="34" y="392" class="head">Section controls</text><path d="M34 404H312" class="line"/>
+  <text x="34" y="431">Count</text><rect x="213" y="415" width="99" height="27" rx="6" class="button"/>
+  <text x="221" y="433">−</text><text x="250" y="433">3</text><text x="294" y="433">+</text>
+  <text x="34" y="469" class="muted">Tags</text>
+  <rect x="34" y="481" width="65" height="24" rx="12" class="button"/><text x="45" y="497">Theme</text>
+  <rect x="105" y="481" width="54" height="24" rx="12" class="button"/><text x="117" y="497">UI</text>
+  <rect x="340" y="102" width="309" height="235" rx="11" class="card"/>
+  <text x="356" y="129" class="head">Monitor</text><path d="M356 140H633" class="line"/>
+  <text x="356" y="166" class="muted">Floating section enabled</text>
+  <circle cx="494" cy="230" r="43" fill="#192024" stroke="#38434b" stroke-width="7"/>
+  <path d="M457 250A43 43 0 0 1 524 198" fill="none" stroke="url(#accent)" stroke-width="7" stroke-linecap="round"/>
+  <text x="479" y="235" class="head">35</text><text x="473" y="306" class="muted">Volume dial</text>
+  <rect x="340" y="351" width="309" height="198" rx="11" class="card"/>
+  <text x="356" y="379" class="head">Notification</text><path d="M356 390H633" class="line"/>
+  <rect x="356" y="410" width="277" height="74" rx="9" fill="#252e32" stroke="#5c948e"/>
+  <circle cx="377" cy="436" r="11" fill="#34645f"/><text x="373" y="441" style="fill:#b8f5e9;font-weight:700">✓</text>
+  <text x="396" y="434" class="head">Success</text><text x="396" y="454" class="muted">Theme applied</text>
+  <rect x="360" y="477" width="193" height="3" rx="1" fill="#87e5dc"/>
+  <rect x="661" y="102" width="321" height="447" rx="11" class="card"/>
+  <text x="677" y="129" class="head">Virtual list</text><path d="M677 140H966" class="line"/>
+  <rect x="677" y="154" width="289" height="378" rx="7" fill="#191e21" stroke="#353d44"/>
+  <g class="button">
+    <rect x="687" y="166" width="263" height="32" rx="5"/><rect x="687" y="206" width="263" height="32" rx="5"/>
+    <rect x="687" y="246" width="263" height="32" rx="5"/><rect x="687" y="286" width="263" height="32" rx="5"/>
+    <rect x="687" y="326" width="263" height="32" rx="5"/><rect x="687" y="366" width="263" height="32" rx="5"/>
+    <rect x="687" y="406" width="263" height="32" rx="5"/><rect x="687" y="446" width="263" height="32" rx="5"/>
+  </g>
+  <g class="muted"><text x="700" y="187">Item 1</text><text x="700" y="227">Item 2</text><text x="700" y="267">Item 3</text><text x="700" y="307">Item 4</text><text x="700" y="347">Item 5</text><text x="700" y="387">Item 6</text><text x="700" y="427">Item 7</text><text x="700" y="467">Item 8</text></g>
+  <rect x="956" y="164" width="4" height="66" rx="2" fill="#82929e"/>
+  <text x="20" y="592" class="muted">NineUI · illustrated component showcase</text>
+</svg>

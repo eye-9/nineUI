@@ -1,3 +1,10 @@
+# 0.6.24 preview
+
+- Added nested and tabbed sections, floating sections and responsive controls.
+- Added standard buttons, steppers, dials, tags and virtual lists.
+- Added optional animated borders and contrast utilities.
+- Added an interactive showcase and expanded API documentation.
+
 # 0.6.23 preview
 
 - Wrap long section labels and resize their rows automatically.

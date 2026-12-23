@@ -1,12 +1,12 @@
--- NineUI 0.6.23 | Client ModuleScript
+-- NineUI 0.6.24 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.23",
-    ReleaseNotes="0.6.23\nWrapped section labels, adjusted scroll spacing and centered notification icons.\n\n0.6.22\nIsolated notification cards from startup and cached previews.\n\n0.6.21\nAdded inline Configs actions, themed notifications and custom colors."
+    Version="0.6.24",
+    ReleaseNotes="0.6.24\nAdded nested sections, section tabs, floating sections and responsive controls.\nAdded standard buttons, steppers, dials, tags, virtual lists and optional animated borders.\n\n0.6.23\nWrapped section labels, adjusted scroll spacing and centered notification icons.\n\n0.6.22\nIsolated notification cards from startup and cached previews.\n\n0.6.21\nAdded inline Configs actions, themed notifications and custom colors."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -204,8 +204,21 @@ local themes={
     ContrastDark={"000000","111111","262626","FFFF00"},
     ContrastLight={"FFFFFF","F5F5F5","DEDEDE","003B99"}
 }
+local function luminance(v)
+    local function linear(n) return n<=.04045 and n/12.92 or ((n+.055)/1.055)^2.4 end
+    return .2126*linear(v.R)+.7152*linear(v.G)+.0722*linear(v.B)
+end
+function UI.ContrastRatio(a,b)
+    local x,y=luminance(a),luminance(b)
+    return (math.max(x,y)+.05)/(math.min(x,y)+.05)
+end
+local darkInk=rgb(15,16,20)
+local darkLum,lightLum=luminance(darkInk),luminance(ink)
 local function foreground(v)
-    return v.R*.299+v.G*.587+v.B*.114>.56 and rgb(15,16,20) or ink
+    local l=luminance(v)+.05
+    local dark=(l/(darkLum+.05))
+    local light=(lightLum+.05)/l
+    return dark>light and darkInk or ink
 end
 UI.Themes={"Iris","Lagoon","Ember","Arctic","Carbon","Crimson","Midnight","Sakura","Toxic","Gold","OLED","Ocean","Snow","Espresso","Amethyst","Graphite","ContrastDark","ContrastLight"}
 local instances={}
@@ -263,8 +276,12 @@ function UI.CreateWindow(opts)
     local block=function(kind,parent,size,pos,color,r)
         return remember(createBlock(kind,parent,size,pos,color,r),color)
     end
+    local keyActions=setmetatable({},{__mode="k"})
     local caption=function(parent,title,size,pos,color,fn)
         local obj=remember(createCaption(parent,title,size,pos,color,fn),color)
+        if fn then
+            keyActions[obj]=fn
+        end
         fonts[obj]=true
         obj.Font=face
         if customTextSize then obj.TextSize=customTextSize end
@@ -568,7 +585,9 @@ function UI.CreateWindow(opts)
         local heights={0,0,0}
         local ordered={}
         for index,section in ipairs(sections) do
-            if section.Frame.Visible then table.insert(ordered,{section=section,index=index}) end
+            if section.Frame.Visible and not section.ParentSection and not section.Floating then
+                table.insert(ordered,{section=section,index=index})
+            end
         end
         table.sort(ordered,function(a,b)
             local aPinned,bPinned=a.section.Pinned==true,b.section.Pinned==true
@@ -753,7 +772,10 @@ function UI.CreateWindow(opts)
         for _,s in ipairs(sections) do
             local found=false
             for _,c in ipairs(s.Items) do
-                local show=(not state.focus or state.focus==s) and (not state.filter or state.filter(c)) and (not state.localOnly or s.Page==active) and (not c.Condition or c.Condition()) and (global or active==s.Page) and (not stars or s.Favorite)
+                local show=(not s.ParentRow or not s.ParentRow.Condition or s.ParentRow.Condition())
+                    and (not state.focus or state.focus==s) and (not state.filter or state.filter(c))
+                    and (s.Floating or not state.localOnly or s.Page==active) and (not c.Condition or c.Condition())
+                    and (s.Floating or global or active==s.Page) and (not stars or s.Favorite)
                     and (string.find(c.Index,q,1,true)~=nil or string.find(c.LocalIndex,q,1,true)~=nil or string.find(c.Hint or "",q,1,true)~=nil or string.find(c.Index,swapped,1,true)~=nil or c.RU:find(swapped,1,true)~=nil or c.RU:find(q,1,true)~=nil)
                 c.Row.Visible=show and (global or not s.Closed)
                 if c.Icon then
@@ -768,8 +790,8 @@ function UI.CreateWindow(opts)
                 s.StarButton.BackgroundTransparency=s.Favorite and 0 or (1-surfaceOpacity[3])
                 UI.SetIconColor(s.StarIcon,s.Favorite and rgb(20,22,25) or muted)
             end
-            if s.ResizeGrip then s.ResizeGrip.Visible=found and not s.Moving and not state.lock end
-            if s.GripButton then s.GripButton.Visible=not state.lock end
+            if s.ResizeGrip then s.ResizeGrip.Visible=found and not s.Moving and not state.lock and not s.ParentSection and not s.Floating end
+            if s.GripButton then s.GripButton.Visible=not state.lock and not s.ParentSection and not s.Floating end
             if found then
                 n=n+1
                 s.Header.Text=(s.Closed and not global and "    +  " or "    ")..
@@ -777,6 +799,14 @@ function UI.CreateWindow(opts)
                 s.Header.TextColor3=surfaceTextColor(2)
                 s.Header.TextSize=state.titleSize or 16
                 s.Header.Font=Enum.Font.GothamBold
+            end
+        end
+        -- A matching nested section must keep its ancestors visible during search.
+        for i=#sections,1,-1 do
+            local child=sections[i]
+            if child.ParentSection and child.Frame.Visible then
+                child.ParentSection.Frame.Visible=true
+                if global or not child.ParentSection.Closed then child.ParentRow.Row.Visible=true end
             end
         end
         requestSectionLayout()
@@ -908,6 +938,38 @@ function UI.CreateWindow(opts)
         entry={Button=button,Icon=image,Kind=icon}
         table.insert(toolbarButtons,entry)
         return button
+    end
+    function api:AddStandardButtons(options)
+        options=options or {}
+        local buttons={}
+        if options.About~=false then
+            buttons.About=caption(win,"About",px(58,30),rect(1,-184,0,7),panel,function()
+                if type(options.About)=="function" then options.About()
+                else self:ShowAbout(type(options.About)=="table" and options.About or {}) end
+            end)
+            self:StyleNeonText(buttons.About,true)
+        end
+        if options.Settings~=false then
+            buttons.Settings=caption(win,"",px(34,30),rect(1,-120,0,7),panel,function()
+                if type(options.Settings)=="function" then options.Settings(); return end
+                if not state.standardSettings then
+                    for _,page in ipairs(pages) do
+                        if page.Name=="Settings" then state.standardSettings=page; break end
+                    end
+                    state.standardSettings=state.standardSettings or self:AddSettingsPage()
+                end
+                state.standardSettings:Select()
+            end)
+            local icon=UI.CreateIcon(buttons.Settings,"settings",surfaceTextColor(2),18)
+            icon.AnchorPoint=Vector2.new(.5,.5); icon.Position=UDim2.fromScale(.5,.5)
+        end
+        if options.Configs~=false then
+            buttons.Configs=self:AddToolbarButton("Configs","config",function()
+                if type(options.Configs)=="function" then options.Configs()
+                else self:ShowConfigManager(type(options.Configs)=="table" and options.Configs or {}) end
+            end,{Side="Left"})
+        end
+        return buttons
     end
     root:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
     api:SetTabPosition(tabPosition)
@@ -1148,7 +1210,7 @@ function UI.CreateWindow(opts)
         end
         tip.Visible=false
     end
-    local function selectNextControl(backward,container)
+    local function selectNextControl(backward,container,direction)
         container=container or win
         local choices={}
         for _,object in ipairs(container:GetDescendants()) do
@@ -1165,7 +1227,21 @@ function UI.CreateWindow(opts)
         if #choices==0 then return end
         local current=table.find(choices,GuiService.SelectedObject)
         local index
-        if current then
+        if current and direction then
+            local origin=choices[current].AbsolutePosition+choices[current].AbsoluteSize/2
+            local best=math.huge
+            for i,obj in ipairs(choices) do
+                if i~=current then
+                    local delta=obj.AbsolutePosition+obj.AbsoluteSize/2-origin
+                    local along=direction=="Up" and -delta.Y or direction=="Down" and delta.Y
+                        or direction=="Left" and -delta.X or direction=="Right" and delta.X or 0
+                    local across=(direction=="Up" or direction=="Down") and math.abs(delta.X) or math.abs(delta.Y)
+                    local score=along+across*2
+                    if along>1 and score<best then best=score; index=i end
+                end
+            end
+            if not index then return end
+        elseif current then
             index=((current-1+(backward and -1 or 1)) % #choices)+1
         else
             index=backward and #choices or 1
@@ -1184,6 +1260,11 @@ function UI.CreateWindow(opts)
     listen(Input.InputBegan,function(e,used)
         if dead or gui.Parent==nil then return end
         if state.loading or e.UserInputType~=Enum.UserInputType.Keyboard then return end
+        if not used and not Input:GetFocusedTextBox() and
+            (e.KeyCode==Enum.KeyCode.Return or e.KeyCode==Enum.KeyCode.KeypadEnter) then
+                local action=keyActions[GuiService.SelectedObject]
+            if action then safe(action); return end
+        end
         if state.drop then
             if e.KeyCode==Enum.KeyCode.Escape then release(false) end
             return
@@ -1196,12 +1277,21 @@ function UI.CreateWindow(opts)
                 if focused and focused:IsDescendantOf(state.popupLayer) then focused:ReleaseFocus() end
                 local backward=Input:IsKeyDown(Enum.KeyCode.LeftShift) or Input:IsKeyDown(Enum.KeyCode.RightShift)
                 selectNextControl(backward,state.popupLayer)
+            elseif not used and state.popupLayer and
+                (e.KeyCode==Enum.KeyCode.Up or e.KeyCode==Enum.KeyCode.Down or e.KeyCode==Enum.KeyCode.Left or e.KeyCode==Enum.KeyCode.Right)
+                and not Input:GetFocusedTextBox() then
+                selectNextControl(false,state.popupLayer,e.KeyCode.Name)
             elseif state.nav then
                 state.nav(e.KeyCode)
             end
             return
         end
         local focused=textFocus()
+        if not focused and not used and win.Visible and not collapsed and
+            (e.KeyCode==Enum.KeyCode.Up or e.KeyCode==Enum.KeyCode.Down or e.KeyCode==Enum.KeyCode.Left or e.KeyCode==Enum.KeyCode.Right) then
+            selectNextControl(false,win,e.KeyCode.Name)
+            return
+        end
         if not used and e.KeyCode==Enum.KeyCode.Tab and win.Visible and not collapsed and not state.close then
             if focused then focused:ReleaseFocus() end
             local backward=Input:IsKeyDown(Enum.KeyCode.LeftShift) or Input:IsKeyDown(Enum.KeyCode.RightShift)
@@ -1366,6 +1456,7 @@ function UI.CreateWindow(opts)
         if dead then return end
         dead=true
         neonMotion(false)
+        if state.borderTween then safe(state.borderTween.Cancel,state.borderTween) end
         releaseHeldKeybinds()
         for _,releaseShortcut in ipairs(heldShortcuts) do safe(releaseShortcut) end
         table.clear(heldShortcuts)
@@ -1630,6 +1721,11 @@ function UI.CreateWindow(opts)
 
     function api:SetAccent(value)
         accent=value
+        if state.borderGradient then
+            state.borderGradient.Color=ColorSequence.new({
+                ColorSequenceKeypoint.new(0,border.Color),ColorSequenceKeypoint.new(.5,accent),
+                ColorSequenceKeypoint.new(1,border.Color)})
+        end
         edgeHover(false)
         if stars then UI.SetIconColor(favoriteIcon,rgb(20,22,25)) end
         if active and not stars and search.Text=="" then
@@ -1643,6 +1739,19 @@ function UI.CreateWindow(opts)
         for _,c in ipairs(controls) do
             if c.Tinted then c.Paint() end
         end
+    end
+    function api:SetAnimatedBorders(enabled)
+        state.borderEnabled=enabled==true
+        if state.borderTween then state.borderTween:Cancel(); state.borderTween=nil end
+        if state.borderGradient then state.borderGradient:Destroy(); state.borderGradient=nil end
+        if not state.borderEnabled or not motion then return end
+        local gradient=make("UIGradient",border,{Color=ColorSequence.new({
+            ColorSequenceKeypoint.new(0,border.Color),ColorSequenceKeypoint.new(.5,accent),
+            ColorSequenceKeypoint.new(1,border.Color)})})
+        state.borderGradient=gradient
+        state.borderTween=Tween:Create(gradient,TweenInfo.new(4/state.speed,Enum.EasingStyle.Linear,
+            Enum.EasingDirection.InOut,-1,false),{Rotation=360})
+        state.borderTween:Play()
     end
     function api:SetThemeTransitions(enabled)
         state.themeTransitions=enabled==true
@@ -1688,6 +1797,7 @@ function UI.CreateWindow(opts)
     function api:SetAnimations(enabled)
         motion=enabled
         neonMotion(motion)
+        if state.borderEnabled then self:SetAnimatedBorders(true) end
         if not motion then
             for _,section in ipairs(sections) do
                 if section.FinishCollapse then section.FinishCollapse() end
@@ -2895,13 +3005,14 @@ function UI.CreateWindow(opts)
             local minHeight=options.MinHeight or 0
             assert(type(span)=="number" and span%1==0 and span>=1 and span<=3,"Invalid section span")
             assert(type(minHeight)=="number" and minHeight>=0 and minHeight<=2000,"Invalid section height")
-            local s={Page=page,Name=title,Items={},FullWidth=options.Width=="Full",Span=span,MinHeight=minHeight,Shape=options.Shape}
+            local s={Page=page,Name=title,Items={},FullWidth=options.Width=="Full",Span=span,MinHeight=minHeight,
+                Shape=options.Shape,Responsive=options.Responsive==true}
             table.insert(sections,s)
             local f=block("Frame",content,px(0,minHeight),nil,panel,radius)
             s.Frame=f
             f:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestSectionLayout)
             f:GetPropertyChangedSignal("Size"):Connect(function()
-                if s.LayoutWriting or not s.BaseWidth or s.BaseWidth<=0 then return end
+                if s.LayoutWriting or s.ParentSection or s.Floating or not s.BaseWidth or s.BaseWidth<=0 then return end
                 if f.Size.X.Scale==0 and f.Size.Y.Scale==0 and f.Size.X.Offset==s.LayoutWidth and f.Size.Y.Offset==s.LayoutHeight then return end
                 local width=f.Size.X.Scale*content.AbsoluteSize.X/scale+f.Size.X.Offset
                 s.WidthFactor=math.clamp(width/s.BaseWidth,.1,3)
@@ -3065,6 +3176,36 @@ function UI.CreateWindow(opts)
                     end
                 end)
                 c.Paint=function() paint(value) end
+                function c:Responsive(breakpoint)
+                    if self.ResponsiveConnection then return self end
+                    local originalRow=self.Row.Size
+                    local originalLabel=self.Label.Size
+                    local parts={}
+                    for _,obj in ipairs(self.Row:GetChildren()) do
+                        if obj~=self.Label and obj:IsA("GuiObject") and obj.Position.X.Scale>=.5 then
+                            parts[obj]={Size=obj.Size,Position=obj.Position}
+                        end
+                    end
+                    local stacked=false
+                    local function fit()
+                        local narrow=self.Row.AbsoluteSize.X/scale<(breakpoint or 220)
+                        if narrow==stacked then return end
+                        stacked=narrow
+                        self.Label.Size=narrow and rect(1,0,0,26) or originalLabel
+                        self.Row.Size=narrow and UDim2.new(originalRow.X.Scale,originalRow.X.Offset,0,originalRow.Y.Offset+26) or originalRow
+                        for obj,old in pairs(parts) do
+                            if narrow then
+                                obj.Position=px(0,old.Position.Y.Offset+26)
+                                obj.Size=rect(1,-4,old.Size.Y.Scale,old.Size.Y.Offset)
+                            else obj.Position=old.Position; obj.Size=old.Size end
+                        end
+                        requestSectionLayout()
+                    end
+                    self.ResponsiveConnection=self.Row:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+                    table.insert(connections,self.ResponsiveConnection)
+                    fit()
+                    return self
+                end
                 function c:Id(id)
                     assert(type(id)=="string" and id~="")
                     self.ID=id
@@ -3102,6 +3243,7 @@ function UI.CreateWindow(opts)
                 value=normalize(value)
                 c.Default=value
                 c.Paint()
+                if s.Responsive and c.Row.Size.Y.Offset<=34 then c:Responsive() end
                 return c
             end
             function s:Toggle(label,initial,callback)
@@ -3925,6 +4067,204 @@ function UI.CreateWindow(opts)
                 return toggle,binding
             end
 
+            function s:Stepper(label,lo,hi,step,initial,callback)
+                return self:NumberInput(label,lo,hi,step,initial,callback)
+            end
+            function s:Dial(label,lo,hi,step,initial,callback)
+                assert(hi>lo and step>0,"Invalid dial range")
+                local c=item(label,76)
+                c.Label.Size=rect(1,-76,1,0)
+                local ring=block("Frame",c.Row,px(68,68),rect(1,-72,0,4))
+                local dots={}
+                for i=1,25 do
+                    local a=math.rad(135+(i-1)*270/24)
+                    dots[i]=block("Frame",ring,px(5,5),px(31.5+27*math.cos(a),31.5+27*math.sin(a)),palette[3],3)
+                end
+                local value=caption(ring,"",UDim2.fromScale(1,1),nil)
+                value.TextXAlignment=Enum.TextXAlignment.Center
+                handle(ring,function()
+                    return function(p)
+                        local center=ring.AbsolutePosition+ring.AbsoluteSize/2
+                        local angle=(math.deg(math.atan2(p.Y-center.Y,p.X-center.X))+360)%360
+                        if angle<45 then angle=angle+360
+                        elseif angle<135 then angle=angle<90 and 405 or 135 end
+                        c:Set(lo+math.clamp((angle-135)/270,0,1)*(hi-lo))
+                    end
+                end)
+                c.Tinted=true
+                return bind(c,initial,function(v)
+                    value.Text=tostring(v)
+                    local fraction=(v-lo)/(hi-lo)
+                    for i,dot in ipairs(dots) do dot.BackgroundColor3=(i-1)/24<=fraction and accent or palette[3] end
+                end,function(v) if callback then callback(v) end end,function(v)
+                    return math.clamp(lo+math.floor((v-lo)/step+.5)*step,lo,hi)
+                end)
+            end
+            function s:Tags(label,initial,callback)
+                local c=item(label,70)
+                local input=block("TextBox",c.Row,rect(.44,-4,0,27),rect(.56,0,0,1),field,5)
+                input.PlaceholderText=lang=="ru" and "Добавить" or "Add tag"
+                input.Text=""; input.ClearTextOnFocus=false; input.TextColor3=surfaceTextColor(3)
+                local list=scroll(c.Row,rect(1,0,0,32),px(0,35),true)
+                local chips=block("Frame",list,px(0,30))
+                local function normalize(v)
+                    assert(type(v)=="table","Expected tag array")
+                    local out,seen={},{}
+                    for _,tag in ipairs(v) do
+                        tag=tostring(tag):match("^%s*(.-)%s*$"):sub(1,40)
+                        if tag~="" and not seen[tag] and #out<50 then
+                            seen[tag]=true; table.insert(out,tag)
+                        end
+                    end
+                    return out
+                end
+                input.FocusLost:Connect(function(enter)
+                    if enter and input.Text:match("%S") then
+                        local next=table.clone(c:Get())
+                        table.insert(next,input.Text); input.Text=""; c:Set(next)
+                    end
+                end)
+                return bind(c,initial or {},function(v)
+                    chips:ClearAllChildren()
+                    local x=0
+                    for i,tag in ipairs(v) do
+                        local width=math.max(44,(utf8.len(tag) or #tag)*8+24)
+                        local chip=caption(chips,tag.." ×",px(width,26),px(x,2),field,function()
+                            local next=table.clone(c:Get()); table.remove(next,i); c:Set(next)
+                        end)
+                        x=x+width+5
+                    end
+                    chips.Size=px(x,30); list.CanvasSize=px(x,30)
+                end,callback,normalize)
+            end
+            function s:VirtualList(label,items,options,callback)
+                options=options or {}
+                local rowHeight=math.clamp(options.RowHeight or 28,20,80)
+                local height=math.clamp(options.Height or 140,40,800)
+                local c=item(label,height+34)
+                local list=scroll(c.Row,rect(1,0,0,height),px(0,32))
+                list.AutomaticCanvasSize=Enum.AutomaticSize.None
+                local pool,data={},items or {}
+                local function paint()
+                    local first=math.floor(list.CanvasPosition.Y/rowHeight)
+                    list.CanvasSize=px(0,#data*rowHeight)
+                    for i,slot in ipairs(pool) do
+                        local index=first+i
+                        slot.Index=index
+                        slot.Button.Visible=data[index]~=nil
+                        if data[index]~=nil then
+                            slot.Button.Position=px(0,(index-1)*rowHeight)
+                            slot.Button.Text=options.Format and tostring(options.Format(data[index],index)) or tostring(data[index])
+                            slot.Button.BackgroundColor3=c.Get and c:Get()==index and accent or field
+                        end
+                    end
+                end
+                for i=1,math.ceil(height/rowHeight)+2 do
+                    local slot={}
+                    slot.Button=caption(list,"",rect(1,-8,0,rowHeight-2),nil,field,function()
+                        if data[slot.Index]~=nil then c:Set(slot.Index) end
+                    end)
+                    pool[i]=slot
+                end
+                list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
+                function c:SetItems(values)
+                    assert(type(values)=="table","Expected array")
+                    data=values
+                    if c:Get()>#data then c:Set(0,true) end
+                    paint()
+                    return c
+                end
+                return bind(c,0,function() paint() end,function(index)
+                    if callback then callback(data[index],index) end
+                end,function(index) return math.clamp(math.floor(index or 0),0,#data) end)
+            end
+            function s:Subsection(childTitle,childOptions)
+                local child=page:Section(childTitle,childOptions)
+                local holder=block("Frame",f,rect(1,0,0,0))
+                holder.AutomaticSize=Enum.AutomaticSize.Y
+                child.ParentSection=self
+                child.Frame.Parent=holder
+                child.Frame.Position=px(0,0)
+                child.Frame.Size=rect(1,0,0,0)
+                child.StarButton.Visible=false
+                child.GripButton.Visible=false
+                child.Header.Size=rect(1,0,0,38)
+                if child.ResizeGrip then child.ResizeGrip.Visible=false end
+                local index=fold(name.." "..title.." "..childTitle)
+                local entry={Row=holder,Name=childTitle,Index=index,LocalIndex=index,RU=index}
+                child.ParentRow=entry
+                table.insert(self.Items,entry)
+                requestSectionLayout()
+                schedule()
+                return child
+            end
+            function s:TabSections(names,initial)
+                assert(type(names)=="table" and #names>0,"Expected section names")
+                local selector=self:Segmented("Pages",names,initial or names[1],function() schedule() end)
+                local children={}
+                for _,childTitle in ipairs(names) do
+                    local child=self:Subsection(childTitle)
+                    child.ParentRow.Condition=function() return selector:Get()==childTitle end
+                    children[childTitle]=child
+                end
+                schedule()
+                return children,selector
+            end
+            function s:Floatable()
+                assert(not self.ParentSection,"Nested sections cannot float")
+                if self.FloatButton then return self end
+                self.Header.Size=rect(1,-28,0,38)
+                self.StarButton.Position=rect(1,-62,0,2)
+                self.GripButton.Position=rect(1,-30,0,2)
+                self.FloatButton=caption(self.Header,"",px(26,24),rect(1,0,0,2),field,function()
+                    if self.Floating then self:Dock() else self:Float() end
+                end)
+                self.FloatButton.ZIndex=5
+                self.FloatMark=block("Frame",self.FloatButton,px(14,14),rect(.5,-7,.5,-7))
+                block("Frame",self.FloatMark,px(9,2),px(4,2),ink,2)
+                block("Frame",self.FloatMark,px(2,9),px(11,2),ink,2)
+                local diagonal=block("Frame",self.FloatMark,px(12,2),px(1,7),ink,2)
+                diagonal.Rotation=-45
+                return self
+            end
+            function s:Float()
+                self:Floatable()
+                if self.Floating then return self end
+                local width=math.max(220,math.floor(f.AbsoluteSize.X/scale))
+                self.Floating=true
+                f.Parent=root
+                f.ZIndex=10
+                f.Position=px(24,60)
+                f.Size=px(width,0)
+                self.FloatMark.Rotation=180
+                self.StarButton.Visible=false
+                self.Header.Size=rect(1,-28,0,38)
+                self.FloatDrag=block("Frame",self.Header,rect(1,-30,1,0),px(0,0))
+                self.FloatDrag.ZIndex=4
+                handle(self.FloatDrag,function(p)
+                    local start=f.Position
+                    return function(q)
+                        local bounds=root.AbsoluteSize/scale-f.AbsoluteSize/scale
+                        f.Position=px(math.clamp(start.X.Offset+(q.X-p.X)/scale,0,math.max(0,bounds.X)),
+                            math.clamp(start.Y.Offset+(q.Y-p.Y)/scale,0,math.max(0,bounds.Y)))
+                    end
+                end)
+                refresh()
+                return self
+            end
+            function s:Dock()
+                if not self.Floating then return self end
+                if self.FloatDrag then self.FloatDrag:Destroy(); self.FloatDrag=nil end
+                f.Parent=content
+                f.ZIndex=1
+                self.Floating=false
+                self.FloatMark.Rotation=0
+                self.StarButton.Visible=not hideToolbar
+                self.Header.Size=rect(1,-28,0,38)
+                requestSectionLayout()
+                refresh()
+                return self
+            end
             return s
         end
         if active==page then page:Build() end

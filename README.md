@@ -1,4 +1,88 @@
-# NineUI 0.6.23 · preview
+# NineUI 0.6.24 · preview
+
+## Interface showcase
+
+![Illustrated NineUI showcase](assets/nineui-showcase.svg)
+
+The illustration previews the components in `Showcase.client.lua`. Run that
+file in a Roblox client environment to see the actual interface. The drawing
+is a design reference, not a Roblox screenshot.
+
+## Standard buttons
+
+One call adds the common About, Settings and Configs controls. This saves
+repeating toolbar wiring in every project. Pass `false` to omit a button,
+a callback to replace its action, or an options table for About and Configs.
+
+```lua
+local window = UI.CreateWindow({Title = "My interface", DeferOpen = true})
+window:AddStandardButtons({
+    About = {Creator = "Your name", Repository = "owner / project"},
+    Settings = true,
+    Configs = true,
+})
+local page = window:Tab("Main")
+local section = page:Section("General", {Responsive = true})
+section:Toggle("Enabled", false, function(value) print(value) end)
+window:Start()
+```
+
+Settings opens the existing Settings page or creates one on demand. Configs
+opens the config manager. To use your own handlers, pass functions instead.
+Call this once per window to avoid duplicate buttons.
+
+## Building layouts
+
+Create windows with `UI.CreateWindow`, pages with `window:Tab`, and cards
+with `page:Section`. Controls are created on the section. Existing layout
+options such as Span, Width and Shape remain available.
+
+```lua
+local section = page:Section("Appearance", {Responsive = true})
+local colors = section:Subsection("Colors")
+colors:ColorPicker("Accent", Color3.fromRGB(180, 210, 255), print)
+
+local groups = section:TabSections({"General", "Advanced"})
+groups.General:Toggle("Enabled", true, print)
+groups.Advanced:Stepper("Count", 1, 10, 1, 3, print)
+
+local monitor = page:Section("Monitor"):Floatable()
+monitor:Label("Session status")
+-- monitor:Float() detaches it; monitor:Dock() returns it to the page.
+```
+
+Nested sections stay inside their parent. Section tabs show one child at a
+time. Only top-level sections can float. Responsive controls stack their
+labels and inputs when space is limited. For an individual control use
+`control:Responsive(breakpoint)`, where the breakpoint is in pixels.
+
+## Controls and navigation
+
+```lua
+section:Stepper("Count", 0, 20, 1, 5, print)
+section:Dial("Volume", 0, 100, 1, 35, print)
+section:Tags("Labels", {"Audio", "UI"}, print)
+local list = section:VirtualList("Items", {"One", "Two"}, {
+    Height = 140, RowHeight = 28,
+}, function(value, index) print(value, index) end)
+list:SetItems({"Three", "Four"})
+window:SetAnimatedBorders(true)
+```
+
+The virtual list reuses visible rows for large collections. Use the arrow
+keys or Tab to move among registered controls and Enter to activate buttons.
+Animated borders are optional and respect `window:SetAnimations(false)`.
+Use `UI.ContrastRatio(colorA, colorB)` to measure the contrast of two
+Color3 values. The library chooses contrasting text for its own surfaces.
+
+The complete runnable example is [Showcase.client.lua](Showcase.client.lua).
+It includes nested sections, section tabs, floating cards and a 1,000-row list.
+Use `require` with a ModuleScript in Studio. In a runtime that supports HTTP
+and loadstring, the example can load the published library directly.
+
+---
+
+# Previous releases
 
 Section labels wrap and expand vertically. About and startup release notes
 include the latest three NineUI releases through the module's ReleaseNotes.
