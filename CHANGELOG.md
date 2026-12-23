@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.42
+
+- Added a dedicated top-center window drag handle.
+- Added static slate and graphite background patterns, including vertical and horizontal modes.
+- Added optional tab previews and a static mannequin illustration.
+
 ## 0.6.41
 
 - Fixed title drag state scope.

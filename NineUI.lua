@@ -1,12 +1,12 @@
--- NineUI 0.6.41 | Client ModuleScript
+-- NineUI 0.6.42 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.41",
-    ReleaseNotes="0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.42",
+    ReleaseNotes="0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -447,11 +447,21 @@ function UI.CreateWindow(opts)
             obj.AnchorPoint=Vector2.new(.5,.5)
             obj.Rotation=rotation or 0
             obj.BackgroundTransparency=.92
+            local slate=patternName=="Grid" or patternName=="Vertical"
+            local c1=border.Color:Lerp(slate and rgb(85,115,130) or rgb(105,110,125),.62)
+            local c2=border.Color:Lerp(slate and rgb(105,125,140) or rgb(120,113,138),.58)
+            make("UIGradient",obj,{Rotation=h>w and 90 or 0,Color=ColorSequence.new({
+                ColorSequenceKeypoint.new(0,c1),ColorSequenceKeypoint.new(.52,c2),ColorSequenceKeypoint.new(1,c1)
+            })})
             table.insert(patternLines,obj)
         end
-        if patternName=="Grid" then
-            for x=0,width,32 do line(1,height,x,height/2) end
-            for y=0,height,32 do line(width,1,width/2,y) end
+        if patternName=="Grid" or patternName=="Vertical" or patternName=="Horizontal" then
+            if patternName~="Horizontal" then
+                for x=0,width,32 do line(1,height,x,height/2) end
+            end
+            if patternName~="Vertical" then
+                for y=0,height,32 do line(width,1,width/2,y) end
+            end
         elseif patternName=="Diagonal" then
             -- Clip each y = intercept - x segment to the actual rectangle.
             for intercept=0,width+height,32 do
@@ -466,7 +476,7 @@ function UI.CreateWindow(opts)
         end
     end
     function api:SetBackgroundPattern(name)
-        assert(name=="None" or name=="Grid" or name=="Diagonal","Unknown background pattern")
+        assert(name=="None" or name=="Grid" or name=="Diagonal" or name=="Vertical" or name=="Horizontal","Unknown background pattern")
         patternName=name
         rebuildPattern()
     end
@@ -567,6 +577,9 @@ function UI.CreateWindow(opts)
     local sidePane=block("Frame",win,px(0,0),px(12,100),panel,10)
     sidePane.Visible=false
     local sidePaneWidth,paneWidth=0,0
+    local tabPreviewHost=block("Frame",win,px(0,0),px(0,0),panel,10)
+    tabPreviewHost.Visible=false
+    local previewWidth=0
     local hideTabs=opts.HideTabs==true
     local hideToolbar=opts.HideToolbarControls==true
     local tabPosition=opts.TabPosition or "Top"
@@ -1076,11 +1089,20 @@ function UI.CreateWindow(opts)
         local a,b=math.min(w,math.max(1,v.X-12)),math.min(h,math.max(1,v.Y-12))
         paneWidth=sidePaneWidth>0 and math.min(sidePaneWidth,math.floor(a*.38)) or 0
         local inset=paneWidth>0 and paneWidth+12 or 0
+        previewWidth=(active and active.Preview and not state.homeVisible and a>=680)
+            and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
+        local rightInset=previewWidth>0 and previewWidth+10 or 0
+        tabPreviewHost.Visible=previewWidth>0 and not collapsed
+        tabPreviewHost.Position=rect(1,-12-previewWidth,0,100)
+        tabPreviewHost.Size=px(previewWidth,math.min(250,math.max(1,b-154)))
+        for _,child in ipairs(tabPreviewHost:GetChildren()) do
+            if child:IsA("GuiObject") then child.Visible=active and child==active.Preview or false end
+        end
         sidePane.Visible=paneWidth>0 and not collapsed
         sidePane.Position=px(12,(hideTabs or tabPosition=="Left") and 52 or 100)
         sidePane.Size=rect(0,paneWidth,1,(hideTabs or tabPosition=="Left") and -110 or -158)
         body.Position=px(12+inset,44)
-        body.Size=rect(1,-24-inset,1,-54)
+        body.Size=rect(1,-24-inset-rightInset,1,-54)
         local sw=math.min(230,math.floor(a*.36))
         local sidebarWidth=tabPosition=="Left" and math.min(150,math.floor(a*.3)) or 0
         local left=sidebarWidth>0 and sidebarWidth+10 or 0
@@ -1119,7 +1141,7 @@ function UI.CreateWindow(opts)
         x=math.clamp(x or (v.X-a)/2,0,v.X-a)
         y=math.clamp(y or (v.Y-b)/2,0,math.max(0,v.Y-b))
         win.Position,win.Size=px(x,y),px(a,b)
-        local k=math.clamp(math.floor((a-left-inset-14)/342),1,capacity)
+        local k=math.clamp(math.floor((a-left-inset-rightInset-14)/342),1,capacity)
         local changed=count~=k
         count=k
         layoutSections()
@@ -1235,6 +1257,12 @@ function UI.CreateWindow(opts)
             content.CanvasPosition=Vector2.new(0,math.clamp(initial+(q.Y-p.Y)/scale*range/travel,0,range))
         end
     end,function() animate(scrollThumb,.16,{Size=rect(0,5,1,0)}) end)
+    local dragStrip=block("TextButton",win,px(76,10),rect(.5,0,0,0),nil)
+    dragStrip.AnchorPoint=Vector2.new(.5,0)
+    dragStrip.Text=""; dragStrip.Visible=not opts.FixedWindow; dragStrip.ZIndex=24
+    local dragMark=block("Frame",dragStrip,px(34,3),rect(.5,0,.5,0),border.Color,2)
+    dragMark.AnchorPoint=Vector2.new(.5,.5)
+    dragMark.BackgroundTransparency=.35
     local windowDrag
     if not opts.FixedWindow then
         local function startWindowDrag(e)
@@ -1243,14 +1271,14 @@ function UI.CreateWindow(opts)
             windowDrag={Pointer=e,Start=p,X=x or 0,Y=y or 0}
             titleDragged=false
         end
-        listen(bar.InputBegan,startWindowDrag)
+        listen(dragStrip.InputBegan,startWindowDrag)
         -- Global fallback also works when window chrome covers the title button.
         listen(Input.InputBegan,function(e)
             if not win.Visible or state.close or state.modal or state.drop then return end
             if e.UserInputType~=Enum.UserInputType.MouseButton1 then return end
             local p=Input:GetMouseLocation()
             local inset=GuiService:GetGuiInset()
-            local a,z=bar.AbsolutePosition,bar.AbsoluteSize
+            local a,z=dragStrip.AbsolutePosition,dragStrip.AbsoluteSize
             local function inside(v)
                 return v.X>=a.X and v.X<a.X+z.X and v.Y>=a.Y and v.Y<a.Y+z.Y
             end
@@ -2631,6 +2659,7 @@ function UI.CreateWindow(opts)
     function api:HideHome()
         if not state.homeVisible then return end
         state.homeVisible=false
+        if layout then layout() end
         if state.homeFrame then state.homeFrame.Visible=false end
         content.Visible=true
         updateScrollbar()
@@ -2691,6 +2720,7 @@ function UI.CreateWindow(opts)
             home.CanvasSize=px(0,y+112)
         end
         state.homeVisible=true
+        if layout then layout() end
         state.homeFrame.Visible=true
         content.Visible=false
         scrollRail.Visible=false
@@ -3285,7 +3315,7 @@ function UI.CreateWindow(opts)
         assert(d.themeTransitions==nil or type(d.themeTransitions)=="boolean","Invalid theme transition setting")
         local densities={Compact=true,Normal=true,Relaxed=true}
         assert(d.density==nil or densities[d.density],"Invalid density")
-        assert(d.backgroundPattern==nil or d.backgroundPattern=="None" or d.backgroundPattern=="Grid" or d.backgroundPattern=="Diagonal","Invalid background pattern")
+        assert(d.backgroundPattern==nil or d.backgroundPattern=="None" or d.backgroundPattern=="Grid" or d.backgroundPattern=="Diagonal" or d.backgroundPattern=="Vertical" or d.backgroundPattern=="Horizontal","Invalid background pattern")
         assert(d.backgroundImage==nil or d.backgroundImage=="" or (type(d.backgroundImage)=="string" and d.backgroundImage:match("^rbxassetid://%d+$")),"Invalid background image")
         if d.backgroundOpacity~=nil then number(d.backgroundOpacity,"background opacity",0,1) end
         if d.surfaceOpacity~=nil then
@@ -3524,6 +3554,7 @@ function UI.CreateWindow(opts)
             if changedPage and state.tabFade then state.tabFade:Destroy(); state.tabFade=nil end
             active=page
             page:Build()
+            if layout then layout() end
             stars=false
             search.Text=""
             content.CanvasPosition=Vector2.zero
@@ -3541,6 +3572,19 @@ function UI.CreateWindow(opts)
                 end)
                 tween:Play()
             end
+        end
+        function page:SetPreview(builder,width)
+            assert(builder==nil or type(builder)=="function","Expected preview builder")
+            if self.Preview then self.Preview:Destroy(); self.Preview=nil end
+            if builder then
+                local holder=block("Frame",tabPreviewHost,UDim2.fromScale(1,1))
+                holder.Visible=false
+                self.Preview=holder
+                self.PreviewWidth=math.clamp(width or 180,120,280)
+                local ok,err=pcall(builder,holder)
+                if not ok then holder:Destroy(); self.Preview=nil; error(err) end
+            end
+            if layout and active==self then layout() end
         end
         page.Button=caption(tabs,name,px(math.max(76,#name*8+22),31),nil,panel,function()
             if page.Moving or os.clock()<(page.IgnoreUntil or 0) then return end
@@ -5319,6 +5363,55 @@ function UI.Demo()
     main:Select()
     w:Start()
     return w
+end
+
+-- Static, local UI illustration for tab previews. It never queries other players.
+function UI.CreateMannequinPreview(parent)
+    local function part(class,p,x,y,w,h,color)
+        local o=Instance.new(class)
+        o.Position=UDim2.fromScale(x,y); o.Size=UDim2.fromScale(w,h)
+        o.BorderSizePixel=0; o.BackgroundColor3=color or Color3.fromRGB(100,111,125)
+        o.Parent=p
+        return o
+    end
+    local function caption(p,text,x,y,w,h)
+        local o=part("TextLabel",p,x,y,w,h)
+        o.BackgroundTransparency=1; o.Text=text; o.TextColor3=Color3.new(1,1,1)
+        o.Font=Enum.Font.GothamMedium; o.TextSize=12
+        return o
+    end
+    caption(parent,"Preview",0,0,1,.12)
+    local stage=part("Frame",parent,.05,.13,.90,.80,Color3.fromRGB(22,25,30))
+    local metal=Color3.fromRGB(105,119,135)
+    local pieces={
+        {.40,.17,.20,.16},{.32,.35,.36,.25},{.16,.35,.13,.28},{.71,.35,.13,.28},
+        {.33,.62,.15,.29},{.52,.62,.15,.29}
+    }
+    for _,r in ipairs(pieces) do
+        local o=part("Frame",stage,r[1],r[2],r[3],r[4],metal)
+        local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,4); corner.Parent=o
+    end
+    local outline=part("Frame",stage,.11,.14,.78,.79)
+    outline.BackgroundTransparency=1
+    local stroke=Instance.new("UIStroke"); stroke.Thickness=1; stroke.Parent=outline
+    local name=caption(stage,"Sample",.08,.015,.84,.13)
+    local distance=caption(stage,"24 m",.16,.91,.68,.09)
+    local health=part("Frame",stage,.065,.18,.025,.70,Color3.fromRGB(65,205,125))
+    local api={}
+    function api:SetOptions(o)
+        o=o or {}
+        outline.Visible=o.Outline==true; stroke.Color=o.OutlineColor or Color3.new(1,1,1)
+        name.Visible=o.Name==true; name.Text=o.NameText or "Sample"
+        name.TextColor3=o.NameColor or Color3.new(1,1,1)
+        name.TextSize=math.clamp(o.NameSize or 12,8,22)
+        distance.Visible=o.Distance==true; distance.Text=o.DistanceText or "24 m"
+        distance.TextColor3=o.DistanceColor or Color3.new(1,1,1)
+        distance.TextSize=math.clamp(o.DistanceSize or 12,8,22)
+        health.Visible=o.Health==true
+        health.BackgroundColor3=o.HealthColor or Color3.fromRGB(65,205,125)
+    end
+    api:SetOptions()
+    return api
 end
 
 -- Overlay API. Instances are created only on request; ordinary windows do not depend on it.
