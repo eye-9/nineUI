@@ -1,4 +1,4 @@
--- NineUI 0.6.56 | Client ModuleScript
+-- NineUI 0.6.57 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,8 +6,8 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.56",
-    ReleaseNotes="0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.57",
+    ReleaseNotes="0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -588,8 +588,28 @@ function UI.CreateWindow(opts)
     local tabStack=stack(tabs,true,8)
     make("UIPadding",tabs,{PaddingLeft=UDim.new(0,4),PaddingRight=UDim.new(0,4),
         PaddingTop=UDim.new(0,4),PaddingBottom=UDim.new(0,4)})
-    tabs.ScrollBarThickness=0
+    tabs.ScrollBarThickness=4
+    tabs.ScrollBarImageColor3=muted
+    tabs.VerticalScrollBarInset=Enum.ScrollBarInset.None
+    tabs.HorizontalScrollBarInset=Enum.ScrollBarInset.None
     tabs.ClipsDescendants=true
+    tabs.AutomaticCanvasSize=Enum.AutomaticSize.None
+    local function syncTabCanvas()
+        local extent=tabStack.AbsoluteContentSize/scale
+        if tabPosition=="Left" then
+            tabs.CanvasSize=px(0,math.ceil(extent.Y+8))
+        else
+            tabs.CanvasSize=px(math.ceil(extent.X+8),0)
+        end
+    end
+    tabStack:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncTabCanvas)
+    tabs:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncTabCanvas)
+    tabs.InputChanged:Connect(function(e)
+        if tabPosition=="Top" and e.UserInputType==Enum.UserInputType.MouseWheel then
+            local limit=math.max(0,tabs.AbsoluteCanvasSize.X-tabs.AbsoluteWindowSize.X)
+            tabs.CanvasPosition=Vector2.new(math.clamp(tabs.CanvasPosition.X-e.Position.Z*48,0,limit),0)
+        end
+    end)
     tabs.Visible=not hideTabs
     local toolbar=block("Frame",body,rect(1,0,0,42),rect(0,0,1,-42))
     local toolbarButtons={}
@@ -1124,7 +1144,7 @@ function UI.CreateWindow(opts)
             scrollRail.Size=rect(0,8,1,-46)
         else
             tabs.Position=px(0,0)
-            tabs.Size=rect(1,0,0,39)
+            tabs.Size=rect(1,0,0,44)
             content.Position=px(0,59)
             content.Size=rect(1,previewWidth>0 and -8 or 0,1,opts.HideFooter and -63 or -105)
             scrollRail.Position=rect(1,-8,0,59)
@@ -1157,7 +1177,8 @@ function UI.CreateWindow(opts)
         local left=position=="Left"
         tabStack.FillDirection=left and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
         tabs.ScrollingDirection=left and Enum.ScrollingDirection.Y or Enum.ScrollingDirection.X
-        tabs.AutomaticCanvasSize=left and Enum.AutomaticSize.Y or Enum.AutomaticSize.X
+        tabs.AutomaticCanvasSize=Enum.AutomaticSize.None
+        syncTabCanvas()
         tabs.CanvasPosition=Vector2.zero
         translate()
         layout()

@@ -1,3 +1,7 @@
+# NineUI 0.6.57
+
+Tab navigation scrolls when the available space is too small.
+
 # NineUI 0.6.56
 
 Resize grips follow the rendered section bounds during resizing.
