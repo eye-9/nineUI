@@ -1,12 +1,12 @@
--- NineUI 0.6.29 | Client ModuleScript
+-- NineUI 0.6.30 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
 local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local UI = {
-    Version="0.6.29",
-    ReleaseNotes="0.6.29\nAdded responsive split sections with optional detail panes.\n\n0.6.28\nAdded optional card culling, lazy tabs, fuzzy search and new developer controls.\n\n0.6.27\nBalanced landing-page spacing and smoothed title hover."
+    Version="0.6.30",
+    ReleaseNotes="0.6.30\nFixed split-pane sizing and section divider overflow.\nAdded explicit custom-control height updates.\n\n0.6.29\nAdded responsive split sections with optional detail panes.\n\n0.6.28\nAdded optional card culling, lazy tabs, fuzzy search and new developer controls."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -597,7 +597,11 @@ function UI.CreateWindow(opts)
         scrollHandle.Size=px(12,thumb)
         scrollHandle.Position=px(-2,(view-thumb)*fraction)
     end
-    content:GetPropertyChangedSignal("CanvasPosition"):Connect(updateScrollbar)
+    content:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+        local position=content.CanvasPosition
+        if position.X~=0 then content.CanvasPosition=Vector2.new(0,position.Y) end
+        updateScrollbar()
+    end)
     content:GetPropertyChangedSignal("CanvasSize"):Connect(updateScrollbar)
     content:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScrollbar)
     local cols={}
@@ -3425,7 +3429,8 @@ function UI.CreateWindow(opts)
             s.Header.TextXAlignment=Enum.TextXAlignment.Left
             s.Header.Size=rect(1,hideToolbar and 0 or -62,0,38)
             s.Rail=block("Frame",s.Header,px(3,18),px(0,9),accent,2)
-            block("Frame",s.Header,rect(1,hideToolbar and 0 or 62,0,1),rect(0,0,1,-1),border.Color).BackgroundTransparency=.48
+            s.Divider=block("Frame",s.Header,rect(1,hideToolbar and 0 or 62,0,1),rect(0,0,1,-1),border.Color)
+            s.Divider.BackgroundTransparency=.48
             local starButton=caption(s.Header,"",px(24,24),rect(1,1,0,2),field,function()
                 s.Favorite=not s.Favorite
                 refresh()
@@ -4079,6 +4084,12 @@ function UI.CreateWindow(opts)
                 local holder=block("Frame",c.Row,rect(1,0,1,0),px(0,0))
                 local fn=build(holder,c)
                 if fn then api:OnUnload(fn) end
+                function c:SetHeight(value)
+                    assert(type(value)=="number" and value>=0 and value<=2000,"Invalid control height")
+                    c.Row.Size=rect(1,0,0,value)
+                    requestSectionLayout()
+                    return c
+                end
                 return c
             end
             function s:Reset()
@@ -4683,6 +4694,7 @@ function UI.CreateWindow(opts)
                 child.StarButton.Visible=false
                 child.GripButton.Visible=false
                 child.Header.Size=rect(1,0,0,38)
+                child.Divider.Size=rect(1,0,0,1)
                 child.Closed=true
                 child.Rail.Visible=false
                 child.Disclosure=block("TextLabel",child.Header,px(18,30),px(7,4))
@@ -4730,6 +4742,12 @@ function UI.CreateWindow(opts)
                 table.insert(self.Items,{Row=split,Name=leftTitle,Index=index,LocalIndex=index,RU=index})
                 local a,b=left.ParentRow.Row,right.ParentRow.Row
                 a.Parent=split; b.Parent=split
+                -- Measure the pane's content, never its parent. AutomaticSize on
+                -- both the holder and its container can otherwise feed back.
+                for _,child in ipairs({left,right}) do
+                    child.ParentRow.Row.AutomaticSize=Enum.AutomaticSize.None
+                    child.Frame.AutomaticSize=Enum.AutomaticSize.None
+                end
                 local queuedSize=false
                 local function resize()
                     if queuedSize or dead then return end
@@ -4739,21 +4757,29 @@ function UI.CreateWindow(opts)
                         if dead or not split.Parent then return end
                         local wide=split.AbsoluteSize.X/scale>=510 and right.PaneVisible
                         local gap=10
-                        a.Size=wide and rect(.5,-gap/2,0,0) or rect(1,0,0,0)
+                        local function paneHeight(child)
+                            return math.max(child.MinHeight or 0,math.ceil(child.Stack.AbsoluteContentSize.Y/scale)+21)
+                        end
+                        local ah,bh=paneHeight(left),right.PaneVisible and paneHeight(right) or 0
+                        a.Size=wide and rect(.5,-gap/2,0,ah) or rect(1,0,0,ah)
                         a.Position=px(0,0)
-                        b.Size=wide and rect(.5,-gap/2,0,0) or rect(1,0,0,0)
-                        local ah=a.AbsoluteSize.Y/scale
-                        local bh=right.PaneVisible and b.AbsoluteSize.Y/scale or 0
+                        b.Size=wide and rect(.5,-gap/2,0,bh) or rect(1,0,0,bh)
+                        left.Frame.Size=rect(1,0,0,ah)
+                        right.Frame.Size=rect(1,0,0,bh)
                         b.Position=wide and rect(.5,gap/2,0,0) or px(0,ah+gap)
                         local height=wide and math.max(ah,bh) or (ah+(right.PaneVisible and gap+bh or 0))
-                        if math.abs(split.Size.Y.Offset-height)>1 then
-                            split.Size=rect(1,0,0,math.max(1,height))
+                        if split.Size.Y.Offset~=height then
+                            split.Size=rect(1,0,0,height)
                             requestSectionLayout()
                         end
                     end)
                 end
-                for _,obj in ipairs({split,a,b}) do
-                    table.insert(connections,obj:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+                for _,signal in ipairs({
+                    split:GetPropertyChangedSignal("AbsoluteSize"),
+                    left.Stack:GetPropertyChangedSignal("AbsoluteContentSize"),
+                    right.Stack:GetPropertyChangedSignal("AbsoluteContentSize")
+                }) do
+                    table.insert(connections,signal:Connect(resize))
                 end
                 function right:SetPaneVisible(visible)
                     self.PaneVisible=visible==true
