@@ -1,3 +1,7 @@
+# NineUI 0.6.54
+
+Fixed utility windows can hide the footer and provide an OnClose action.
+
 # NineUI 0.6.53
 
 Mannequin previews support custom backgrounds, health colors and borders, and Chams texture preservation.

@@ -1,4 +1,4 @@
--- NineUI 0.6.53 | Client ModuleScript
+-- NineUI 0.6.54 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,8 +6,8 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.53",
-    ReleaseNotes="0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.54",
+    ReleaseNotes="0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -1104,7 +1104,7 @@ function UI.CreateWindow(opts)
         end
         sidePane.Visible=paneWidth>0 and not collapsed
         sidePane.Position=px(12,(hideTabs or tabPosition=="Left") and 52 or 100)
-        sidePane.Size=rect(0,paneWidth,1,(hideTabs or tabPosition=="Left") and -110 or -158)
+        sidePane.Size=rect(0,paneWidth,1,((hideTabs or tabPosition=="Left") and -110 or -158)+(opts.HideFooter and 42 or 0))
         body.Position=px(12+inset,44)
         body.Size=rect(1,-24-inset-rightInset,1,-54)
         local sw=math.min(230,math.floor(a*.36))
@@ -1126,15 +1126,15 @@ function UI.CreateWindow(opts)
             tabs.Position=px(0,0)
             tabs.Size=rect(1,0,0,39)
             content.Position=px(0,59)
-            content.Size=rect(1,previewWidth>0 and -8 or 0,1,-105)
+            content.Size=rect(1,previewWidth>0 and -8 or 0,1,opts.HideFooter and -63 or -105)
             scrollRail.Position=rect(1,-8,0,59)
-            scrollRail.Size=rect(0,8,1,-105)
+            scrollRail.Size=rect(0,8,1,opts.HideFooter and -63 or -105)
         end
         local headerHeight=(collapsed or hideTabs or tabPosition=="Left") and 44 or 94
         header.Size=rect(1,0,0,headerHeight)
         headerFill.Position=px(0,headerHeight==94 and 44 or 22)
         headerFill.Size=rect(1,0,0,headerHeight==94 and 50 or 22)
-        footer.Visible=not collapsed
+        footer.Visible=not collapsed and not opts.HideFooter
         patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
         toolbar.Position=rect(0,left,1,-42)
         toolbar.Size=rect(1,-left,0,42)
@@ -1699,7 +1699,9 @@ function UI.CreateWindow(opts)
     end)
     minimize.TextSize=36; minimize.Font=Enum.Font.GothamBold
     minimize.Visible=not opts.FixedWindow
-    local windowClose=caption(win,"×",px(34,30),rect(1,-42,0,7),panel,function() api:RequestUnload() end)
+    local windowClose=caption(win,"×",px(34,30),rect(1,-42,0,7),panel,function()
+        if type(opts.OnClose)=="function" then opts.OnClose(api) else api:RequestUnload() end
+    end)
     windowClose.TextSize=36
     windowClose.Font=Enum.Font.GothamBold
     boldCross(windowClose)
@@ -5430,7 +5432,8 @@ function UI.CreateMannequinPreview(parent)
     gradient.Parent=stage
     local view=Instance.new("ViewportFrame")
     view.Size=UDim2.fromScale(1,1); view.BackgroundTransparency=1
-    view.Ambient=rgb(175,175,185); view.LightColor=rgb(230,230,230)
+    view.Ambient=rgb(215,215,220); view.LightColor=rgb(255,255,255)
+    view.LightDirection=Vector3.new(-1,-1,-1)
     view.Parent=stage
     local outlineView=Instance.new("ViewportFrame")
     outlineView.Size=UDim2.fromScale(1,1); outlineView.BackgroundTransparency=1
