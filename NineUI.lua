@@ -6,9 +6,10 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.58",
-    ReleaseNotes="0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.59",
+    ReleaseNotes="0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
+UI.ReleaseNotesRU="0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы.\n\n0.6.57\nДобавлена прокрутка вкладок, когда они не помещаются."
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -144,25 +145,21 @@ function UI.CreateIcon(parent,name,color,size)
     -- Native UI adaptations of Lucide copy, clipboard-paste and rotate-ccw.
     -- Source SVGs and ISC license are in assets/lucide.
     if name=="copy" then
-        line(.38,.34,.82,.34); line(.82,.34,.87,.39); line(.87,.39,.87,.82)
-        line(.87,.82,.82,.87); line(.82,.87,.39,.87); line(.39,.87,.34,.82)
-        line(.34,.82,.34,.39); line(.34,.39,.38,.34)
-        line(.17,.65,.17,.22); line(.17,.22,.22,.17); line(.22,.17,.65,.17)
+        roundedRect(.34,.34,.50,.50,.09)
+        roundedRect(.15,.15,.50,.50,.09)
     elseif name=="clipboard-paste" then
-        line(.34,.20,.21,.20); line(.21,.20,.17,.25); line(.17,.25,.17,.82)
-        line(.17,.82,.22,.87); line(.22,.87,.75,.87); line(.75,.87,.80,.82)
-        line(.80,.82,.80,.25); line(.80,.25,.75,.20); line(.75,.20,.62,.20)
-        line(.36,.12,.60,.12); line(.60,.12,.60,.26); line(.60,.26,.36,.26); line(.36,.26,.36,.12)
-        line(.46,.57,.87,.57); line(.71,.41,.87,.57); line(.87,.57,.71,.73)
+        roundedRect(.18,.16,.64,.68,.08)
+        line(.38,.13,.62,.13); line(.62,.13,.62,.28); line(.62,.28,.38,.28); line(.38,.28,.38,.13)
+        line(.50,.40,.50,.70); line(.50,.70,.34,.55); line(.50,.70,.66,.55)
     elseif name=="rotate-ccw" then
         local lastX,lastY
-        for i=0,18 do
-            local angle=math.rad(210+i*15)
+        for i=0,20 do
+            local angle=math.rad(35+i*14)
             local x,y=.5+.33*math.cos(angle),.5+.33*math.sin(angle)
             if lastX then line(lastX,lastY,x,y) end
             lastX,lastY=x,y
         end
-        line(.13,.18,.13,.42); line(.13,.42,.37,.42)
+        line(.68,.21,.83,.16); line(.83,.16,.83,.34)
     elseif name=="home" then
         line(.12,.47,.5,.13); line(.5,.13,.88,.47); line(.23,.41,.23,.84)
         line(.23,.84,.77,.84); line(.77,.84,.77,.41)
@@ -2112,7 +2109,7 @@ function UI.CreateWindow(opts)
         text(changes,"LATEST CHANGES",rect(1,-24,0,26),px(12,7),Enum.Font.GothamBold,13)
         local body=scroll(changes,rect(1,-24,1,-42),px(12,36),false)
         body.ScrollBarThickness=4
-        local notes=text(body,UI.ReleaseNotes or "Release notes unavailable.",rect(1,-10,0,0),px(0,0),nil,15)
+        local notes=text(body,lang=="ru" and UI.ReleaseNotesRU or UI.ReleaseNotes or "Release notes unavailable.",rect(1,-10,0,0),px(0,0),nil,15)
         notes.AutomaticSize=Enum.AutomaticSize.Y
         notes.TextWrapped=true
         notes.TextYAlignment=Enum.TextYAlignment.Top
@@ -2128,6 +2125,55 @@ function UI.CreateWindow(opts)
         end
         link("GitHub","github",16,options.OnGitHub)
         link("Discord","discord",150,options.OnDiscord)
+        return box
+    end
+    local function releaseNoticeSeen()
+        local path="NineUI_release_seen.txt"
+        if type(readfile)=="function" then
+            local ok,value=pcall(readfile,path)
+            if ok and value==UI.Version then return true end
+        end
+        local env=sharedEnvironment()
+        return env~=nil and env.__NINEUI_RELEASE_NOTICE_VERSION==UI.Version
+    end
+    local function rememberReleaseNotice()
+        local env=sharedEnvironment()
+        if env then env.__NINEUI_RELEASE_NOTICE_VERSION=UI.Version end
+        if type(writefile)=="function" then pcall(writefile,"NineUI_release_seen.txt",UI.Version) end
+    end
+    function api:ShowReleaseNotes()
+        if state.close or dead then return false end
+        local box=popup(nil,520,390,nil,true)
+        state.modal=true
+        local heading=createCaption(box,lang=="ru" and "Обновление NineUI" or "NineUI update",
+            rect(1,-76,0,34),px(18,12))
+        heading.Font=Enum.Font.GothamBold
+        heading.TextSize=20
+        api:StyleNeonText(heading)
+        local version=createCaption(box,UI.Version,px(68,28),rect(1,-86,0,16),palette[3])
+        version.TextXAlignment=Enum.TextXAlignment.Center
+        version.TextColor3=surfaceTextColor(3)
+        local description=createCaption(box,lang=="ru" and "Последние изменения библиотеки" or "Latest library changes",
+            rect(1,-36,0,22),px(18,50))
+        description.TextColor3=muted
+        local body=scroll(box,rect(1,-36,1,-128),px(18,82))
+        body.ScrollBarThickness=4
+        local recent={}
+        local releaseText=lang=="ru" and UI.ReleaseNotesRU or UI.ReleaseNotes or ""
+        for _,entry in ipairs(string.split(releaseText, "\n\n")) do
+            if #recent>=3 then break end
+            if entry~="" then table.insert(recent,entry) end
+        end
+        local notes=createCaption(body,table.concat(recent,"\n\n"),rect(1,-12,0,0),px(2,2))
+        notes.TextWrapped=true
+        notes.TextYAlignment=Enum.TextYAlignment.Top
+        notes.TextSize=14
+        notes.AutomaticSize=Enum.AutomaticSize.Y
+        notes.TextColor3=surfaceTextColor(2)
+        local close=createCaption(box,lang=="ru" and "Понятно" or "Got it",
+            rect(1,-36,0,34),rect(0,18,1,-50),accent,closeFloat)
+        close.TextColor3=foreground(accent)
+        rememberReleaseNotice()
         return box
     end
     function api:Confirm(title,description,fn,yes)
@@ -2773,6 +2819,7 @@ function UI.CreateWindow(opts)
     function api:ShowHome()
         local o=state.homeOptions
         if not o or dead then return false end
+        if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(win) then GuiService.SelectedObject=nil end
         if not state.homeFrame then
             local home=scroll(body,rect(1,-20,1,-112),px(10,56))
             state.homeFrame=home
@@ -2958,6 +3005,7 @@ function UI.CreateWindow(opts)
             tween:Play()
         end
         if state.homeOptions and state.homeOptions.OpenOnStart~=false then self:ShowHome() end
+        if opts.ReleaseNotice~=false and not releaseNoticeSeen() then self:ShowReleaseNotes() end
         return true
     end
 

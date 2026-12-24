@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.59
+
+- Added a release notice that appears once per library version and remembers the viewed version locally when file APIs are available.
+- Refined the compact copy, paste and reset color picker icons.
+
+## 0.6.58
+
+- Added expandable control descriptions, RichText paragraphs and styled callouts.
+- Added live player dropdowns, local Roblox asset icons and reusable landing page cards.
+
+## 0.6.57
+
+- Added overflow scrolling for tab navigation.
+
+## 0.6.56
+
+- Synchronized resize grips with rendered section bounds.
+
+## 0.6.55
+
+- Added section-sized drag landing outlines and synchronized resize grips.
+
 ## 0.6.46
 
 - Preserved a detached avatar snapshot and restored the preview if its model is removed.

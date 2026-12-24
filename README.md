@@ -1,28 +1,6 @@
-# NineUI 0.6.57
+# NineUI
 
-Tab navigation scrolls when the available space is too small.
-
-# NineUI 0.6.56
-
-Resize grips follow the rendered section bounds during resizing.
-
-# NineUI 0.6.55
-
-Section dragging shows a smoothly positioned, section-sized landing outline. The resize grip follows the dragged section.
-
-# NineUI 0.6.54
-
-Fixed utility windows can hide the footer and provide an OnClose action.
-
-# NineUI 0.6.53
-
-Mannequin previews support custom backgrounds, health colors and borders, and Chams texture preservation.
-
-# NineUI 0.6.52
-
-Preview construction errors no longer interrupt window startup.
-
-# NineUI 0.6.52 · preview
+A reusable Luau interface library for Roblox scripts.
 
 ## Section layout
 
@@ -200,40 +178,13 @@ It includes nested sections, section tabs, floating cards and a 1,000-row list.
 Use `require` with a ModuleScript in Studio. In a runtime that supports HTTP
 and loadstring, the example can load the published library directly.
 
----
-
-# Previous releases
-
-Section labels wrap and expand vertically. About and startup release notes
-include the latest three NineUI releases through the module's ReleaseNotes.
-
-Notification cards are opt-in through `window:EnableNotificationCards(true)`.
-The default startup path retains the original notification style.
-
-Configs opens with a single name field and inline actions. Rename and Duplicate
-ask for a new name in the selected row. Pass a Restore callback to
-ShowConfigManager to enable the confirmed reset of current settings.
-Notifications and previews share a card renderer. SetNotifications accepts
-ColorInfo, ColorSuccess, ColorWarning and ColorError as six-digit hex strings.
-ResetNotificationColors restores theme defaults.
-
-The settings icon is based on [Lucide Settings](https://lucide.dev/icons/settings)
-(ISC license, included in assets/lucide). Toolbar controls highlight while open.
-Use SetDensity("Compact"), SetDensity("Normal") or SetDensity("Relaxed") to
-adjust spacing. SetThemeTransitions(true) enables smooth theme changes.
-CreateNotificationPreview(parent) creates an inline preview; PreviewNotification()
-plays a notification. SetNotifications({SoundVolume=0.18}) controls volume.
-Section collapse animations and theme transitions respect SetAnimations(false).
-
-`UI.Version` and `UI.ReleaseNotes` describe the loaded library release.
-
-NineUI is a client-side UI library for Roblox scripts written in Luau. Load NineUI.lua with an executor or install it as a ModuleScript. The example and smoke test are separate files.
-
 ## About and appearance
 
 Use window:ShowAbout({Creator="Your name", Repository="owner / project",
 OnGitHub=function() end, OnDiscord=function() end}) to open a fixed About panel.
 The panel displays the loaded library's version and release notes automatically.
+
+By default, Start opens a compact release notice once for each new library version. The notice uses a local version marker when file APIs are available and falls back to the shared executor environment. Set ReleaseNotice = false for utility windows that should not show it.
 Set HideTabs=true and HideToolbarControls=true when creating a settings window.
 Use window:StyleNeonText(label) for a white animated text highlight. Global
 animations can be disabled with SetAnimations(false). Use the config icon for
