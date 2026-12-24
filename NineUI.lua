@@ -6,10 +6,10 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.59",
-    ReleaseNotes="0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.60",
+    ReleaseNotes="0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
-UI.ReleaseNotesRU="0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы.\n\n0.6.57\nДобавлена прокрутка вкладок, когда они не помещаются."
+UI.ReleaseNotesRU="0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -260,8 +260,10 @@ function UI.CreateIcon(parent,name,color,size)
 end
 function UI.SetIconColor(icon,color)
     assert(typeof(icon)=="Instance" and typeof(color)=="Color3","Expected icon and color")
+    if icon:GetAttribute("NineUIAssetId") then icon.ImageColor3=color end
     for _,part in ipairs(icon:GetDescendants()) do
         if part:GetAttribute("NineUIIconText") then part.TextColor3=color end
+        if part:GetAttribute("NineUIAssetId") then part.ImageColor3=color end
         if part:GetAttribute("NineUIIconFill") then part.BackgroundColor3=color end
         if part:GetAttribute("NineUIIconStroke") then part.Color=color end
     end
@@ -356,7 +358,7 @@ function UI.CreateWindow(opts)
     local componentBorders=setmetatable({},{__mode="k"})
     local function remember(obj,color)
         for i,col in ipairs({base,panel,field}) do
-            if color==col then
+            if color==col or color==palette[i] then
                 surfaces[obj]=i
                 obj.BackgroundColor3=palette[i]
                 obj.BackgroundTransparency=1-surfaceOpacity[i]
@@ -467,7 +469,7 @@ function UI.CreateWindow(opts)
     local x,y
     local collapsed,stars=false,false
     local mini,miniClose
-    patternLayer=createBlock("Frame",win,rect(1,-24,1,-158),px(12,100))
+    patternLayer=createBlock("Frame",win,rect(1,0,1,-166),px(0,100))
     patternLayer.Name="BackgroundPattern"
     patternLayer.ClipsDescendants=true
     local patternName="None"
@@ -2028,19 +2030,19 @@ function UI.CreateWindow(opts)
             if value then setColor(Color3.fromHex(value))
             else hex.Text="#"..current:ToHex():upper() end
         end)
-        local function action(label,icon,index,fn)
+        local function action(label,assetId,index,fn)
             local width=(box.Size.X.Offset-28-12)/3
             local btn=createCaption(box,"",px(width,34),px(14+(index-1)*(width+6),321),palette[3],fn)
-            local glyph=UI.CreateIcon(btn,icon,surfaceTextColor(3),20)
-            glyph.Position=px(7,7)
+            local glyph=UI.CreateAssetIcon(btn,assetId,surfaceTextColor(3),18)
+            glyph.Position=px(7,8)
             local text=createCaption(btn,label,rect(1,-27,1,0),px(27,0))
             text.TextSize=11; text.TextColor3=surfaceTextColor(3)
         end
-        action("Copy Color","copy",1,function()
+        action("Copy Color",6035053278,1,function()
             colorClipboard=current
             if type(setclipboard)=="function" then pcall(setclipboard,"#"..current:ToHex():upper()) end
         end)
-        action("Paste Color","clipboard-paste",2,function()
+        action("Paste Color",6035053285,2,function()
             local value
             local reader=type(getclipboard)=="function" and getclipboard or nil
             if reader then
@@ -2050,7 +2052,7 @@ function UI.CreateWindow(opts)
             if value then setColor(Color3.fromHex(value))
             elseif colorClipboard then setColor(colorClipboard) end
         end)
-        action("Reset","rotate-ccw",3,function() setColor(initial) end)
+        action("Reset",6031097226,3,function() setColor(initial) end)
         local function planeInput(obj,isHue)
             handle(obj,function()
                 return function(point)
@@ -2821,14 +2823,14 @@ function UI.CreateWindow(opts)
         if not o or dead then return false end
         if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(win) then GuiService.SelectedObject=nil end
         if not state.homeFrame then
-            local home=scroll(body,rect(1,-20,1,-112),px(10,56))
+            local home=scroll(body,rect(1,-10,1,-114),px(10,66))
             state.homeFrame=home
             home.ZIndex=10
             home.ScrollBarThickness=4
-            local hero=block("Frame",home,rect(1,-4,0,205),px(2,2),palette[2],10)
+            local hero=block("Frame",home,rect(1,-4,0,205),px(2,12),palette[2],10)
             make("UIStroke",hero,{Color=border.Color,Transparency=.55})
             local function homeText(parent,value,size,pos,font,textSize)
-                local label=createCaption(parent,tostring(value or ""),size,pos)
+                local label=caption(parent,tostring(value or ""),size,pos)
                 label.BackgroundTransparency=1
                 label.TextColor3=surfaceTextColor(2)
                 label.TextXAlignment=Enum.TextXAlignment.Left
@@ -2846,7 +2848,7 @@ function UI.CreateWindow(opts)
             local description=homeText(hero,o.Description or "",rect(1,-40,0,65),px(20,119),nil,14)
             description.TextWrapped=true
             description.TextYAlignment=Enum.TextYAlignment.Top
-            local y=219
+            local y=229
             local entries=o.Details or {
                 {lang=="ru" and "Автор" or "Author",o.Creator or "—"},
                 {lang=="ru" and "Версия" or "Version",o.Version or "—"},

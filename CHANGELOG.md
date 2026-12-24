@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.60
+
+- Matched landing page panels and text to the active theme.
+- Expanded the background grid to the full content width and aligned its lower edge with the landing page.
+- Replaced the color picker copy, paste and reset glyphs with verified Roblox image assets.
+
 ## 0.6.59
 
 - Added a release notice that appears once per library version and remembers the viewed version locally when file APIs are available.
