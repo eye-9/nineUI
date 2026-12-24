@@ -6,8 +6,8 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.57",
-    ReleaseNotes="0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.58",
+    ReleaseNotes="0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
@@ -105,7 +105,7 @@ local brandRects={
     discord={{8,4,4,1},{20,4,4,1},{6,5,20,1},{4,6,24,2},{3,8,26,2},{2,10,28,2},{1,12,30,2},{1,14,8,1},{12,14,8,1},{23,14,8,1},{1,15,7,1},{13,15,6,5},{24,15,7,1},{0,16,8,3},{24,16,8,3},{0,19,9,1},{23,19,9,1},{0,20,32,4},{1,24,7,1},{10,24,12,1},{24,24,7,1},{2,25,8,1},{22,25,8,1},{4,26,5,1},{23,26,5,1},{6,27,3,1},{23,27,3,1}},
 }
 local colorClipboard=nil
-UI.Icons={"copy","clipboard-paste","rotate-ccw","home","user","settings","search","star","info","folder","sliders","chart","eye","close","github","discord","config"}
+UI.Icons={"copy","clipboard-paste","rotate-ccw","home","user","settings","search","star","info","folder","sliders","chart","eye","close","github","discord","config","users","server","globe","heart","clock","shield","bell","check","plus","minus","refresh","download","upload","play","pause","stop","external-link","target","sparkles"}
 function UI.CreateIcon(parent,name,color,size)
     assert(typeof(parent)=="Instance","Expected icon parent")
     assert(type(name)=="string","Expected icon name")
@@ -171,6 +171,53 @@ function UI.CreateIcon(parent,name,color,size)
         outline(.34,.10,.32,.32,true)
         line(.18,.84,.22,.68); line(.22,.68,.36,.56); line(.36,.56,.64,.56)
         line(.64,.56,.78,.68); line(.78,.68,.82,.84)
+    elseif name=="users" then
+        outline(.15,.16,.27,.27,true); outline(.58,.16,.27,.27,true)
+        line(.05,.84,.09,.67); line(.09,.67,.22,.55); line(.22,.55,.39,.55); line(.39,.55,.47,.64)
+        line(.53,.64,.61,.55); line(.61,.55,.78,.55); line(.78,.55,.91,.67); line(.91,.67,.95,.84)
+    elseif name=="server" then
+        for _,y in ipairs({.13,.40,.67}) do roundedRect(.16,y,.68,.20,.12); fill(.25,y+.075,.07,.07,true); fill(.39,y+.075,.31,.05,true) end
+    elseif name=="globe" then
+        outline(.12,.12,.76,.76,true); line(.5,.13,.5,.87); line(.13,.5,.87,.5)
+        line(.34,.18,.27,.32); line(.27,.32,.25,.5); line(.25,.5,.30,.68); line(.30,.68,.38,.82)
+        line(.66,.18,.73,.32); line(.73,.32,.75,.5); line(.75,.5,.70,.68); line(.70,.68,.62,.82)
+    elseif name=="heart" then
+        line(.5,.83,.16,.49); line(.16,.49,.14,.34); line(.14,.34,.22,.21); line(.22,.21,.36,.19)
+        line(.36,.19,.5,.34); line(.5,.34,.64,.19); line(.64,.19,.78,.21); line(.78,.21,.86,.34)
+        line(.86,.34,.84,.49); line(.84,.49,.5,.83)
+    elseif name=="clock" then
+        outline(.12,.12,.76,.76,true); line(.5,.25,.5,.52); line(.5,.52,.69,.63)
+    elseif name=="bell" then
+        line(.25,.67,.25,.43); line(.25,.43,.31,.27); line(.31,.27,.42,.19); line(.42,.19,.58,.19)
+        line(.58,.19,.69,.27); line(.69,.27,.75,.43); line(.75,.43,.75,.67); line(.18,.70,.82,.70)
+        line(.41,.78,.46,.84); line(.46,.84,.54,.84); line(.54,.84,.59,.78)
+    elseif name=="check" then line(.18,.51,.39,.72); line(.39,.72,.83,.27)
+    elseif name=="plus" then line(.5,.18,.5,.82); line(.18,.5,.82,.5)
+    elseif name=="minus" then line(.18,.5,.82,.5)
+    elseif name=="refresh" then
+        line(.78,.36,.78,.17); line(.78,.17,.59,.17); line(.78,.19,.68,.30); line(.68,.30,.50,.23)
+        line(.50,.23,.31,.29); line(.31,.29,.21,.46); line(.21,.46,.23,.64); line(.23,.64,.38,.77)
+        line(.38,.77,.57,.79); line(.57,.79,.74,.66); line(.74,.66,.80,.52)
+    elseif name=="download" then
+        line(.5,.14,.5,.61); line(.5,.61,.30,.42); line(.5,.61,.70,.42)
+        line(.19,.67,.19,.83); line(.19,.83,.81,.83); line(.81,.83,.81,.67)
+    elseif name=="upload" then
+        line(.5,.67,.5,.20); line(.5,.20,.30,.39); line(.5,.20,.70,.39)
+        line(.19,.59,.19,.81); line(.19,.81,.81,.81); line(.81,.81,.81,.59)
+    elseif name=="play" then line(.30,.17,.30,.83); line(.30,.17,.78,.50); line(.78,.50,.30,.83)
+    elseif name=="pause" then line(.35,.20,.35,.80); line(.65,.20,.65,.80)
+    elseif name=="stop" then roundedRect(.23,.23,.54,.54,.12)
+    elseif name=="external-link" then
+        line(.48,.20,.80,.20); line(.80,.20,.80,.52); line(.80,.20,.48,.52)
+        line(.66,.48,.66,.80); line(.66,.80,.20,.80); line(.20,.80,.20,.34); line(.20,.34,.52,.34)
+    elseif name=="target" then
+        outline(.10,.10,.80,.80,true); outline(.28,.28,.44,.44,true); fill(.46,.46,.08,.08,true)
+    elseif name=="sparkles" then
+        line(.48,.12,.48,.55); line(.27,.33,.69,.33); line(.34,.19,.62,.47); line(.62,.19,.34,.47)
+        line(.79,.60,.79,.86); line(.66,.73,.92,.73)
+    elseif name=="shield" then
+        line(.50,.12,.82,.24); line(.82,.24,.78,.62); line(.78,.62,.50,.86); line(.50,.86,.22,.62)
+        line(.22,.62,.18,.24); line(.18,.24,.50,.12); line(.35,.48,.46,.59); line(.46,.59,.67,.37)
     elseif name=="settings" then
         -- Adapted from Lucide Settings (ISC), assets/lucide/settings.svg.
         local pixels={{10,1,4,1},{9,2,6,1},{9,3,2,1},{13,3,2,1},{8,4,3,1},{13,4,3,1},{3,5,7,1},{14,5,7,1},{3,6,6,1},{14,6,7,1},{2,7,2,1},{20,7,2,1},{2,8,2,1},{10,8,4,1},{20,8,2,1},{2,9,3,1},{9,9,6,1},{19,9,3,1},{3,10,3,1},{8,10,3,1},{13,10,3,1},{18,10,3,1},{4,11,2,1},{8,11,2,1},{14,11,2,1},{18,11,2,1},{4,12,2,1},{8,12,2,1},{14,12,2,1},{18,12,2,1},{3,13,3,1},{8,13,3,1},{13,13,3,1},{18,13,3,1},{2,14,3,1},{9,14,6,1},{19,14,3,1},{2,15,2,1},{10,15,4,1},{20,15,2,1},{2,16,2,1},{20,16,2,1},{3,17,7,1},{14,17,7,1},{3,18,7,1},{14,18,6,1},{8,19,3,1},{13,19,3,1},{9,20,2,1},{13,20,2,1},{9,21,6,1},{10,22,3,1}}
@@ -221,6 +268,19 @@ function UI.SetIconColor(icon,color)
         if part:GetAttribute("NineUIIconFill") then part.BackgroundColor3=color end
         if part:GetAttribute("NineUIIconStroke") then part.Color=color end
     end
+end
+-- User supplied Roblox image IDs are rendered locally by ImageLabel. This API
+-- never downloads executable code or makes an HTTP request from the script.
+function UI.CreateAssetIcon(parent,assetId,color,size)
+    assert(typeof(parent)=="Instance","Expected icon parent")
+    assert(color==nil or typeof(color)=="Color3","Expected icon color")
+    local raw=tostring(assetId or "")
+    local numeric=raw:match("^(%d+)$")
+    local source=numeric and ("rbxassetid://"..numeric) or raw
+    assert(source:match("^rbxassetid://%d+$"),"Expected a Roblox asset ID")
+    local icon=make("ImageLabel",parent,{Name="NineUIAssetIcon",Size=px(math.clamp(tonumber(size) or 18,10,96),math.clamp(tonumber(size) or 18,10,96)),BackgroundTransparency=1,BorderSizePixel=0,Image=source,ImageColor3=color or ink,ScaleType=Enum.ScaleType.Fit})
+    icon:SetAttribute("NineUIAssetId",numeric or source:match("rbxassetid://(%d+)"))
+    return icon
 end
 
 local themes={
@@ -2751,6 +2811,33 @@ function UI.CreateWindow(opts)
                 homeText(details,tostring(entry[1]).."  /  "..tostring(entry[2]),rect(1,-32,0,23),px(16,12+i*25))
             end
             y=y+54+#entries*25
+            local cards=o.Cards or {}
+            state.homeCardRefs={}
+            for first=1,#cards,2 do
+                local left,right=cards[first],cards[first+1]
+                local leftRows=left.Rows or {}
+                local rightRows=right and right.Rows or {}
+                local rows=math.max(#leftRows,#rightRows)
+                local cardHeight=42+rows*24
+                local holder=block("Frame",home,rect(1,-4,0,cardHeight),px(2,y),nil)
+                local function drawCard(data,column)
+                    if not data then return end
+                    local card=block("Frame",holder,rect(.5,-6,1,0),px(column==1 and 0 or 6,0),palette[2],9)
+                    make("UIStroke",card,{Color=border.Color,Transparency=.55})
+                    homeText(card,data.Title or "",rect(1,-28,0,25),px(14,7),Enum.Font.GothamBold,14)
+                    local values={}
+                    for i,row in ipairs(data.Rows or {}) do
+                        local label,value=tr(tostring(row.Label or row[1] or "")),tr(tostring(row.Value or row[2] or ""))
+                        local line=homeText(card,label,rect(.52,-16,0,21),px(14,31+(i-1)*24),Enum.Font.GothamMedium,12)
+                        local valueLabel=homeText(card,value,rect(.48,-26,0,21),rect(.52,0,0,31+(i-1)*24),Enum.Font.GothamMedium,12)
+                        valueLabel.TextXAlignment=Enum.TextXAlignment.Right
+                        values[i]=valueLabel
+                    end
+                    state.homeCardRefs[data.ID or data.Id or tostring(data.Title)]=values
+                end
+                drawCard(left,1); drawCard(right,2)
+                y=y+cardHeight+10
+            end
             local guide=block("Frame",home,rect(1,-4,0,100),px(2,y),palette[2],10)
             make("UIStroke",guide,{Color=border.Color,Transparency=.55})
             homeText(guide,lang=="ru" and "Начало работы" or "Getting started",rect(1,-32,0,26),px(16,8),Enum.Font.GothamBold,16)
@@ -2772,6 +2859,25 @@ function UI.CreateWindow(opts)
         scrollRail.Visible=false
         refresh()
         return true
+    end
+    function api:SetHomeCard(id,rows)
+        assert(type(id)=="string" and type(rows)=="table","Expected card ID and rows")
+        local options=state.homeOptions
+        assert(options and type(options.Cards)=="table","Home cards have not been configured")
+        local card
+        for _,entry in ipairs(options.Cards) do
+            if (entry.ID or entry.Id)==id then card=entry break end
+        end
+        assert(card,"Unknown home card: "..id)
+        card.Rows=rows
+        local labels=state.homeCardRefs and state.homeCardRefs[id]
+        if labels then
+            for i,label in ipairs(labels) do
+                local row=rows[i]
+                if row then label.Text=tr(tostring(row.Value or row[2] or "")) end
+            end
+        end
+        return self
     end
 
     -- Explicit startup barrier. A project can append yielding initializers.
@@ -3784,8 +3890,8 @@ function UI.CreateWindow(opts)
             for i=0,5 do block("Frame",gripButton,px(3,3),px(8+i%2*7,4+math.floor(i/2)*6),muted,2) end
             handle(gripButton,function(p) return arrange(s,false,p) end)
             local function item(label,height)
-                local c={ID=name.."/"..title.."/"..label,Index=string.lower(name.." "..title.." "..label)}
-                c.Row=block("Frame",f,rect(1,0,0,height or 32))
+                local c={ID=name.."/"..title.."/"..label,Index=string.lower(name.." "..title.." "..label),BaseHeight=height or 32}
+                c.Row=block("Frame",f,rect(1,0,0,c.BaseHeight))
                 c.Label=caption(c.Row,label,rect(.56,0,0,30),px(0,0))
                 c.Row.MouseLeave:Connect(function()
                     if not c.Hint then tip.Visible=false end
@@ -3807,6 +3913,25 @@ function UI.CreateWindow(opts)
                 c.LocalIndex=fold(tr(name).." "..tr(title).." "..tr(label))
                 c.Caption=c.Label
                 c.Label.Text=tr(label)
+                function c:Description(message)
+                    assert(type(message)=="string","Expected description text")
+                    if self.DescriptionLabel then self.DescriptionLabel:Destroy() end
+                    local baseHeight=self.BaseHeight or self.Row.Size.Y.Offset or 32
+                    self.DescriptionLabel=caption(self.Row,tr(message),rect(1,-8,0,18),px(2,baseHeight),nil)
+                    self.DescriptionLabel.TextColor3=muted
+                    self.DescriptionLabel.TextSize=10
+                    self.DescriptionLabel.TextWrapped=true
+                    self.DescriptionLabel.TextYAlignment=Enum.TextYAlignment.Top
+                    self.Row.Size=rect(1,0,0,baseHeight+20)
+                    self.DescriptionMessage=message
+                    local previousTranslate=self.Translate
+                    self.Translate=function()
+                        if previousTranslate then previousTranslate() end
+                        if self.DescriptionLabel and self.DescriptionLabel.Parent then self.DescriptionLabel.Text=tr(message) end
+                    end
+                    requestSectionLayout()
+                    return self
+                end
                 function c:Tooltip(message,defaultValue)
                     state.searchQuery=nil
                     self.Hint=fold(message.." "..tr(message))
@@ -4139,6 +4264,39 @@ function UI.CreateWindow(opts)
                 return c
             end
             function s:Dropdown(...) return choice(... ) end
+            function s:PlayerDropdown(label,initial,callback,options)
+                options=options or {}
+                local emptyLabel=lang=="ru" and "Нет игроков" or "No players"
+                local function playerOptions()
+                    local out={}
+                    for _,candidate in ipairs(Players:GetPlayers()) do
+                        if options.IncludeLocal or candidate~=Players.LocalPlayer then table.insert(out,candidate.Name) end
+                    end
+                    table.sort(out,function(a,b) return string.lower(a)<string.lower(b) end)
+                    if #out==0 then out[1]=emptyLabel end
+                    return out
+                end
+                local choices=playerOptions()
+                local start=table.find(choices,initial) and initial or choices[1]
+                local control=choice(label,choices,start,callback,false)
+                function control:GetPlayer()
+                    local selected=self:Get()
+                    return selected~=emptyLabel and Players:FindFirstChild(selected) or nil
+                end
+                local function refreshPlayers()
+                    if not control.Row or not control.Row.Parent then return end
+                    local nextChoices=playerOptions()
+                    if #choices==1 and choices[1]==emptyLabel and #nextChoices==1 and nextChoices[1]==emptyLabel then return end
+                    choices=nextChoices
+                    control:SetOptions(choices,true)
+                end
+                local added=Players.PlayerAdded:Connect(refreshPlayers)
+                local removing=Players.PlayerRemoving:Connect(refreshPlayers)
+                control.Row.AncestryChanged:Connect(function(_,parent)
+                    if not parent then added:Disconnect(); removing:Disconnect() end
+                end)
+                return control
+            end
             function s:MultiDropdown(label,options,initial,callback)
                 return choice(label,options,initial,callback,true)
             end
@@ -4455,6 +4613,34 @@ function UI.CreateWindow(opts)
                 c.Label.Size=rect(1,0,1,0)
                 c.Label.TextWrapped=true
                 c.Label.TextTruncate=Enum.TextTruncate.None
+                return c
+            end
+            function s:RichParagraph(markup,height)
+                assert(type(markup)=="string","Expected RichText markup")
+                local c=self:Paragraph(markup,height or 62)
+                c.Label.RichText=true
+                c.Label.Text=markup
+                c.Label.TextYAlignment=Enum.TextYAlignment.Top
+                c.Label.TextSize=13
+                c.RichText=true
+                return c
+            end
+            function s:Callout(title,message,kind)
+                local tone={Info=rgb(76,160,230),Success=rgb(75,190,130),Warning=rgb(238,177,70),Error=rgb(230,88,92)}
+                local color=tone[kind or "Info"] or tone.Info
+                local c=item(title,68)
+                c.Label.Visible=false
+                c.Caption=nil
+                c.CalloutFrame=block("Frame",c.Row,rect(1,-2,1,-2),px(1,1),palette[2],7)
+                make("UIStroke",c.CalloutFrame,{Color=color,Transparency=.45})
+                block("Frame",c.CalloutFrame,px(3,44),px(0,10),color,2)
+                c.CalloutTitle=caption(c.CalloutFrame,tr(title),rect(1,-24,0,22),px(12,7))
+                c.CalloutTitle.Font=Enum.Font.GothamBold
+                c.CalloutBody=caption(c.CalloutFrame,tr(message),rect(1,-24,0,30),px(12,30))
+                c.CalloutBody.TextWrapped=true
+                c.CalloutBody.TextYAlignment=Enum.TextYAlignment.Top
+                c.CalloutBody.TextColor3=muted
+                function c:SetMessage(value) self.CalloutBody.Text=tr(tostring(value)) end
                 return c
             end
             function s:TextArea(label,initial,callback)

@@ -110,6 +110,21 @@ Set `OpenOnStart = false` to keep the current tab on startup. Use
 `window:ShowHome()` to reopen the page and `window:HideHome()` to hide it.
 The page shows the script creator and version by default. Pass `Details = {{"Project", "Example"}, {"Status", "Ready"}}` to supply your own rows.
 
+Optional `Cards` add compact two-column information cards below the details.
+Each card has a stable ID and rows, and can be refreshed without rebuilding the
+window:
+
+```lua
+window:ConfigureHome({
+    Title = "My menu",
+    Cards = {
+        {ID = "server", Title = "Server", Rows = {{"Region", "EU"}, {"Players", "12"}}},
+        {ID = "session", Title = "Session", Rows = {{"FPS", "144"}}},
+    },
+})
+window:SetHomeCard("server", {{"Region", "US"}, {"Players", "18"}})
+```
+
 An optional `OnAction` callback overrides the OpenTab action. Title hover
 respects the global animations setting. The page is opt-in.
 
@@ -351,7 +366,25 @@ w:SaveTheme("Graphite custom")
 w:ApplySavedTheme("Graphite custom")
 ```
 
-SetTabPosition accepts Top or Left. SetLayout accepts Span, Width, Shape and MinHeight. Section width is capped by the available columns. UI.Icons lists built-in icons. UI.CreateIcon(parent,name,color,size) and UI.SetIconColor(icon,color) also work independently.
+SetTabPosition accepts Top or Left. SetLayout accepts Span, Width, Shape and MinHeight. Section width is capped by the available columns. `UI.Icons` lists built-in vector icons. `UI.CreateIcon(parent,name,color,size)` and `UI.SetIconColor(icon,color)` also work independently. `UI.CreateAssetIcon(parent,assetId,color,size)` displays a Roblox image asset ID directly. It does not fetch or execute code; Roblox handles the image asset.
+
+Controls can attach compact helper text with `control:Description("A short hint")`.
+Sections also provide `RichParagraph(markup, height)` for RichText copy and
+`Callout(title, message, "Info" | "Success" | "Warning" | "Error")` for a
+styled notice. RichParagraph accepts Roblox RichText markup from the caller.
+
+`section:PlayerDropdown(label, initialUsername, callback, options)` uses the
+existing searchable dropdown and keeps its list in sync with players joining
+or leaving. The callback receives the selected username; call
+`control:GetPlayer()` to resolve the current Player instance. Set
+`options.IncludeLocal = true` to include the local player. The selected value
+is a username string, so it remains compatible with ordinary config storage.
+
+The built-in vector icon set includes common navigation, status, server,
+player, media and action symbols such as `users`, `server`, `globe`, `heart`,
+`clock`, `shield`, `bell`, `check`, `refresh`, `download`, `upload`, `play`,
+`pause`, `stop`, `external-link`, `target` and `sparkles`. User supplied image
+IDs can be shown with `UI.CreateAssetIcon` without adding a network code loader.
 
 SaveTheme, ApplySavedTheme, DeleteTheme, SavedThemes, ExportTheme and ImportTheme manage custom themes. Themes are saved to the executor's filesystem when supported, otherwise they last for the current window. Optional ThemeStore(name,jsonOrNil), ThemeFetch(name), and ThemeList() window options provide custom storage. ExportTheme() exports the current theme; ExportTheme(name) exports a saved one. ImportTheme(json,name) saves an imported theme. The settings page exposes these controls. Window configs include appearance and saved theme definitions.
 
