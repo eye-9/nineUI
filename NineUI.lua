@@ -1,4 +1,4 @@
--- NineUI 0.6.70 | Client ModuleScript
+-- NineUI 0.6.71 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,10 +6,10 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.70",
-    ReleaseNotes="0.6.68\nAligned config rows and empty-state text, applied neon styling to the selected config name, and outlined all primary config actions.\n\n0.6.67\nFixed config search alignment and refined the recessed list and primary load action to match the intended layout.\n\n0.6.66\nRefined the config manager with outlined search and add controls, a recessed config list and an accent-colored load action.\n\n0.6.65\nMatched the config manager to the split-list and preview design, with compact new-config and restore actions.\n\n0.6.64\nRedesigned the config manager with search, a saved-config list, selected-config details and clear actions.\n\n0.6.63\nCalculated resize grip placement from the full scaled section position and size.\n\n0.6.62\nKept section resize grips outside card content layout and synchronized them to card bounds.\n\n0.6.61\nWrapped long toggle labels and kept section resize grips attached during drag.\n\n0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.71",
+    ReleaseNotes="0.6.71\nAdded type-specific animated notification icons. They become static exclamation marks when animations are disabled.\n\n0.6.70\nCentered the bottom toolbar buttons vertically in the full footer strip.\n\n0.6.69\nImproved subtle outlines on config actions so their edges remain visible against the panel.\n\n0.6.68\nAligned config rows and empty-state text, applied neon styling to the selected config name, and outlined all primary config actions.\n\n0.6.67\nFixed config search alignment and refined the recessed list and primary load action to match the intended layout.\n\n0.6.66\nRefined the config manager with outlined search and add controls, a recessed config list and an accent-colored load action.\n\n0.6.65\nMatched the config manager to the split-list and preview design, with compact new-config and restore actions.\n\n0.6.64\nRedesigned the config manager with search, a saved-config list, selected-config details and clear actions.\n\n0.6.63\nCalculated resize grip placement from the full scaled section position and size.\n\n0.6.62\nKept section resize grips outside card content layout and synchronized them to card bounds.\n\n0.6.61\nWrapped long toggle labels and kept section resize grips attached during drag.\n\n0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
-UI.ReleaseNotesRU="0.6.70\nКнопки нижней панели выровнены по вертикальному центру всей полосы footer.\n\n0.6.69\nКонтуры элементов менеджера конфигураций стали немного заметнее на фоне, сохранив спокойный вид.\n\n0.6.68\nСтроки конфигов и пустое состояние выровнены, выбранное имя получило неоновый стиль, основные элементы управления обведены.\n\n0.6.67\nИсправлено выравнивание поиска и уточнены фон списка и основная кнопка загрузки в менеджере конфигураций.\n\n0.6.66\nВ менеджере конфигураций добавлены контуры поиска и кнопки добавления, затемнён список и выделена кнопка загрузки.\n\n0.6.65\nМенеджер конфигураций приведён к макету со списком, предпросмотром и компактными действиями сохранения и сброса.\n\n0.6.64\nМенеджер конфигураций получил поиск, список сохранений, сведения о выбранном конфиге и отдельные действия.\n\n0.6.63\nПозиция ручки рассчитывается с учётом масштаба, положения и размера секции.\n\n0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
+UI.ReleaseNotesRU="0.6.71\nДобавлены разные анимированные значки уведомлений. При отключённых анимациях они заменяются статичным восклицательным знаком.\n\n0.6.70\nКнопки нижней панели выровнены по вертикальному центру всей полосы footer.\n\n0.6.69\nКонтуры элементов менеджера конфигураций стали немного заметнее на фоне, сохранив спокойный вид.\n\n0.6.68\nСтроки конфигов и пустое состояние выровнены, выбранное имя получило неоновый стиль, основные элементы управления обведены.\n\n0.6.67\nИсправлено выравнивание поиска и уточнены фон списка и основная кнопка загрузки в менеджере конфигураций.\n\n0.6.66\nВ менеджере конфигураций добавлены контуры поиска и кнопки добавления, затемнён список и выделена кнопка загрузки.\n\n0.6.65\nМенеджер конфигураций приведён к макету со списком, предпросмотром и компактными действиями сохранения и сброса.\n\n0.6.64\nМенеджер конфигураций получил поиск, список сохранений, сведения о выбранном конфиге и отдельные действия.\n\n0.6.63\nПозиция ручки рассчитывается с учётом масштаба, положения и размера секции.\n\n0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -416,6 +416,7 @@ function UI.CreateWindow(opts)
     local state={undo={},redo={},hooks={},logs={},errors={},changes={},recent={},saved={},started=os.clock(),style="Modern",performance="Balanced",geometry={},customThemes={},themeTransitions=opts.ThemeTransitions==true}
     state.speed=math.clamp(opts.AnimationSpeed or 1,.5,2)
     local activeAnimations={}
+    local notificationIconStates
     local function animate(obj,duration,props)
         if motion then
             local tween=Tween:Create(obj,TweenInfo.new(duration/state.speed,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),props)
@@ -2567,6 +2568,9 @@ function UI.CreateWindow(opts)
                 end
             end
         end
+        for card,setIconMotion in pairs(notificationIconStates) do
+            if card.Parent then setIconMotion(motion) else notificationIconStates[card]=nil end
+        end
     end
     function api:SetSize(width,height)
         w,h=math.max(320,width),math.max(240,height)
@@ -2580,6 +2584,7 @@ function UI.CreateWindow(opts)
     local notices={Side="Right",Vertical="Bottom",Duration=3,Limit=3,Margin=16,Width=340,
         SoundEnabled=true,SoundId="rbxassetid://12221990",SoundVolume=0.18}
     local notificationSound=make("Sound",gui,{Name="NineUINotification"})
+    notificationIconStates=setmetatable({},{__mode="k"})
     function api:SetNotifications(config)
         for k,v in pairs(config) do notices[k]=v end
         local right=notices.Side~="Left"
@@ -2611,18 +2616,35 @@ function UI.CreateWindow(opts)
         local outline=make("UIStroke",card,{Color=tint,Transparency=.42,Thickness=1})
         createBlock("Frame",card,px(3,46),px(0,10),tint,2)
         local iconBack=createBlock("Frame",card,px(28,28),px(12,10),palette[3],14)
-        if kind=="Success" then
-            local a=createBlock("Frame",iconBack,px(7,2),px(6,15),tint,2)
-            a.Rotation=45
-            local b=createBlock("Frame",iconBack,px(12,2),px(10,12),tint,2)
-            b.Rotation=-45
-        elseif kind=="Warning" or kind=="Error" then
-            createBlock("Frame",iconBack,px(2,9),px(13,7),tint,2)
-            createBlock("Frame",iconBack,px(3,3),px(12.5,18),tint,2)
-        else
-            createBlock("Frame",iconBack,px(3,3),px(12.5,7),tint,2)
-            createBlock("Frame",iconBack,px(2,9),px(13,12),tint,2)
+        local glyphs={Info="i",Success="✓",Warning="!",Error="×"}
+        local symbol=createCaption(iconBack,motion and (glyphs[kind] or "i") or "!",UDim2.fromScale(1,1))
+        symbol.TextXAlignment=Enum.TextXAlignment.Center; symbol.Font=Enum.Font.GothamBold; symbol.TextSize=17
+        symbol.TextColor3=tint
+        local symbolScale=make("UIScale",symbol,{Scale=1})
+        local iconTween
+        local function setIconMotion(enabled)
+            if iconTween then iconTween:Cancel(); iconTween=nil end
+            symbol.Text=enabled and (glyphs[kind] or "i") or "!"
+            symbol.Rotation=0; symbol.TextTransparency=0; symbolScale.Scale=1
+            iconBack.Position=px(12,10)
+            if not enabled then return end
+            if kind=="Info" then
+                iconTween=Tween:Create(symbolScale,TweenInfo.new(.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Scale=1.12})
+            elseif kind=="Success" then
+                iconTween=Tween:Create(symbolScale,TweenInfo.new(.55,Enum.EasingStyle.Back,Enum.EasingDirection.Out,-1,true),{Scale=1.14})
+            elseif kind=="Warning" then
+                iconTween=Tween:Create(iconBack,TweenInfo.new(.36,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Position=px(12,12)})
+            else
+                iconTween=Tween:Create(symbol,TweenInfo.new(.12,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Rotation=7})
+            end
+            iconTween:Play()
         end
+        notificationIconStates[card]=setIconMotion
+        card.Destroying:Once(function()
+            if iconTween then iconTween:Cancel(); iconTween=nil end
+            notificationIconStates[card]=nil
+        end)
+        setIconMotion(motion)
         local labels={Info="Информация",Success="Успешно",Warning="Предупреждение",Error="Ошибка"}
         local heading=createCaption(card,lang=="ru" and (labels[kind] or kind) or kind,rect(1,-82,0,20),px(48,7))
         heading.Font=Enum.Font.GothamBold; heading.TextColor3=tint

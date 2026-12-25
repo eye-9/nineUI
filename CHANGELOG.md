@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.71
+
+- Added four type-specific animated notification icons and a static exclamation fallback when animations are disabled.
+- Tied existing and newly rendered notification icons to the window's animation setting.
+
 ## 0.6.70
 
 - Centered the bottom toolbar in the full footer strip and aligned its buttons vertically with the footer background.
