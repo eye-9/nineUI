@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.15
+
+- Fixed section cards being darkened by a gradient applied before their base color was initialized. Removed overlapping gradients from the header and footer filler surfaces.
+
 ## 0.8.14
 
 - Made the static gradients on the header, subtab sidebar and bottom toolbar slightly more visible, and added matching gradients to section cards.

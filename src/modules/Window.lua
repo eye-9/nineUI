@@ -236,6 +236,7 @@ function UI.CreateWindow(opts)
     local footerRule=createBlock("Frame",footer,rect(1,-2,0,1),px(1,0))
     local dividers={}
     local chromeGradientSurfaces={}
+    local chromeGradientObjects=setmetatable({},{__mode="k"})
     local white=Color3.new(1,1,1)
     local function chromeShade()
         local a,b=palette[2],palette[3]
@@ -244,6 +245,7 @@ function UI.CreateWindow(opts)
     local function addChromeGradient(obj,baseColor)
         local gradient=make("UIGradient",obj,{Rotation=90})
         local entry={Object=obj,Gradient=gradient,BaseColor=baseColor}
+        chromeGradientObjects[obj]=true
         table.insert(chromeGradientSurfaces,entry)
         return entry
     end
@@ -255,15 +257,17 @@ function UI.CreateWindow(opts)
     end
     local chromeBase=function() return chromeShade() end
     addChromeGradient(header,chromeBase)
-    addChromeGradient(headerFill,chromeBase)
     addChromeGradient(footer,chromeBase)
-    addChromeGradient(footerFill,chromeBase)
+    headerFill.BackgroundTransparency=1
+    footerFill.BackgroundTransparency=1
     updateChrome=function()
         local shade=chromeShade()
-        for _,obj in ipairs({header,headerFill,footer,footerFill}) do
+        for _,obj in ipairs({header,footer}) do
             obj.BackgroundColor3=white
             obj.BackgroundTransparency=win.BackgroundTransparency
         end
+        headerFill.BackgroundTransparency=1
+        footerFill.BackgroundTransparency=1
         for _,entry in ipairs(chromeGradientSurfaces) do updateChromeGradient(entry) end
         for _,obj in ipairs({headerRule,footerRule}) do
             obj.BackgroundColor3=border.Color
@@ -2513,7 +2517,9 @@ function UI.CreateWindow(opts)
         for i=1,3 do palette[i]=Color3.fromHex(t[i]) end
         updateChrome()
         for obj,i in pairs(surfaces) do
-            if animated then animate(obj,.22,{BackgroundColor3=palette[i]}) else obj.BackgroundColor3=palette[i] end
+            if not chromeGradientObjects[obj] then
+                if animated then animate(obj,.22,{BackgroundColor3=palette[i]}) else obj.BackgroundColor3=palette[i] end
+            end
         end
         for obj in pairs(fonts) do obj.TextColor3=surfaceTextColor(surfaces[obj] or 2) end
         for label in pairs(neonLabels) do if label.Parent then label.TextColor3=Color3.new(1,1,1) end end
@@ -3253,7 +3259,9 @@ function UI.CreateWindow(opts)
         local animated=(transition==nil and state.themeTransitions or transition==true) and motion
         for obj,i in pairs(surfaces) do
             if i==index then
-                if animated then animate(obj,.22,{BackgroundColor3=color}) else obj.BackgroundColor3=color end
+                if not chromeGradientObjects[obj] then
+                    if animated then animate(obj,.22,{BackgroundColor3=color}) else obj.BackgroundColor3=color end
+                end
                 if obj:IsA("TextBox") or obj:IsA("TextButton") then obj.TextColor3=surfaceTextColor(index) end
             end
         end
@@ -4045,7 +4053,8 @@ function UI.CreateWindow(opts)
                 Shape=options.Shape,Responsive=options.Responsive==true}
             table.insert(sections,s)
             local f=block("Frame",content,px(0,minHeight),nil,panel,radius)
-            addChromeGradient(f,function() return palette[2] end)
+            local gradientEntry=addChromeGradient(f,function() return palette[2] end)
+            updateChromeGradient(gradientEntry)
             s.Frame=f
             f:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestSectionLayout)
             f:GetPropertyChangedSignal("Size"):Connect(function()
