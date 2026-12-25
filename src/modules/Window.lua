@@ -170,6 +170,8 @@ function UI.CreateWindow(opts)
         assert(type(asset)=="string","Expected a Roblox asset ID")
         asset=asset:match("^%s*(.-)%s*$") or asset
         local id=asset:match("^rbxassetid://(%d+)$") or asset:match("^(%d+)$")
+            or asset:match("[?&]id=(%d+)") or asset:match("/library/(%d+)")
+            or asset:match("/catalog/(%d+)") or asset:match("/store/asset/(%d+)")
         assert(asset=="" or id,"Invalid Roblox asset ID")
         assert(opacity==nil or (type(opacity)=="number" and opacity>=0 and opacity<=1),"Invalid image opacity")
         backgroundAsset=id and ("rbxassetid://"..id) or ""
@@ -242,11 +244,12 @@ function UI.CreateWindow(opts)
     local patternGradient=make("UIGradient",patternLayer,{Rotation=90})
     local function chromeShade()
         local a,b=palette[2],palette[3]
-        return Color3.new(a.R*.3+b.R*.7,a.G*.3+b.G*.7,a.B*.3+b.B*.7)
+        local mixed=Color3.new(a.R*.3+b.R*.7,a.G*.3+b.G*.7,a.B*.3+b.B*.7)
+        return mixed:Lerp(accent,.035)
     end
-    local function addChromeGradient(obj,baseColor)
+    local function addChromeGradient(obj,baseColor,highlight,shade)
         local gradient=make("UIGradient",obj,{Rotation=90})
-        local entry={Object=obj,Gradient=gradient,BaseColor=baseColor}
+        local entry={Object=obj,Gradient=gradient,BaseColor=baseColor,Highlight=highlight or .025,Shade=shade or .035}
         chromeGradientObjects[obj]=true
         table.insert(chromeGradientSurfaces,entry)
         return entry
@@ -255,7 +258,7 @@ function UI.CreateWindow(opts)
         local color=entry.BaseColor()
         entry.Object.BackgroundColor3=white
         entry.Object.BackgroundTransparency=win.BackgroundTransparency
-        entry.Gradient.Color=ColorSequence.new(color:Lerp(white,.045),color:Lerp(Color3.new(0,0,0),.06))
+        entry.Gradient.Color=ColorSequence.new(color:Lerp(white,entry.Highlight),color:Lerp(Color3.new(0,0,0),entry.Shade))
     end
     local chromeBase=function() return chromeShade() end
     addChromeGradient(header,chromeBase)
@@ -274,9 +277,10 @@ function UI.CreateWindow(opts)
         local backgroundBase=palette[1]
         patternLayer.BackgroundColor3=white
         patternLayer.BackgroundTransparency=win.BackgroundTransparency
+        local themedBackground=backgroundBase:Lerp(accent,.025)
         patternGradient.Color=ColorSequence.new(
-            backgroundBase:Lerp(rgb(55,69,82),.12),
-            backgroundBase:Lerp(Color3.new(0,0,0),.025))
+            themedBackground:Lerp(rgb(55,69,82),.045),
+            themedBackground:Lerp(Color3.new(0,0,0),.015))
         for _,obj in ipairs({headerRule,footerRule}) do
             obj.BackgroundColor3=border.Color
             obj.BackgroundTransparency=.72
@@ -400,7 +404,7 @@ function UI.CreateWindow(opts)
     subTabSidebar.ZIndex=5
     local sidebarStroke=subTabSidebar:FindFirstChildOfClass("UIStroke")
     if sidebarStroke then sidebarStroke.Transparency=1 end
-    addChromeGradient(subTabSidebar,function() return palette[1] end)
+    addChromeGradient(subTabSidebar,function() return palette[1]:Lerp(accent,.025) end)
     updateChromeGradient(chromeGradientSurfaces[#chromeGradientSurfaces])
     local subTabDivider=block("Frame",subTabSidebar,rect(0,1,1,0),rect(1,-1,0,0),border.Color)
     subTabDivider.ZIndex=6
@@ -2499,6 +2503,7 @@ function UI.CreateWindow(opts)
         for _,c in ipairs(controls) do
             if c.Tinted then c.Paint() end
         end
+        updateChrome()
     end
     function api:SetAnimatedBorders(enabled)
         state.borderEnabled=enabled==true
@@ -4061,7 +4066,7 @@ function UI.CreateWindow(opts)
                 Shape=options.Shape,Responsive=options.Responsive==true}
             table.insert(sections,s)
             local f=block("Frame",content,px(0,minHeight),nil,panel,radius)
-            local gradientEntry=addChromeGradient(f,function() return palette[2] end)
+            local gradientEntry=addChromeGradient(f,function() return palette[2]:Lerp(accent,.025) end,.008,.012)
             updateChromeGradient(gradientEntry)
             s.Frame=f
             f:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestSectionLayout)

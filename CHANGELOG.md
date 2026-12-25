@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.17
+
+- Made section gradients nearly imperceptible and theme-accent aware. All chrome gradients refresh when the accent changes. Background image inputs accept common Roblox asset URLs as well as IDs.
+
 ## 0.8.16
 
 - Extended the grid to the footer edge, added a restrained cool graphite background tint and slightly increased grid-line visibility.
