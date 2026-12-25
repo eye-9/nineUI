@@ -45,7 +45,8 @@ function UI.CreateMannequinPreview(parent)
     local outlineWorld=Instance.new("WorldModel"); outlineWorld.Parent=outlineView
     local world=Instance.new("WorldModel"); world.Parent=view
     local camera=Instance.new("Camera"); camera.FieldOfView=35; camera.Parent=view
-    view.CurrentCamera=camera; outlineView.CurrentCamera=camera
+    local outlineCamera=Instance.new("Camera"); outlineCamera.FieldOfView=camera.FieldOfView; outlineCamera.Parent=outlineView
+    view.CurrentCamera=camera; outlineView.CurrentCamera=outlineCamera
     local fallback=frame(stage,rgb(105,119,135))
     fallback.BackgroundTransparency=1; fallback.Size=UDim2.fromScale(1,1)
     local pieces={
@@ -130,6 +131,8 @@ function UI.CreateMannequinPreview(parent)
             local center=bounds.Position
             d=d*math.max(1,opts.PreviewScale or 1)
             camera.CFrame=CFrame.lookAt(center+Vector3.new(0,0,-d),center)
+            outlineCamera.CFrame=camera.CFrame
+            outlineCamera.FieldOfView=camera.FieldOfView
             left,top,right,bottom=w,h,0,0
             for _,x in ipairs({-1,1}) do for _,y in ipairs({-1,1}) do for _,z in ipairs({-1,1}) do
                 local point=bounds:PointToWorldSpace(Vector3.new(boundsSize.X*x/2,boundsSize.Y*y/2,boundsSize.Z*z/2))

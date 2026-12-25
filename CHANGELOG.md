@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3
+
+- Animated the config drag preview and insertion marker, and gave the two avatar preview viewports independent cameras so their rendering does not compete.
+
 ## 0.7.2
 
 - Added mouse drag-and-drop reordering to the configuration list, with a scaled floating preview and live insertion position. Integrations can persist ordering through the optional `Reorder` callback. Captures row presses directly and tracks the pointer globally while held.

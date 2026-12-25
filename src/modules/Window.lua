@@ -2094,16 +2094,19 @@ function UI.CreateWindow(opts)
                         for _,node in ipairs(ghost:GetDescendants()) do
                             if node:IsA("GuiObject") then node.ZIndex=81 end
                         end
-                        make("UIScale",ghost,{Scale=.94})
+                        local ghostScale=make("UIScale",ghost,{Scale=1})
+                        animate(ghostScale,.12,{Scale=.94})
                         local rim=make("UIStroke",ghost,{Color=accent,Thickness=2,Transparency=.08})
                         rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
                         source.Size=px(originalSize.X/scale,0)
                         source.Visible=false
                         local slot=createBlock("Frame",list,rect(1,0,0,34),nil,accent,6)
-                        slot.BackgroundTransparency=.9
+                        slot.BackgroundTransparency=1
                         slot.ZIndex=4
                         make("UIStroke",slot,{Color=accent,Thickness=1,Transparency=.18})
+                        animate(slot,.12,{BackgroundTransparency=.84})
                         activeDrag.ghost=ghost
+                        activeDrag.ghostScale=ghostScale
                         activeDrag.slot=slot
                     end
                     local ghost=activeDrag.ghost
@@ -2118,6 +2121,10 @@ function UI.CreateWindow(opts)
                     end
                     activeDrag.insertAt=insertAt
                     activeDrag.preview=remaining
+                    if activeDrag.lastInsertAt~=insertAt then
+                        activeDrag.lastInsertAt=insertAt
+                        animate(activeDrag.slot,.1,{BackgroundTransparency=.68})
+                    end
                     activeDrag.slot.LayoutOrder=insertAt*2-1
                     for i,n in ipairs(remaining) do
                         local row=state.configDragRows and state.configDragRows[n]
@@ -2133,12 +2140,17 @@ function UI.CreateWindow(opts)
                         table.insert(ordered,math.clamp(activeDrag.insertAt or #ordered+1,1,#ordered+1),activeDrag.name)
                         state.configOrder=table.clone(ordered)
                         if type(options.Reorder)=="function" then execute(options.Reorder,table.clone(ordered)) end
-                        activeDrag.ghost:Destroy()
+                        animate(activeDrag.ghostScale,.12,{Scale=1.04})
+                        animate(activeDrag.ghost,.12,{BackgroundTransparency=.22})
+                        task.delay(.14/state.speed,function()
+                            if activeDrag.ghost and activeDrag.ghost.Parent then activeDrag.ghost:Destroy() end
+                        end)
                         populate()
                     end
                 end)
                 drag.destroying=box.Destroying:Connect(function()
                     drag.changed:Disconnect(); drag.ended:Disconnect(); drag.destroying:Disconnect()
+                    state.configDragRows=nil
                     state.configDrag=nil
                     state.configDragConnections=nil
                 end)
