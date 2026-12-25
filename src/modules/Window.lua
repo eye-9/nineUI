@@ -414,9 +414,10 @@ function UI.CreateWindow(opts)
             entry.Button.BackgroundColor3=selected and palette[2] or palette[1]
             entry.Button.BackgroundTransparency=selected and 0 or 1
             entry.Button.TextColor3=surfaceTextColor(2)
-            entry.Button.Text=not subTabSidebarCollapsed and entry.Label or ""
-            entry.Button.TextXAlignment=Enum.TextXAlignment.Left
-            entry.Letter.Visible=subTabSidebarCollapsed
+            entry.Button.Text=""
+            entry.Letter.Text=not subTabSidebarCollapsed and entry.Label or entry.Initial
+            entry.Letter.TextSize=subTabSidebarCollapsed and 15 or 13
+            entry.Letter.Visible=true
             entry.Letter.TextColor3=surfaceTextColor(2)
             local padding=entry.Button:FindFirstChildOfClass("UIPadding")
             if padding then padding.PaddingLeft=UDim.new(0,subTabSidebarCollapsed and 0 or 14) end
@@ -445,10 +446,10 @@ function UI.CreateWindow(opts)
                 local corner=entry.Button:FindFirstChildOfClass("UICorner")
                 if corner then corner.CornerRadius=UDim.new(0,0) end
                 make("UIPadding",entry.Button,{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,10)})
-                entry.Letter=make("TextLabel",entry.Button,{Size=UDim2.fromScale(1,1),Position=UDim2.fromScale(0,0),
+                entry.Letter=make("TextLabel",entry.Button,{Size=UDim2.new(1,26,1,0),Position=UDim2.fromScale(0,0),
                     BackgroundTransparency=1,Text=initial,TextColor3=surfaceTextColor(2),TextSize=15,
-                    Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,
-                    TextYAlignment=Enum.TextYAlignment.Center,Visible=false,Active=false,Selectable=false,ZIndex=9})
+                    Font=Enum.Font.GothamSemibold,TextXAlignment=Enum.TextXAlignment.Center,
+                    TextYAlignment=Enum.TextYAlignment.Center,Visible=true,Active=false,Selectable=false,ZIndex=9})
                 local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
                 if stroke then stroke.Transparency=1 end
                 table.insert(subTabButtons,entry)
@@ -966,7 +967,7 @@ function UI.CreateWindow(opts)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
         local rightInset=previewWidth>0 and previewWidth+16 or 0
         local subTabsVisible=showSubTabSidebar()
-        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 52 or 144) or 0
+        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 52 or 132) or 0
         subTabSidebar.Visible=subTabsVisible and not collapsed
         subTabSidebar.Position=px(-12,50)
         subTabSidebar.Size=rect(0,subTabWidth,1,opts.HideFooter and -54 or -92)
@@ -1017,8 +1018,9 @@ function UI.CreateWindow(opts)
         headerFill.Size=rect(1,0,0,headerHeight==94 and 50 or 22)
         footer.Visible=not collapsed and not opts.HideFooter
         patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
-        toolbar.Position=rect(0,left,1,-42)
-        toolbar.Size=rect(1,-left,0,52)
+        local toolbarTabShift=subTabsVisible and -10 or 0
+        toolbar.Position=rect(0,left+toolbarTabShift,1,-42)
+        toolbar.Size=rect(1,-left-toolbarTabShift,0,52)
         empty.Position=px(left+subTabWidth+8,tabPosition=="Left" and 4 or 50)
         if not searchTween then search.Size=px(searchOpen and math.min(sw,math.max(0,a-left-inset-100-#toolbarButtons*42)) or 0,31) end
         search.Position=px(90+leftToolbarCount*42,10.5)

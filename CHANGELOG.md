@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.5
+
+- Centered subtab labels across the full sidebar, narrowed the expanded sidebar, and aligned the bottom toolbar group beneath its center.
+
 ## 0.8.4
 
 - Increased the contrast and hit area of the sidebar collapse button and centered collapsed first-letter labels independently.
