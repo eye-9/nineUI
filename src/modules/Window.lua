@@ -424,7 +424,7 @@ function UI.CreateWindow(opts)
             entry.Letter.TextSize=(subTabSidebarCollapsed and 15 or 13)+(selected and 2 or 0)
             entry.UpdateHover()
             entry.Letter.Visible=true
-            entry.Letter.TextColor3=selected and accent or surfaceTextColor(2)
+            entry.Letter.TextColor3=selected and accent or surfaceTextColor(2):Lerp(palette[1],.12)
             entry.Letter.Font=selected and Enum.Font.GothamBold or Enum.Font.GothamSemibold
             local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
             if stroke then stroke.Transparency=1 end

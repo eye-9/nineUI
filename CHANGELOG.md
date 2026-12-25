@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.11
+
+- Slightly dimmed unselected subtab labels so the selected tab is easier to distinguish.
+
 ## 0.8.10
 
 - Favorites uses the full content width. Selected subtabs use larger bold labels and other subtabs scale smoothly on hover. The title has a more visible hover and the collapse arrow is drawn at 20 × 24 pixels.
@@ -213,6 +217,10 @@
 
 # Changelog
 
+## 0.8.11
+
+- Slightly dimmed unselected subtab labels so the selected tab is easier to distinguish.
+
 ## 0.6.40
 
 - Fixed title-bar mouse dragging.
@@ -220,11 +228,19 @@
 
 # Changelog
 
+## 0.8.11
+
+- Slightly dimmed unselected subtab labels so the selected tab is easier to distinguish.
+
 ## 0.6.39
 
 - Made the overlay style selector explicitly visible during editing and added a shortcut in the editor toolbar.
 
 # Changelog
+
+## 0.8.11
+
+- Slightly dimmed unselected subtab labels so the selected tab is easier to distinguish.
 
 ## 0.6.38
 
@@ -232,6 +248,10 @@
 - Added grouped movement, centered style selection and a hotkey to leave the editor.
 
 # Changelog
+
+## 0.8.11
+
+- Slightly dimmed unselected subtab labels so the selected tab is easier to distinguish.
 
 ## 0.6.36
 
