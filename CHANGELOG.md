@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.10
+
+- Favorites uses the full content width. Selected subtabs use larger bold labels and other subtabs scale smoothly on hover. The title has a more visible hover and the collapse arrow is drawn at 20 × 24 pixels.
+
 ## 0.8.9
 
 - Preserved collapsed initial size, kept the footer controls fixed across tabs and favorites, and retained smooth text/title hover transitions.
