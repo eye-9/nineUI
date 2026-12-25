@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.8
+
+- Aligned secondary tabs in a full-width subtle tray, gave sibling tabs equal widths, and tightened the gap before page content.
+
 ## 0.7.7
 
 - Added reusable code-defined secondary tabs with horizontal overflow arrows and optional per-section filtering.
