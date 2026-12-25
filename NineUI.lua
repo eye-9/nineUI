@@ -1,4 +1,4 @@
--- NineUI 0.6.62 | Client ModuleScript
+-- NineUI 0.6.63 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,10 +6,10 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.62",
-    ReleaseNotes="0.6.62\nKept section resize grips outside card content layout and synchronized them to card bounds.\n\n0.6.61\nWrapped long toggle labels and kept section resize grips attached during drag.\n\n0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.63",
+    ReleaseNotes="0.6.63\nCalculated resize grip placement from the full scaled section position and size.\n\n0.6.62\nKept section resize grips outside card content layout and synchronized them to card bounds.\n\n0.6.61\nWrapped long toggle labels and kept section resize grips attached during drag.\n\n0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
-UI.ReleaseNotesRU="0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
+UI.ReleaseNotesRU="0.6.63\nПозиция ручки рассчитывается с учётом масштаба, положения и размера секции.\n\n0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -1470,11 +1470,6 @@ function UI.CreateWindow(opts)
                 slot.LayoutOrder=obj.LayoutOrder
                 local slotRim=make("UIStroke",slot,{Color=accent,Thickness=1,Transparency=.28})
                 if not isTab and subject.ResizeGrip then
-                    local gripCopy=subject.ResizeGrip:Clone()
-                    gripCopy.Parent=ghost
-                    gripCopy.Position=UDim2.new(1,-17,1,-17)
-                    gripCopy.ZIndex=45
-                    gripCopy.Visible=true
                     subject.ResizeGrip.Visible=false
                 end
                 obj.Visible=false
@@ -3841,13 +3836,16 @@ function UI.CreateWindow(opts)
             resize.ZIndex=4
             s.ResizeGrip=resize
             local function syncResizeGrip()
-                local position=f.Position
+                local parentSize=content.AbsoluteSize/scale
                 local size=f.AbsoluteSize/scale
-                resize.Position=UDim2.fromOffset(position.X.Offset+size.X-17,position.Y.Offset+size.Y-17)
+                local x=f.Position.X.Scale*parentSize.X+f.Position.X.Offset
+                local y=f.Position.Y.Scale*parentSize.Y+f.Position.Y.Offset
+                resize.Position=UDim2.fromOffset(x+size.X-17,y+size.Y-17)
             end
             s.SyncResizeGrip=syncResizeGrip
             f:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncResizeGrip)
             f:GetPropertyChangedSignal("Position"):Connect(syncResizeGrip)
+            content:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncResizeGrip)
             syncResizeGrip()
             for i=0,1 do
                 local line=block("Frame",resize,px(7+i*5,2),px(12-i*4,12-i*4),muted,1)

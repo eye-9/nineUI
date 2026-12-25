@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.63
+
+- Calculated resize grip placement from the full scaled section position and size.
+- Kept the resize grip hidden on the drag preview so the card layout cannot reposition it.
+
 ## 0.6.62
 
 - Kept section resize grips outside card content layout and synchronized them to card bounds.

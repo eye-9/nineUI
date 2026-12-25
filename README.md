@@ -2,7 +2,7 @@
 
 A reusable Luau interface library for Roblox scripts.
 
-Current version: **0.6.62**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes, outside the card's content layout.
+Current version: **0.6.63**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes, outside the card's content layout.
 
 ## Section layout
 
