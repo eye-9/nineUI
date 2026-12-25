@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.70
+
+- Centered the bottom toolbar in the full footer strip and aligned its buttons vertically with the footer background.
+
 ## 0.6.69
 
 - Increased config-control outline visibility while keeping the borders subtle against the panel.

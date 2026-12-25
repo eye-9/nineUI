@@ -1,4 +1,4 @@
--- NineUI 0.6.69 | Client ModuleScript
+-- NineUI 0.6.70 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,10 +6,10 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.69",
+    Version="0.6.70",
     ReleaseNotes="0.6.68\nAligned config rows and empty-state text, applied neon styling to the selected config name, and outlined all primary config actions.\n\n0.6.67\nFixed config search alignment and refined the recessed list and primary load action to match the intended layout.\n\n0.6.66\nRefined the config manager with outlined search and add controls, a recessed config list and an accent-colored load action.\n\n0.6.65\nMatched the config manager to the split-list and preview design, with compact new-config and restore actions.\n\n0.6.64\nRedesigned the config manager with search, a saved-config list, selected-config details and clear actions.\n\n0.6.63\nCalculated resize grip placement from the full scaled section position and size.\n\n0.6.62\nKept section resize grips outside card content layout and synchronized them to card bounds.\n\n0.6.61\nWrapped long toggle labels and kept section resize grips attached during drag.\n\n0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
-UI.ReleaseNotesRU="0.6.69\nКонтуры элементов менеджера конфигураций стали немного заметнее на фоне, сохранив спокойный вид.\n\n0.6.68\nСтроки конфигов и пустое состояние выровнены, выбранное имя получило неоновый стиль, основные элементы управления обведены.\n\n0.6.67\nИсправлено выравнивание поиска и уточнены фон списка и основная кнопка загрузки в менеджере конфигураций.\n\n0.6.66\nВ менеджере конфигураций добавлены контуры поиска и кнопки добавления, затемнён список и выделена кнопка загрузки.\n\n0.6.65\nМенеджер конфигураций приведён к макету со списком, предпросмотром и компактными действиями сохранения и сброса.\n\n0.6.64\nМенеджер конфигураций получил поиск, список сохранений, сведения о выбранном конфиге и отдельные действия.\n\n0.6.63\nПозиция ручки рассчитывается с учётом масштаба, положения и размера секции.\n\n0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
+UI.ReleaseNotesRU="0.6.70\nКнопки нижней панели выровнены по вертикальному центру всей полосы footer.\n\n0.6.69\nКонтуры элементов менеджера конфигураций стали немного заметнее на фоне, сохранив спокойный вид.\n\n0.6.68\nСтроки конфигов и пустое состояние выровнены, выбранное имя получило неоновый стиль, основные элементы управления обведены.\n\n0.6.67\nИсправлено выравнивание поиска и уточнены фон списка и основная кнопка загрузки в менеджере конфигураций.\n\n0.6.66\nВ менеджере конфигураций добавлены контуры поиска и кнопки добавления, затемнён список и выделена кнопка загрузки.\n\n0.6.65\nМенеджер конфигураций приведён к макету со списком, предпросмотром и компактными действиями сохранения и сброса.\n\n0.6.64\nМенеджер конфигураций получил поиск, список сохранений, сведения о выбранном конфиге и отдельные действия.\n\n0.6.63\nПозиция ручки рассчитывается с учётом масштаба, положения и размера секции.\n\n0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -670,12 +670,12 @@ function UI.CreateWindow(opts)
         end
     end)
     tabs.Visible=not hideTabs
-    local toolbar=block("Frame",body,rect(1,0,0,42),rect(0,0,1,-42))
+    local toolbar=block("Frame",body,rect(1,0,0,52),rect(0,0,1,-42))
     local toolbarButtons={}
     local leftToolbarCount,plainRightCount=0,0
     toolbar.Name="BottomToolbar"
     toolbar.ZIndex=15
-    local search=block("TextBox",toolbar,px(0,31),px(90,5),panel,8)
+    local search=block("TextBox",toolbar,px(0,31),px(90,10.5),panel,8)
     search.PlaceholderText="Search all tabs"
     search.ClearTextOnFocus=false
     search.Text=""
@@ -715,7 +715,7 @@ function UI.CreateWindow(opts)
         end
         if open then search:CaptureFocus() end
     end
-    local searchButton=caption(toolbar,"",px(34,31),px(46,5),panel,function()
+    local searchButton=caption(toolbar,"",px(34,31),px(46,10.5),panel,function()
         setSearchOpen(not searchOpen)
     end)
     searchButton.ZIndex=20
@@ -1150,7 +1150,7 @@ function UI.CreateWindow(opts)
             if not dead then refresh() end
         end)
     end
-    favorite=caption(toolbar,"",px(34,31),px(4,5),panel,function()
+    favorite=caption(toolbar,"",px(34,31),px(4,10.5),panel,function()
         if state.homeVisible then api:HideHome() end
         api:BuildAll()
         stars=not stars
@@ -1216,10 +1216,10 @@ function UI.CreateWindow(opts)
         footer.Visible=not collapsed and not opts.HideFooter
         patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
         toolbar.Position=rect(0,left,1,-42)
-        toolbar.Size=rect(1,-left,0,42)
+        toolbar.Size=rect(1,-left,0,52)
         empty.Position=px(left+8,tabPosition=="Left" and 4 or 50)
         if not searchTween then search.Size=px(searchOpen and math.min(sw,math.max(0,a-left-inset-100-#toolbarButtons*42)) or 0,31) end
-        search.Position=px(90+leftToolbarCount*42,5)
+        search.Position=px(90+leftToolbarCount*42,10.5)
         if collapsed then b=44 end
         x=math.clamp(x or (v.X-a)/2,0,v.X-a)
         y=math.clamp(y or (v.Y-b)/2,0,math.max(0,v.Y-b))
@@ -1253,16 +1253,16 @@ function UI.CreateWindow(opts)
         assert(table.find(UI.Icons,icon),"Unknown toolbar icon")
         options=options or {}
         local index=#toolbarButtons+1
-        local size,position,color=px(34,31),rect(1,-24-index*42,0,5),panel
+        local size,position,color=px(34,31),rect(1,-24-index*42,0,10.5),panel
         if options.Side=="Left" then
             leftToolbarCount=leftToolbarCount+1
-            position=px(4+(leftToolbarCount-1)*42,5)
-            favorite.Position=px(4+leftToolbarCount*42,5)
-            searchButton.Position=px(46+leftToolbarCount*42,5)
-            search.Position=px(90+leftToolbarCount*42,5)
+            position=px(4+(leftToolbarCount-1)*42,10.5)
+            favorite.Position=px(4+leftToolbarCount*42,10.5)
+            searchButton.Position=px(46+leftToolbarCount*42,10.5)
+            search.Position=px(90+leftToolbarCount*42,10.5)
         elseif options.Plain then
             plainRightCount=plainRightCount+1
-            size=px(24,31); position=rect(1,-30-plainRightCount*28,0,5); color=nil
+            size=px(24,31); position=rect(1,-30-plainRightCount*28,0,10.5); color=nil
         end
         local entry
         local button=caption(toolbar,"",size,position,color,function()
