@@ -12,6 +12,7 @@ if module and module:IsA("ModuleScript") then
 else
     local cache = env.NineUI_Cache
     UI = type(cache)=="table" and cache[URL] or nil
+    if type(UI)~="table" or UI.Version~="0.7.1" then UI=nil end
     if not UI then
         -- UI.Load is available only after the first copy of the module is loaded.
         assert(type(loadstring)=="function","Install NineUI in ReplicatedStorage or use a runtime with loadstring")

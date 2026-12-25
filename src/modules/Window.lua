@@ -5,6 +5,7 @@ return function(UI,ctx)
     local make,block,caption,boldCross,stack,scroll=ctx.make,ctx.block,ctx.caption,ctx.boldCross,ctx.stack,ctx.scroll
     local luminance,foreground=ctx.luminance,ctx.foreground
     local themes,colorClipboard,instances=ctx.themes,ctx.colorClipboard,ctx.instances
+    local sharedEnvironment=ctx.sharedEnvironment
 function UI.CreateWindow(opts)
     opts=opts or {}
     local initialTheme=opts.Theme or "Carbon"

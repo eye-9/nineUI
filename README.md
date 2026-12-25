@@ -2,7 +2,7 @@
 
 A reusable Luau interface library for Roblox scripts.
 
-Current version: **0.7.0**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
+Current version: **0.7.1**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
 
 ## Section layout
 
@@ -450,7 +450,7 @@ Mannequin preview options include `ChamsEnabled`, `ChamsMode` (`Solid`, `Origina
 
 ## Runtime modules
 
-`NineUI.lua` is the public entry point and preserves the existing API. It loads six standalone installer modules from the pinned `v0.7.0` tag, caches them per executor session and returns the assembled `UI` table. NineEyes and other client scripts still need only one request for `NineUI.lua`.
+`NineUI.lua` is the public entry point and preserves the existing API. It loads six standalone installer modules from the pinned `v0.7.1` tag, caches them per executor session and returns the assembled `UI` table. NineEyes and other client scripts still need only one request for `NineUI.lua`.
 
 - `src/modules/Core.lua` creates the shared UI context and common helpers.
 - `src/modules/Window.lua` installs window, tab, section, control, theme and notification APIs.

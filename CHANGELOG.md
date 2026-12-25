@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- Passed the shared runtime-environment helper into the Window module so release notices do not fail during startup.
+- Refreshed cached module versions when loading the example.
+
 ## 0.7.0
 
 - Replaced source fragments with standalone Core, Window, Demo, AvatarPreview, Overlay and Components installer modules.
