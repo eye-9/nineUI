@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.12
+
+- Darkened unselected subtab text slightly more and reduced the collapse arrow to 18 × 22 pixels.
+
 ## 0.8.11
 
 - Slightly dimmed unselected subtab labels so the selected tab is easier to distinguish.
@@ -217,6 +221,10 @@
 
 # Changelog
 
+## 0.8.12
+
+- Darkened unselected subtab text slightly more and reduced the collapse arrow to 18 × 22 pixels.
+
 ## 0.8.11
 
 - Slightly dimmed unselected subtab labels so the selected tab is easier to distinguish.
@@ -228,6 +236,10 @@
 
 # Changelog
 
+## 0.8.12
+
+- Darkened unselected subtab text slightly more and reduced the collapse arrow to 18 × 22 pixels.
+
 ## 0.8.11
 
 - Slightly dimmed unselected subtab labels so the selected tab is easier to distinguish.
@@ -237,6 +249,10 @@
 - Made the overlay style selector explicitly visible during editing and added a shortcut in the editor toolbar.
 
 # Changelog
+
+## 0.8.12
+
+- Darkened unselected subtab text slightly more and reduced the collapse arrow to 18 × 22 pixels.
 
 ## 0.8.11
 
@@ -248,6 +264,10 @@
 - Added grouped movement, centered style selection and a hotkey to leave the editor.
 
 # Changelog
+
+## 0.8.12
+
+- Darkened unselected subtab text slightly more and reduced the collapse arrow to 18 × 22 pixels.
 
 ## 0.8.11
 

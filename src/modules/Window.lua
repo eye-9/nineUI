@@ -388,11 +388,11 @@ function UI.CreateWindow(opts)
     subTabCollapse.AnchorPoint=Vector2.new(.5,.5)
     subTabCollapse.ZIndex=12
     -- Draw the triangle at a fixed size independent of font and text-size settings.
-    local arrow=make("Frame",subTabCollapse,{Size=px(20,24),AnchorPoint=Vector2.new(.5,.5),
+    local arrow=make("Frame",subTabCollapse,{Size=px(18,22),AnchorPoint=Vector2.new(.5,.5),
         Position=UDim2.fromScale(.5,.5),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=13})
-    for x=0,19 do
+    for x=0,17 do
         make("Frame",arrow,{Position=UDim2.new(0,x,.5,0),AnchorPoint=Vector2.new(0,.5),
-            Size=px(1,math.round(24*(x+1)/20)),BackgroundColor3=ink,BorderSizePixel=0,ZIndex=13})
+            Size=px(1,math.round(22*(x+1)/18)),BackgroundColor3=ink,BorderSizePixel=0,ZIndex=13})
     end
     subTabCollapse.BackgroundTransparency=1
     subTabCollapse.TextColor3=ink
@@ -424,7 +424,7 @@ function UI.CreateWindow(opts)
             entry.Letter.TextSize=(subTabSidebarCollapsed and 15 or 13)+(selected and 2 or 0)
             entry.UpdateHover()
             entry.Letter.Visible=true
-            entry.Letter.TextColor3=selected and accent or surfaceTextColor(2):Lerp(palette[1],.12)
+            entry.Letter.TextColor3=selected and accent or surfaceTextColor(2):Lerp(palette[1],.18)
             entry.Letter.Font=selected and Enum.Font.GothamBold or Enum.Font.GothamSemibold
             local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
             if stroke then stroke.Transparency=1 end
