@@ -2,7 +2,7 @@
 
 A reusable Luau interface library for Roblox scripts.
 
-Current version: **0.6.72**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
+Current version: **0.7.0**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
 
 ## Section layout
 
@@ -448,8 +448,15 @@ The mannequin preview includes a soft, unadorned gradient background.
 Mannequin preview options include `ChamsEnabled`, `ChamsMode` (`Solid`, `Original`, `Outline`), `ChamsColor`, `ChamsMaterial` and `ChamsOpacity` (0–1). Outline mode uses the highlight options.
 
 
-## Source layout and loading
+## Runtime modules
 
-NineUI is maintained as ordered source parts in `src/parts/`. Run `python tools/build.py` after editing to generate the one public file, `NineUI.lua`. The parts share lexical scope and are build inputs, not separate runtime ModuleScripts. This keeps the published library a single file for Roblox client loaders.
+`NineUI.lua` is the public entry point and preserves the existing API. It loads six standalone installer modules from the pinned `v0.7.0` tag, caches them per executor session and returns the assembled `UI` table. NineEyes and other client scripts still need only one request for `NineUI.lua`.
 
-For another client script, load the public file once and reuse the returned API table. `loader.lua` is a small example and points to this repository. NineEyes pins a specific NineUI commit for reproducible startup.
+- `src/modules/Core.lua` creates the shared UI context and common helpers.
+- `src/modules/Window.lua` installs window, tab, section, control, theme and notification APIs.
+- `src/modules/Demo.lua` installs the demo window.
+- `src/modules/AvatarPreview.lua` installs the local avatar preview.
+- `src/modules/Overlay.lua` installs overlay editing.
+- `src/modules/Components.lua` installs reusable component factories.
+
+The entry point requires a client runtime with `loadstring` and `game:HttpGet`. Release module files together under a version tag, then pin NineEyes to the commit containing the entry point. `example.lua` shows loading and using the public API.

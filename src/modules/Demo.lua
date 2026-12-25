@@ -1,3 +1,10 @@
+return function(UI,ctx)
+    local Input,GuiService,Players,Tween,JSON,TextService=ctx.Input,ctx.GuiService,ctx.Players,ctx.Tween,ctx.JSON,ctx.TextService
+    local px,rect,rgb=ctx.px,ctx.rect,ctx.rgb
+    local base,panel,field,ink,muted=ctx.base,ctx.panel,ctx.field,ctx.ink,ctx.muted
+    local make,block,caption,boldCross,stack,scroll=ctx.make,ctx.block,ctx.caption,ctx.boldCross,ctx.stack,ctx.scroll
+    local luminance,foreground=ctx.luminance,ctx.foreground
+    local themes,colorClipboard=ctx.themes,ctx.colorClipboard
 function UI.Demo()
     local ru={
         Motion="Движение",Speed="Скорость (%)",Notifications="Уведомления",Side="Сторона",Left="Слева",Right="Справа",Top="Сверху",Bottom="Снизу",Position="Положение",Duration="Секунды",Limit="Количество",Test="Проверить",Frame="Рамка",
@@ -155,3 +162,4 @@ function UI.Demo()
 end
 
 -- Local avatar preview. Only a supplied character is cloned into the viewport.
+end

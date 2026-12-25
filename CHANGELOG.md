@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- Replaced source fragments with standalone Core, Window, Demo, AvatarPreview, Overlay and Components installer modules.
+- Added a small public NineUI.lua bootstrap with pinned module URLs and per-session module caching.
+- Removed redundant demo, smoke, showcase and loader scripts; kept `example.lua` as the single client example.
+
 ## 0.6.72
 
 - Split the editable library source into ordered parts and added a deterministic builder for the single-file public release.

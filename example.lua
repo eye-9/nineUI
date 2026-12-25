@@ -1,5 +1,5 @@
 -- LocalScript, StarterPlayerScripts
-local URL = "https://raw.githubusercontent.com/eye-9/nineeyes/main/NineUI.lua"
+local URL = "https://raw.githubusercontent.com/eye-9/nineUI/main/NineUI.lua"
 local module = game:GetService("ReplicatedStorage"):FindFirstChild("NineUI")
 local env = _G
 if type(getgenv)=="function" then

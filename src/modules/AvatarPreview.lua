@@ -1,3 +1,10 @@
+return function(UI,ctx)
+    local Input,GuiService,Players,Tween,JSON,TextService=ctx.Input,ctx.GuiService,ctx.Players,ctx.Tween,ctx.JSON,ctx.TextService
+    local px,rect,rgb=ctx.px,ctx.rect,ctx.rgb
+    local base,panel,field,ink,muted=ctx.base,ctx.panel,ctx.field,ctx.ink,ctx.muted
+    local make,block,caption,boldCross,stack,scroll=ctx.make,ctx.block,ctx.caption,ctx.boldCross,ctx.stack,ctx.scroll
+    local luminance,foreground=ctx.luminance,ctx.foreground
+    local themes,colorClipboard=ctx.themes,ctx.colorClipboard
 function UI.CreateMannequinPreview(parent)
     local stage
     local function frame(p,color)
@@ -339,3 +346,4 @@ function UI.CreateMannequinPreview(parent)
 end
 
 -- Overlay API. Instances are created only on request; ordinary windows do not depend on it.
+end
