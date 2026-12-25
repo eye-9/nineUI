@@ -1,17 +1,18 @@
-local URL = "https://raw.githubusercontent.com/eye-9/nineeyes/main/NineUI.lua"
+local URL = "https://raw.githubusercontent.com/eye-9/nineUI/main/NineUI.lua"
 local env = _G
 if type(getgenv)=="function" then
     local ok,sharedEnv=pcall(getgenv)
     if ok and type(sharedEnv)=="table" then env=sharedEnv end
 end
 assert(type(loadstring)=="function","NineUI loader requires loadstring in this runtime")
-local chunk,reason = loadstring(game:HttpGet(URL),URL)
-assert(chunk,reason)
-local UI = chunk()
-assert(type(UI)=="table" and type(UI.CreateWindow)=="function","URL did not return a NineUI module")
-if env~=_G then
-    if type(env.NineUI_Cache)~="table" then env.NineUI_Cache={} end
-    env.NineUI_Cache[URL] = UI
+if type(env.NineUI_Cache)~="table" then env.NineUI_Cache={} end
+local UI=env.NineUI_Cache[URL]
+if not UI then
+    local chunk,reason=loadstring(game:HttpGet(URL),URL)
+    assert(chunk,reason)
+    UI=chunk()
+    assert(type(UI)=="table" and type(UI.CreateWindow)=="function","URL did not return a NineUI module")
+    env.NineUI_Cache[URL]=UI
 end
 
 local previous = env.NineUI_Window

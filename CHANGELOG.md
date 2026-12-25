@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.72
+
+- Split the editable library source into ordered parts and added a deterministic builder for the single-file public release.
+- Corrected the reusable loader URL to the NineUI repository.
+
 ## 0.6.71
 
 - Added four type-specific animated notification icons and a static exclamation fallback when animations are disabled.

@@ -2,7 +2,7 @@
 
 A reusable Luau interface library for Roblox scripts.
 
-Current version: **0.6.71**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
+Current version: **0.6.72**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
 
 ## Section layout
 
@@ -446,3 +446,10 @@ The mannequin preview includes a soft, unadorned gradient background.
 `window:Export({LayoutOnly=true})` exports window appearance and layout without control values. It can be passed to `window:Import`.
 
 Mannequin preview options include `ChamsEnabled`, `ChamsMode` (`Solid`, `Original`, `Outline`), `ChamsColor`, `ChamsMaterial` and `ChamsOpacity` (0–1). Outline mode uses the highlight options.
+
+
+## Source layout and loading
+
+NineUI is maintained as ordered source parts in `src/parts/`. Run `python tools/build.py` after editing to generate the one public file, `NineUI.lua`. The parts share lexical scope and are build inputs, not separate runtime ModuleScripts. This keeps the published library a single file for Roblox client loaders.
+
+For another client script, load the public file once and reuse the returned API table. `loader.lua` is a small example and points to this repository. NineEyes pins a specific NineUI commit for reproducible startup.
