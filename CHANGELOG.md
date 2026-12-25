@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.64
+
+- Redesigned the config manager with search, a saved-config list, selected-config details and clear actions.
+- Kept the neon title styling and preserved save, load, rename, duplicate, delete and restore behavior.
+
 ## 0.6.63
 
 - Calculated resize grip placement from the full scaled section position and size.

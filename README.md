@@ -2,7 +2,7 @@
 
 A reusable Luau interface library for Roblox scripts.
 
-Current version: **0.6.63**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes, outside the card's content layout.
+Current version: **0.6.64**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. The config manager has a searchable list, selected-config details and separate actions while retaining its neon title.
 
 ## Section layout
 
@@ -346,6 +346,8 @@ SaveTheme, ApplySavedTheme, DeleteTheme, SavedThemes, ExportTheme and ImportThem
 Export() returns JSON using schema 1, including control values, appearance, hotkey, layout, notifications, gradient, and watermark settings. Import(json,true) suppresses ordinary value callbacks. Import validates supported fields before applying them. A callback can still fail during application, so handle errors with pcall and keep a backup before updating. Tab, section, and control names form the default ID. Preserve an old key with Id() when renaming controls. Incompatible value type changes require an application migration.
 
 SaveProfile(name), LoadProfile(name), DeleteProfile(name), Profiles(), CopyProfile(from,to,move), Diff(name), Backup(name), and AutoSave(name) manage profiles. Profiles are kept in the window's memory by default. Supply Store(name,jsonOrNil) and Fetch(name) at window creation for persistent storage. A nil value passed to Store means deletion. The application handles storage permissions and failures. Avoid storing secrets in fields.
+
+ShowConfigManager(options) opens the built-in profile manager. It accepts optional List, Save, Load, Delete, Rename, Duplicate, Metadata and Restore callbacks. The manager includes config search, profile metadata, and explicit load, rename, duplicate and delete actions.
 
 Keep the files in the repository root. Before an update, run Smoke.client.lua in your project, compare a copy of an old profile, and tag a verified version. Automatic updates are not provided.
 

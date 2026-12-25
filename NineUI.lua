@@ -1,4 +1,4 @@
--- NineUI 0.6.63 | Client ModuleScript
+-- NineUI 0.6.64 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,10 +6,10 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.63",
-    ReleaseNotes="0.6.63\nCalculated resize grip placement from the full scaled section position and size.\n\n0.6.62\nKept section resize grips outside card content layout and synchronized them to card bounds.\n\n0.6.61\nWrapped long toggle labels and kept section resize grips attached during drag.\n\n0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.64",
+    ReleaseNotes="0.6.64\nRedesigned the config manager with search, a saved-config list, selected-config details and clear actions.\n\n0.6.63\nCalculated resize grip placement from the full scaled section position and size.\n\n0.6.62\nKept section resize grips outside card content layout and synchronized them to card bounds.\n\n0.6.61\nWrapped long toggle labels and kept section resize grips attached during drag.\n\n0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
-UI.ReleaseNotesRU="0.6.63\nПозиция ручки рассчитывается с учётом масштаба, положения и размера секции.\n\n0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
+UI.ReleaseNotesRU="0.6.64\nМенеджер конфигураций получил поиск, список сохранений, сведения о выбранном конфиге и отдельные действия.\n\n0.6.63\nПозиция ручки рассчитывается с учётом масштаба, положения и размера секции.\n\n0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -2192,21 +2192,30 @@ function UI.CreateWindow(opts)
     function api:ShowConfigManager(options)
         options=options or {}
         local ru=lang=="ru"
-        local box=popup(nil,450,382,nil,true)
+        local box=popup(nil,680,430,nil,true)
         state.modal=true
         local function t(en,other) return ru and other or en end
-        local title=createCaption(box,t("Configs","Конфигурации"),px(250,34),px(16,8))
+        local title=createCaption(box,t("Configurations","Конфигурации"),px(250,34),px(16,8))
         title.TextSize=21; title.Font=Enum.Font.GothamBold
         api:StyleNeonText(title)
         local close=createCaption(box,"×",px(32,30),rect(1,-44,0,10),field,closeFloat)
         close.TextSize=28; close.Font=Enum.Font.GothamBold
-        local name=createBlock("TextBox",box,rect(1,-112,0,32),px(16,52),field,6)
-        name.PlaceholderText=t("Config name","Имя конфигурации")
+        local boxWidth=box.AbsoluteSize.X/scale
+        local leftWidth=math.clamp(boxWidth*.36,210,250)
+        local rightX=leftWidth+32
+        local rightWidth=math.max(200,boxWidth-rightX-16)
+        local name=createBlock("TextBox",box,px(leftWidth-70,32),px(16,52),field,6)
+        name.PlaceholderText=t("New config name","Имя нового конфига")
         name.Text=""; name.TextColor3=surfaceTextColor(3); name.ClearTextOnFocus=false
         local selected,editing,mode
-        local list=scroll(box,rect(1,-32,1,-154),px(16,94))
+        local populate
+        local search=createBlock("TextBox",box,px(leftWidth,32),px(16,92),field,6)
+        search.PlaceholderText=t("Search configurations","Поиск конфигураций")
+        search.Text=""; search.TextColor3=surfaceTextColor(3); search.ClearTextOnFocus=false
+        local list=scroll(box,px(leftWidth,240),px(16,132))
         list.ScrollBarThickness=4
         list.ClipsDescendants=true
+        local detail=createBlock("Frame",box,px(rightWidth,320),px(rightX,52),palette[3],8)
         local listNames=options.List or function() return self:Profiles() end
         local save=options.Save or function(n) self:SaveProfile(n) end
         local load=options.Load or function(n) self:LoadProfile(n) end
@@ -2226,73 +2235,124 @@ function UI.CreateWindow(opts)
             self:Notify(t("Enter a config name","Введите имя"),3,"Warning")
             return false
         end
-        local populate
+        local detailName=createCaption(detail,t("Select a configuration","Выбери конфигурацию"),rect(1,-28,0,30),px(14,12))
+        detailName.TextSize=20; detailName.Font=Enum.Font.GothamBold
+        local detailHint=createCaption(detail,t("Choose a saved configuration to view its details.","Выбери сохранённый конфиг, чтобы посмотреть сведения."),
+            rect(1,-28,0,38),px(14,45))
+        detailHint.TextWrapped=true; detailHint.TextYAlignment=Enum.TextYAlignment.Top; detailHint.TextSize=12
+        detailHint.TextColor3=surfaceTextColor(2)
+        local metaPanel=createBlock("Frame",detail,rect(1,-28,0,92),px(14,88),palette[2],6)
+        local created=createCaption(metaPanel,"",rect(1,-20,0,24),px(10,9))
+        local modified=createCaption(metaPanel,"",rect(1,-20,0,24),px(10,49))
+        created.TextSize=12; modified.TextSize=12
+        local editInput=createBlock("TextBox",detail,rect(1,-28,0,34),px(14,91),palette[2],6)
+        editInput.TextColor3=surfaceTextColor(1); editInput.ClearTextOnFocus=false; editInput.Visible=false
+        local commitEdit
+        local editSave=createCaption(detail,t("Save","Сохранить"),rect(.5,-20,0,32),px(14,137),accent,function()
+            if commitEdit then commitEdit() end
+        end)
+        editSave.TextColor3=foreground(accent); editSave.Visible=false
+        local editCancel=createCaption(detail,t("Cancel","Отмена"),rect(.5,-20,0,32),rect(.5,6,0,137),field,function()
+            editing=nil; mode=nil; populate()
+        end)
+        editCancel.Visible=false
+        local actionY=218
+        local actionWidth=(rightWidth-42)/2
+        local loadButton=createCaption(detail,t("Load","Загрузить"),px(actionWidth,34),px(14,actionY),accent,function()
+            if selected and execute(load,selected) then closeFloat() end
+        end)
+        loadButton.TextColor3=foreground(accent)
+        local duplicateButton=createCaption(detail,t("Duplicate","Дублировать"),px(actionWidth,34),px(22+actionWidth,actionY),field,function()
+            if selected then editing=true; mode="duplicate"; populate(); editInput:CaptureFocus() end
+        end)
+        local renameButton=createCaption(detail,t("Rename","Переименовать"),px(actionWidth,34),px(14,actionY+42),field,function()
+            if selected then editing=true; mode="rename"; populate(); editInput:CaptureFocus() end
+        end)
+        local deleteButton=createCaption(detail,t("Delete","Удалить"),px(actionWidth,34),px(22+actionWidth,actionY+42),field,function()
+            if not selected then return end
+            local removing=selected
+            self:Confirm(t("Delete configuration?","Удалить конфигурацию?"),removing,function()
+                if execute(remove,removing) then self:ShowConfigManager(options) end
+            end,t("Delete","Удалить"))
+        end)
+        deleteButton.BackgroundColor3=field:Lerp(rgb(155,57,65),.23)
+        local function date(value)
+            if type(value)~="number" then return t("Not available","Нет данных") end
+            return os.date(ru and "%d.%m.%Y %H:%M" or "%Y-%m-%d %H:%M",value)
+        end
         populate=function()
-            list:ClearAllChildren()
-            stack(list,false,6)
-            for i,n in ipairs(listNames() or {}) do
-                local metadata
-                if selected==n then
-                    if options.Metadata then
-                        local ok,result=pcall(options.Metadata,n)
-                        if ok then metadata=result end
-                    elseif not options.List then metadata=self:GetProfileMetadata(n) end
+            local ok,names=pcall(listNames)
+            if not ok or type(names)~="table" then names={} end
+            local query=string.lower(search.Text or "")
+            local visible={}
+            for _,n in ipairs(names) do
+                if type(n)=="string" and (query=="" or string.find(string.lower(n),query,1,true)) then
+                    table.insert(visible,n)
                 end
-                local metaOffset=type(metadata)=="table" and type(metadata.createdAt)=="number" and 22 or 0
-                local holder=createBlock("Frame",list,rect(1,-8,0,selected==n and ((editing and 100 or 70)+metaOffset) or 32),nil,nil)
-                holder.LayoutOrder=i
-                local row=createCaption(holder,n,rect(1,0,0,32),nil,selected==n and palette[3]:Lerp(accent,.2) or field,function()
-                    selected=selected==n and nil or n
-                    editing=nil; mode=nil; populate()
+            end
+            local found=false
+            for _,n in ipairs(visible) do if n==selected then found=true; break end end
+            if not found then selected=visible[1] end
+            list:ClearAllChildren()
+            stack(list,false,4)
+            for i,n in ipairs(visible) do
+                local row=createCaption(list,n,rect(1,-8,0,34),nil,selected==n and palette[3]:Lerp(accent,.2) or field,function()
+                    selected=n; editing=nil; mode=nil; populate()
                 end)
-                row.TextXAlignment=Enum.TextXAlignment.Center
-                row.Font=Enum.Font.GothamBold
-                row.TextStrokeColor3=accent; row.TextStrokeTransparency=.7
-                if selected==n then
-                    api:StyleNeonText(row,true)
-                    if metaOffset>0 then
-                        local stamp=createCaption(holder,(ru and "Создано  /  " or "Created  /  ")..
-                            os.date("%Y-%m-%d %H:%M",metadata.createdAt),rect(1,-8,0,20),px(4,34))
-                        stamp.TextSize=12
-                    end
-                    if editing then
-                        local input=createBlock("TextBox",holder,rect(1,-8,0,28),px(4,36+metaOffset),palette[1],5)
-                        input.Text=n; input.PlaceholderText=t("New name","Новое имя")
-                        input.TextColor3=surfaceTextColor(1); input.ClearTextOnFocus=false
-                        local function commit()
-                            local value=input.Text
-                            if valid(value) and execute(mode=="rename" and rename or duplicate,n,value) then
-                                selected=value; editing=nil; mode=nil; populate()
-                            end
-                        end
-                        createCaption(holder,mode=="rename" and t("Rename","Переименовать") or t("Duplicate","Дублировать"),
-                            rect(.5,-6,0,26),px(4,68+metaOffset),field,commit)
-                        createCaption(holder,t("Cancel","Отмена"),rect(.5,-6,0,26),rect(.5,2,0,68+metaOffset),field,function()
-                            editing=nil; mode=nil; populate()
-                        end)
-                    else
-                        local actions={
-                            {t("Load","Загрузить"),function() if execute(load,n) then closeFloat() end end},
-                    {t("Rename","Сменить имя"),function() editing=true; mode="rename"; populate() end},
-                            {t("Duplicate","Копия"),function() editing=true; mode="duplicate"; populate() end},
-                            {t("Delete","Удалить"),function()
-                                self:Confirm(t("Delete config?","Удалить конфигурацию?"),n,function()
-                                    execute(remove,n); self:ShowConfigManager(options)
-                                end,t("Delete","Удалить"))
-                            end}
-                        }
-                        for j,action in ipairs(actions) do
-                            local b=createCaption(holder,action[1],rect(.25,-5,0,28),rect((j-1)/4,2,0,38+metaOffset),field,action[2])
-                            if j==4 then b.BackgroundColor3=field:Lerp(rgb(155,57,65),.23) end
-                        end
-                    end
+                row.LayoutOrder=i
+                row.TextXAlignment=Enum.TextXAlignment.Left
+                row.TextTruncate=Enum.TextTruncate.AtEnd
+                row.Font=selected==n and Enum.Font.GothamBold or Enum.Font.GothamMedium
+                if selected==n then api:StyleNeonText(row,true) end
+            end
+            if #visible==0 then
+                local empty=createCaption(list,query=="" and t("No saved configurations yet.","Сохранённых конфигураций пока нет.") or t("No matching configurations.","Совпадений нет."),
+                    rect(1,-12,0,46),nil)
+                empty.TextWrapped=true; empty.TextColor3=surfaceTextColor(2); empty.TextSize=12
+            end
+            local hasSelection=selected~=nil
+            detailName.Text=hasSelection and selected or t("Select a configuration","Выбери конфигурацию")
+            detailHint.Text=hasSelection and t("Saved configuration details","Сведения о сохранённой конфигурации") or
+                t("Choose a saved configuration to view its details.","Выбери сохранённый конфиг, чтобы посмотреть сведения.")
+            metaPanel.Visible=hasSelection and not editing
+            loadButton.Visible=hasSelection and not editing
+            duplicateButton.Visible=hasSelection and not editing
+            renameButton.Visible=hasSelection and not editing
+            deleteButton.Visible=hasSelection and not editing
+            editInput.Visible=hasSelection and editing==true
+            editSave.Visible=hasSelection and editing==true
+            editCancel.Visible=hasSelection and editing==true
+            if hasSelection then
+                local metadata
+                if options.Metadata then
+                    local metaOk,result=pcall(options.Metadata,selected)
+                    if metaOk and type(result)=="table" then metadata=result end
+                elseif not options.List then metadata=self:GetProfileMetadata(selected) end
+                created.Text=t("Created  /  ","Создан  /  ")..date(type(metadata)=="table" and metadata.createdAt)
+                modified.Text=t("Modified  /  ","Изменён  /  ")..date(type(metadata)=="table" and metadata.modifiedAt)
+                if editing then
+                    detailHint.Text=mode=="rename" and t("Enter a new name for this configuration.","Введи новое имя конфигурации.") or
+                        t("Create a copy with a new name.","Создай копию под новым именем.")
+                    editInput.Text=mode=="duplicate" and (selected.." copy") or selected
+                    editInput.PlaceholderText=t("New name","Новое имя")
                 end
             end
         end
-        createCaption(box,t("Save","Сохранить"),px(78,32),rect(1,-94,0,52),field,function()
-            if valid(name.Text) and execute(save,name.Text) then selected=nil; editing=nil; populate() end
-        end)
-        local restore=createCaption(box,t("Restore to Defaults","Восстановить по умолчанию"),rect(1,-32,0,32),rect(0,16,1,-48),field,function()
+        local function saveNew()
+            if valid(name.Text) and execute(save,name.Text) then
+                selected=name.Text; name.Text=""; editing=nil; mode=nil; populate()
+            end
+        end
+        createCaption(box,t("Save new","Сохранить"),px(62,32),px(16+leftWidth-62,52),field,saveNew)
+        commitEdit=function()
+            local value=editInput.Text
+            if valid(value) and value~=selected and execute(mode=="rename" and rename or duplicate,selected,value) then
+                selected=value; editing=nil; mode=nil; populate()
+            elseif value==selected then
+                self:Notify(t("Choose a different name","Укажи другое имя"),3,"Warning")
+            end
+        end
+        local restore=createCaption(box,t("Restore defaults","Восстановить по умолчанию"),rect(1,-32,0,32),rect(0,16,1,-46),field,function()
             if not options.Restore then
                 self:Notify(t("No defaults callback provided","Сброс не подключён"),4,"Warning"); return
             end
@@ -2301,6 +2361,8 @@ function UI.CreateWindow(opts)
                     if execute(options.Restore) then self:ShowConfigManager(options) end
                 end,t("Restore","Восстановить"))
         end)
+        restore.TextSize=12
+        search:GetPropertyChangedSignal("Text"):Connect(populate)
         populate()
         for _,entry in ipairs(toolbarButtons) do
             if entry.Kind=="config" then
