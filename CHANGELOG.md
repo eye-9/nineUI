@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.61
+
+- Wrapped long toggle labels and expanded their rows to fit the displayed text.
+- Anchored section resize grips inside their cards so they stay at the lower-right corner while cards move.
+
 ## 0.6.60
 
 - Matched landing page panels and text to the active theme.

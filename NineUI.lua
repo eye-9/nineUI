@@ -1,4 +1,4 @@
--- NineUI 0.6.57 | Client ModuleScript
+-- NineUI 0.6.61 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,10 +6,10 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.60",
-    ReleaseNotes="0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
+    Version="0.6.61",
+    ReleaseNotes="0.6.61\nWrapped long toggle labels and kept section resize grips attached during drag.\n\n0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
-UI.ReleaseNotesRU="0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
+UI.ReleaseNotesRU="0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -1470,11 +1470,11 @@ function UI.CreateWindow(opts)
                 slot.LayoutOrder=obj.LayoutOrder
                 local slotRim=make("UIStroke",slot,{Color=accent,Thickness=1,Transparency=.28})
                 if not isTab and subject.ResizeGrip then
-                    local gripCopy=subject.ResizeGrip:Clone()
-                    gripCopy.Parent=ghost
-                    gripCopy.Position=UDim2.new(1,-17,1,-17)
-                    gripCopy.ZIndex=45
-                    gripCopy.Visible=true
+                    local gripCopy=ghost:FindFirstChild("NineUIResizeGrip")
+                    if gripCopy then
+                        gripCopy.ZIndex=45
+                        gripCopy.Visible=true
+                    end
                     subject.ResizeGrip.Visible=false
                 end
                 obj.Visible=false
@@ -3836,19 +3836,10 @@ function UI.CreateWindow(opts)
             s.Outline.Transparency=.68
             f.MouseEnter:Connect(function() animate(s.Outline,.15,{Transparency=.4}) end)
             f.MouseLeave:Connect(function() animate(s.Outline,.16,{Transparency=.68}) end)
-            local resize=block("Frame",content,px(17,17),nil)
+            local resize=block("Frame",f,px(17,17),UDim2.new(1,-17,1,-17))
+            resize.Name="NineUIResizeGrip"
             resize.ZIndex=4
             s.ResizeGrip=resize
-            -- Follow the rendered card bounds while automatic height and width settle.
-            local function syncResizeGrip()
-                local position=f.Position
-                local size=f.AbsoluteSize/scale
-                resize.Position=UDim2.fromOffset(position.X.Offset+size.X-17,position.Y.Offset+size.Y-17)
-            end
-            s.SyncResizeGrip=syncResizeGrip
-            f:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncResizeGrip)
-            f:GetPropertyChangedSignal("Position"):Connect(syncResizeGrip)
-            syncResizeGrip()
             for i=0,1 do
                 local line=block("Frame",resize,px(7+i*5,2),px(12-i*4,12-i*4),muted,1)
                 line.AnchorPoint=Vector2.new(.5,.5)
@@ -4158,6 +4149,30 @@ function UI.CreateWindow(opts)
                 c.Tinted=true
                 c.Run=function() c:Set(not c:Get()) end
                 local switch=caption(c.Row,"",px(40,22),rect(1,-42,0,4),field,function() c:Set(not c:Get()) end)
+                c.Label.Size=UDim2.new(1,-56,0,c.BaseHeight)
+                c.Label.TextWrapped=true
+                c.Label.TextTruncate=Enum.TextTruncate.None
+                c.Label.TextYAlignment=Enum.TextYAlignment.Center
+                local fitting=false
+                local function fitToggleLabel()
+                    if fitting or not c.Row.Parent then return end
+                    local width=c.Row.AbsoluteSize.X/scale-56
+                    if width<=0 then return end
+                    fitting=true
+                    local bounds=TextService:GetTextSize(c.Label.Text,c.Label.TextSize,c.Label.Font,Vector2.new(width,1000))
+                    local height=math.max(c.BaseHeight,math.ceil(bounds.Y)+4)
+                    if math.abs(c.Row.Size.Y.Offset-height)>1 then
+                        c.Row.Size=UDim2.new(c.Row.Size.X.Scale,c.Row.Size.X.Offset,0,height)
+                    end
+                    c.Label.Size=UDim2.new(1,-56,0,height)
+                    switch.Position=UDim2.new(1,-42,0,math.max(0,(height-22)/2))
+                    fitting=false
+                end
+                c.Row:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitToggleLabel)
+                c.Label:GetPropertyChangedSignal("Text"):Connect(fitToggleLabel)
+                c.Label:GetPropertyChangedSignal("TextSize"):Connect(fitToggleLabel)
+                c.Label:GetPropertyChangedSignal("Font"):Connect(fitToggleLabel)
+                fitToggleLabel()
                 make("UICorner",block("Frame",switch,px(16,16),nil,ink),{CornerRadius=UDim.new(1,0)})
                 local knob=switch:FindFirstChildOfClass("Frame")
                 return bind(c,initial,function(v)
