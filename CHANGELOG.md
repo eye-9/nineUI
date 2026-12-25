@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.6
+
+- Removed the misaligned subtab selection fill, narrowed the sidebar and collapsed width, and added smooth hover and collapse transitions.
+
 ## 0.8.5
 
 - Centered subtab labels across the full sidebar, narrowed the expanded sidebar, and aligned the bottom toolbar group beneath its center.

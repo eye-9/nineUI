@@ -379,12 +379,11 @@ function UI.CreateWindow(opts)
         PaddingTop=UDim.new(0,12),PaddingBottom=UDim.new(0,12)})
     local subTabStack=stack(subTabNav,false,6)
     local subTabButtons={}
+    local content
     local subTabSidebarCollapsed=false
-    local layout,updateSubTabButtons
+    local layout,updateSubTabButtons,toggleSubTabSidebar
     local subTabCollapse=caption(subTabSidebar,"‹",px(26,38),UDim2.new(1,-13,.5,0),palette[2],function()
-        subTabSidebarCollapsed=not subTabSidebarCollapsed
-        if layout then layout() end
-        updateSubTabButtons()
+        toggleSubTabSidebar(not subTabSidebarCollapsed)
     end)
     subTabCollapse.AnchorPoint=Vector2.new(.5,.5)
     subTabCollapse.ZIndex=12
@@ -412,18 +411,43 @@ function UI.CreateWindow(opts)
         for _,entry in ipairs(subTabButtons) do
             local selected=entry.Id==entry.Page.SubTabSelected
             entry.Button.BackgroundColor3=selected and palette[2] or palette[1]
-            entry.Button.BackgroundTransparency=selected and 0 or 1
+            entry.Button.BackgroundTransparency=1
             entry.Button.TextColor3=surfaceTextColor(2)
             entry.Button.Text=""
             entry.Letter.Text=not subTabSidebarCollapsed and entry.Label or entry.Initial
             entry.Letter.TextSize=subTabSidebarCollapsed and 15 or 13
             entry.Letter.Visible=true
-            entry.Letter.TextColor3=surfaceTextColor(2)
+            entry.Letter.TextColor3=selected and accent or surfaceTextColor(2)
+            entry.Letter.Font=selected and Enum.Font.GothamBold or Enum.Font.GothamSemibold
             local padding=entry.Button:FindFirstChildOfClass("UIPadding")
             if padding then padding.PaddingLeft=UDim.new(0,subTabSidebarCollapsed and 0 or 14) end
             local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
             if stroke then stroke.Transparency=1 end
         end
+    end
+    toggleSubTabSidebar=function(value)
+        value=value==true
+        if value==subTabSidebarCollapsed then return end
+        local oldSize,oldNavSize=subTabSidebar.Size,subTabNav.Size
+        local oldCollapsePosition=subTabCollapse.Position
+        local oldPosition,oldContentSize=content.Position,content.Size
+        subTabSidebarCollapsed=value
+        if layout then layout() end
+        local targetSize,targetNavSize=subTabSidebar.Size,subTabNav.Size
+        local targetCollapsePosition=subTabCollapse.Position
+        local targetPosition,targetContentSize=content.Position,content.Size
+        if motion then
+            subTabSidebar.Size=oldSize
+            subTabNav.Size=oldNavSize
+            subTabCollapse.Position=oldCollapsePosition
+            content.Position,content.Size=oldPosition,oldContentSize
+            local info=TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+            Tween:Create(subTabSidebar,info,{Size=targetSize}):Play()
+            Tween:Create(subTabNav,info,{Size=targetNavSize}):Play()
+            Tween:Create(subTabCollapse,info,{Position=targetCollapsePosition,Rotation=value and 180 or 0}):Play()
+            Tween:Create(content,info,{Position=targetPosition,Size=targetContentSize}):Play()
+        end
+        updateSubTabButtons()
     end
     local function renderSubTabButtons(page)
         for _,entry in ipairs(subTabButtons) do entry.Button:Destroy() end
@@ -450,6 +474,23 @@ function UI.CreateWindow(opts)
                     BackgroundTransparency=1,Text=initial,TextColor3=surfaceTextColor(2),TextSize=15,
                     Font=Enum.Font.GothamSemibold,TextXAlignment=Enum.TextXAlignment.Center,
                     TextYAlignment=Enum.TextYAlignment.Center,Visible=true,Active=false,Selectable=false,ZIndex=9})
+                entry.Button.MouseEnter:Connect(function()
+                    if not motion then return end
+                    if entry.HoverTween then entry.HoverTween:Cancel() end
+                    entry.HoverTween=Tween:Create(entry.Letter,TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+                        {TextSize=(subTabSidebarCollapsed and 17 or 15)})
+                    entry.HoverTween:Play()
+                end)
+                entry.Button.MouseLeave:Connect(function()
+                    if not motion then
+                        entry.Letter.TextSize=subTabSidebarCollapsed and 15 or 13
+                        return
+                    end
+                    if entry.HoverTween then entry.HoverTween:Cancel() end
+                    entry.HoverTween=Tween:Create(entry.Letter,TweenInfo.new(.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+                        {TextSize=(subTabSidebarCollapsed and 15 or 13)})
+                    entry.HoverTween:Play()
+                end)
                 local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
                 if stroke then stroke.Transparency=1 end
                 table.insert(subTabButtons,entry)
@@ -518,7 +559,7 @@ function UI.CreateWindow(opts)
     searchIcon.Position=UDim2.fromScale(.5,.5)
     state.searchButton,state.searchIcon=searchButton,searchIcon
     searchButton.Visible=not hideToolbar
-    local content=scroll(body,rect(1,0,1,-92),px(0,46))
+    content=scroll(body,rect(1,0,1,-92),px(0,46))
     content.AutomaticCanvasSize=Enum.AutomaticSize.None
     content.ScrollBarThickness=0
     local scrollRail=block("Frame",body,rect(0,8,1,-92),rect(1,-8,0,46))
@@ -967,7 +1008,7 @@ function UI.CreateWindow(opts)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
         local rightInset=previewWidth>0 and previewWidth+16 or 0
         local subTabsVisible=showSubTabSidebar()
-        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 52 or 132) or 0
+        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 44 or 120) or 0
         subTabSidebar.Visible=subTabsVisible and not collapsed
         subTabSidebar.Position=px(-12,50)
         subTabSidebar.Size=rect(0,subTabWidth,1,opts.HideFooter and -54 or -92)
@@ -1018,7 +1059,7 @@ function UI.CreateWindow(opts)
         headerFill.Size=rect(1,0,0,headerHeight==94 and 50 or 22)
         footer.Visible=not collapsed and not opts.HideFooter
         patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
-        local toolbarTabShift=subTabsVisible and -10 or 0
+        local toolbarTabShift=subTabsVisible and (subTabWidth/2-76) or 0
         toolbar.Position=rect(0,left+toolbarTabShift,1,-42)
         toolbar.Size=rect(1,-left-toolbarTabShift,0,52)
         empty.Position=px(left+subTabWidth+8,tabPosition=="Left" and 4 or 50)
@@ -3872,9 +3913,7 @@ function UI.CreateWindow(opts)
                 return self
             end
             function controller:SetCollapsed(value)
-                subTabSidebarCollapsed=value==true
-                if layout then layout() end
-                updateSubTabButtons()
+                toggleSubTabSidebar(value)
                 return self
             end
             function controller:IsCollapsed() return subTabSidebarCollapsed end
