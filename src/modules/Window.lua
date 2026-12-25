@@ -230,11 +230,11 @@ function UI.CreateWindow(opts)
     end
     patternLayer:GetPropertyChangedSignal("AbsoluteSize"):Connect(rebuildPattern)
     -- Window chrome sits behind the controls and shares the active palette.
-    local header=createBlock("Frame",win,rect(1,0,0,88),nil,nil,0)
-    local headerFill=createBlock("Frame",header,rect(1,0,0,44),px(0,44))
+    local header=createBlock("Frame",win,rect(1,0,0,88),nil,nil,12)
+    local headerFill=createBlock("Frame",header,rect(1,0,0,12),UDim2.new(0,0,1,-12))
     local headerRule=createBlock("Frame",header,rect(1,-2,0,1),rect(0,1,1,-1))
-    local footer=createBlock("Frame",win,rect(1,0,0,52),rect(0,0,1,-52),nil,0)
-    local footerFill=createBlock("Frame",footer,rect(1,0,0,26),px(0,0))
+    local footer=createBlock("Frame",win,rect(1,0,0,52),rect(0,0,1,-52),nil,12)
+    local footerFill=createBlock("Frame",footer,rect(1,0,0,12),px(0,0))
     local footerRule=createBlock("Frame",footer,rect(1,-2,0,1),px(1,0))
     local dividers={}
     local chromeGradientSurfaces={}
@@ -256,24 +256,38 @@ function UI.CreateWindow(opts)
     end
     local function updateChromeGradient(entry)
         local color=entry.BaseColor()
+        local top=color:Lerp(white,entry.Highlight)
+        local bottom=color:Lerp(Color3.new(0,0,0),entry.Shade)
         entry.Object.BackgroundColor3=white
         entry.Object.BackgroundTransparency=win.BackgroundTransparency
-        entry.Gradient.Color=ColorSequence.new(color:Lerp(white,entry.Highlight),color:Lerp(Color3.new(0,0,0),entry.Shade))
+        entry.Gradient.Color=ColorSequence.new(top,bottom)
+        return top,bottom
     end
     local chromeBase=function() return chromeShade() end
-    addChromeGradient(header,chromeBase)
-    addChromeGradient(footer,chromeBase)
-    headerFill.BackgroundTransparency=1
-    footerFill.BackgroundTransparency=1
+    local headerGradient=addChromeGradient(header,chromeBase).Gradient
+    local footerGradient=addChromeGradient(footer,chromeBase).Gradient
+    local headerFillGradient=make("UIGradient",headerFill,{Rotation=90})
+    local footerFillGradient=make("UIGradient",footerFill,{Rotation=90})
     updateChrome=function()
         local shade=chromeShade()
         for _,obj in ipairs({header,footer}) do
             obj.BackgroundColor3=white
             obj.BackgroundTransparency=win.BackgroundTransparency
         end
-        headerFill.BackgroundTransparency=1
-        footerFill.BackgroundTransparency=1
-        for _,entry in ipairs(chromeGradientSurfaces) do updateChromeGradient(entry) end
+        local headerTop,headerBottom,footerTop,footerBottom
+        for _,entry in ipairs(chromeGradientSurfaces) do
+            local top,bottom=updateChromeGradient(entry)
+            if entry.Object==header then headerTop,headerBottom=top,bottom
+            elseif entry.Object==footer then footerTop,footerBottom=top,bottom end
+        end
+        local headerRatio=math.clamp(headerFill.AbsoluteSize.Y/math.max(1,header.AbsoluteSize.Y),0,1)
+        local footerRatio=math.clamp(footerFill.AbsoluteSize.Y/math.max(1,footer.AbsoluteSize.Y),0,1)
+        headerFill.BackgroundColor3=white
+        headerFill.BackgroundTransparency=win.BackgroundTransparency
+        headerFillGradient.Color=ColorSequence.new(headerTop:Lerp(headerBottom,1-headerRatio),headerBottom)
+        footerFill.BackgroundColor3=white
+        footerFill.BackgroundTransparency=win.BackgroundTransparency
+        footerFillGradient.Color=ColorSequence.new(footerTop,footerTop:Lerp(footerBottom,footerRatio))
         local backgroundBase=palette[1]
         patternLayer.BackgroundColor3=white
         patternLayer.BackgroundTransparency=win.BackgroundTransparency
@@ -291,6 +305,7 @@ function UI.CreateWindow(opts)
         end
     end
     updateChrome()
+    win:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if updateChrome then updateChrome() end end)
     local bar=caption(win,opts.Title or "NineUI",rect(1,-196,0,44),px(16,0),nil,function() end)
     bar.TextXAlignment=Enum.TextXAlignment.Left
     bar.TextSize=23

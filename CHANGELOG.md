@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.19
+
+- Rounded only the top corners of the header and only the bottom corners of the footer. Sidebars and preview backgrounds remain square.
+
 ## 0.8.18
 
 - Removed corner rounding from the header, footer, preview host and sidebars while preserving individual control shapes.
