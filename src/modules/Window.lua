@@ -168,6 +168,7 @@ function UI.CreateWindow(opts)
     backgroundImage.Visible=false
     function api:SetBackgroundImage(asset,opacity)
         assert(type(asset)=="string","Expected a Roblox asset ID")
+        asset=asset:match("^%s*(.-)%s*$") or asset
         local id=asset:match("^rbxassetid://(%d+)$") or asset:match("^(%d+)$")
         assert(asset=="" or id,"Invalid Roblox asset ID")
         assert(opacity==nil or (type(opacity)=="number" and opacity>=0 and opacity<=1),"Invalid image opacity")

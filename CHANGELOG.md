@@ -3,6 +3,7 @@
 ## 0.8.14
 
 - Made the static gradients on the header, subtab sidebar and bottom toolbar slightly more visible, and added matching gradients to section cards.
+- Increased the default background image opacity and normalized whitespace around entered asset IDs.
 
 ## 0.8.13
 
