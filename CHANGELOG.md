@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.67
+
+- Removed the search glyph that overlapped the placeholder and aligned search text inside the outlined field.
+- Adjusted the recessed list to a graphite shade and added an outline to the primary load action.
+
 ## 0.6.66
 
 - Matched the config manager more closely to the approved split-pane mockup.
