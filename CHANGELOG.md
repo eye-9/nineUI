@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4
+
+- Kept a dragged config row anchored to the exact point where the mouse grabbed it, and restored ordinary row selection when the pointer is released without moving.
+
 ## 0.7.3
 
 - Animated the config drag preview and insertion marker, and gave the two avatar preview viewports independent cameras so their rendering does not compete.

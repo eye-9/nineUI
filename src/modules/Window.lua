@@ -2056,7 +2056,9 @@ function UI.CreateWindow(opts)
             local rowByName={}
             for i,n in ipairs(visible) do
                 local row=createCaption(list,n,rect(1,0,0,34),nil,selected==n and palette[3]:Lerp(accent,.2) or field,function()
-                    if state.configDrag and state.configDrag.name==n then return end
+                    local activeDrag=state.configDrag
+                    if activeDrag and activeDrag.name==n and activeDrag.ghost then return end
+                    if state.configDragSuppressName==n and os.clock()<(state.configDragSuppressUntil or 0) then return end
                     selected=n; editing=nil; mode=nil; renameMenu.Visible=false
                     newMode=false; name.Text=""; name.Visible=false; newSaveButton.Visible=false
                     cancelNewButton.Visible=false; search.Visible=true; addButton.Visible=true
@@ -2088,7 +2090,7 @@ function UI.CreateWindow(opts)
                         local ghost=source:Clone()
                         ghost.Name="ConfigDragPreview"
                         ghost.Parent=box
-                        ghost.AnchorPoint=Vector2.zero
+                        ghost.AnchorPoint=activeDrag.anchor
                         ghost.Size=px(originalSize.X/scale,originalSize.Y/scale)
                         ghost.ZIndex=80
                         for _,node in ipairs(ghost:GetDescendants()) do
@@ -2111,7 +2113,7 @@ function UI.CreateWindow(opts)
                     end
                     local ghost=activeDrag.ghost
                     local top=box.AbsolutePosition
-                    ghost.Position=px(pos.X-top.X-ghost.AbsoluteSize.X/2,pos.Y-top.Y-ghost.AbsoluteSize.Y/2)
+                    ghost.Position=px(pos.X-top.X,pos.Y-top.Y)
                     local remaining={}
                     for _,n in ipairs(activeDrag.names) do if n~=activeDrag.name then table.insert(remaining,n) end end
                     local insertAt=#remaining+1
@@ -2136,6 +2138,14 @@ function UI.CreateWindow(opts)
                     if not activeDrag or input.UserInputType~=Enum.UserInputType.MouseButton1 then return end
                     state.configDrag=nil
                     if activeDrag.ghost then
+                        state.configDragSuppressName=activeDrag.name
+                        state.configDragSuppressUntil=os.clock()+.25
+                        task.delay(.27,function()
+                            if state.configDragSuppressName==activeDrag.name then
+                                state.configDragSuppressName=nil
+                                state.configDragSuppressUntil=nil
+                            end
+                        end)
                         local ordered=activeDrag.preview or {}
                         table.insert(ordered,math.clamp(activeDrag.insertAt or #ordered+1,1,#ordered+1),activeDrag.name)
                         state.configOrder=table.clone(ordered)
@@ -2161,7 +2171,12 @@ function UI.CreateWindow(opts)
                 row.Active=true
                 row.MouseButton1Down:Connect(function()
                     if search.Text~="" or editing then return end
-                    state.configDrag={name=n,row=row,start=Input:GetMouseLocation(),names=table.clone(visible)}
+                    local pointerPos=Input:GetMouseLocation()
+                    local rowPos,rowSize=row.AbsolutePosition,row.AbsoluteSize
+                    local anchor=Vector2.new(
+                        math.clamp((pointerPos.X-rowPos.X)/math.max(1,rowSize.X),0,1),
+                        math.clamp((pointerPos.Y-rowPos.Y)/math.max(1,rowSize.Y),0,1))
+                    state.configDrag={name=n,row=row,start=pointerPos,anchor=anchor,names=table.clone(visible)}
                 end)
             end
             if #visible==0 then
