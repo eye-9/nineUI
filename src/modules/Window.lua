@@ -418,10 +418,6 @@ function UI.CreateWindow(opts)
             if padding then padding.PaddingLeft=UDim.new(0,subTabSidebarCollapsed and 0 or 14) end
             local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
             if stroke then stroke.Transparency=1 end
-            if entry.Indicator then
-                entry.Indicator.Visible=selected
-                entry.Indicator.BackgroundColor3=accent
-            end
         end
     end
     local function renderSubTabButtons(page)
@@ -447,9 +443,6 @@ function UI.CreateWindow(opts)
                 make("UIPadding",entry.Button,{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,10)})
                 local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
                 if stroke then stroke.Transparency=1 end
-                entry.Indicator=block("Frame",entry.Button,px(3,20),UDim2.new(0,0,.5,-10),accent)
-                entry.Indicator.Visible=false
-                entry.Indicator.ZIndex=9
                 table.insert(subTabButtons,entry)
             end
         end

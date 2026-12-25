@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+
+- Removed the selected subtab accent bar that could obscure the first character of its label.
+
 ## 0.8.1
 
 - Removed subtab icons, strengthened primary and secondary tab labels, and kept the first letter visible in collapsed mode.
