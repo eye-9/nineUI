@@ -28,9 +28,13 @@ function UI.CreateMannequinPreview(parent)
     title.TextXAlignment=Enum.TextXAlignment.Left
     stage=frame(parent,rgb(23,30,39))
     stage.Position=px(8,32); stage.Size=rect(1,-16,1,-40); stage.ClipsDescendants=true
+    local stageCorner=Instance.new("UICorner")
+    stageCorner.CornerRadius=UDim.new(0,8); stageCorner.Parent=stage
+    local stageStroke=Instance.new("UIStroke")
+    stageStroke.Color=rgb(66,69,73); stageStroke.Transparency=.45; stageStroke.Thickness=1; stageStroke.Parent=stage
     local gradient=Instance.new("UIGradient")
     gradient.Rotation=90
-    gradient.Color=ColorSequence.new(rgb(32,37,44),rgb(22,26,32))
+    gradient.Color=ColorSequence.new(rgb(57,59,62),rgb(39,41,44))
     gradient.Parent=stage
     local view=Instance.new("ViewportFrame")
     view.Size=UDim2.fromScale(1,1); view.BackgroundTransparency=1
@@ -209,7 +213,6 @@ function UI.CreateMannequinPreview(parent)
         health.Visible=opts.Health==true
         local hw=math.clamp(opts.HealthWidth or 3,1,8)
         local hl=opts.HealthOrientation=="Horizontal" and right-left or bottom-top
-        hw=math.min(hw,hl*.12)
         local hx,hy,barW,barH
         if opts.HealthOrientation=="Horizontal" then
             hx=cx-hl/2+(opts.HealthX or 0); hy=bottom+(opts.HealthY or 0)

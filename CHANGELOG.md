@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.6
+
+- Rounded avatar preview stages with a subtle outline and changed their default backdrop to a static neutral gray gradient.
+
 ## 0.7.5
 
 - Converted mouse coordinates into the ScreenGui coordinate space before positioning the dragged config preview, removing the vertical GUI inset offset.
