@@ -300,9 +300,9 @@ function UI.CreateWindow(opts)
         local titleScale=state.homeTitleScale
         if not titleScale then return end
         if titleHoverTween then titleHoverTween:Cancel(); titleHoverTween=nil end
-        local target=hovered and 1.07 or 1
+        local target=hovered and 1.04 or 1
         if motion then
-            titleHoverTween=Tween:Create(titleScale,TweenInfo.new(.22/state.speed,Enum.EasingStyle.Sine,Enum.EasingDirection.Out),{Scale=target})
+            titleHoverTween=Tween:Create(titleScale,TweenInfo.new(.38/state.speed,Enum.EasingStyle.Sine,Enum.EasingDirection.Out),{Scale=target})
             titleHoverTween:Play()
         else
             titleScale.Scale=1
@@ -382,12 +382,12 @@ function UI.CreateWindow(opts)
     local content
     local subTabSidebarCollapsed=false
     local layout,updateSubTabButtons,toggleSubTabSidebar
-    local subTabCollapse=caption(subTabSidebar,"‹",px(32,44),UDim2.new(1,-16,.5,0),palette[1],function()
+    local subTabCollapse=caption(subTabSidebar,"◀",px(36,44),UDim2.new(1,-18,.5,0),palette[1],function()
         toggleSubTabSidebar(not subTabSidebarCollapsed)
     end)
     subTabCollapse.AnchorPoint=Vector2.new(.5,.5)
     subTabCollapse.ZIndex=12
-    subTabCollapse.TextSize=28
+    subTabCollapse.TextSize=30
     subTabCollapse.BackgroundTransparency=1
     subTabCollapse.TextColor3=ink
     subTabCollapse.Font=Enum.Font.GothamBold
@@ -404,7 +404,7 @@ function UI.CreateWindow(opts)
     updateSubTabButtons=function()
         subTabSidebar.BackgroundColor3=palette[1]
         subTabDivider.BackgroundColor3=border.Color
-        subTabCollapse.Text=subTabSidebarCollapsed and "›" or "‹"
+        subTabCollapse.Text=subTabSidebarCollapsed and "▶" or "◀"
         subTabCollapse.TextColor3=ink
         subTabPadding.PaddingLeft=UDim.new(0,subTabSidebarCollapsed and 0 or 6)
         subTabPadding.PaddingRight=UDim.new(0,subTabSidebarCollapsed and 0 or 6)
@@ -415,7 +415,7 @@ function UI.CreateWindow(opts)
             entry.Button.TextColor3=surfaceTextColor(2)
             entry.Button.Text=""
             entry.Letter.Text=not subTabSidebarCollapsed and entry.Label or entry.Initial
-            entry.Letter.TextSize=subTabSidebarCollapsed and 15 or 13
+            entry.Letter.TextSize=subTabSidebarCollapsed and 12 or 13
             entry.Letter.Visible=true
             entry.Letter.TextColor3=selected and accent or surfaceTextColor(2)
             entry.Letter.Font=selected and Enum.Font.GothamBold or Enum.Font.GothamSemibold
@@ -444,7 +444,7 @@ function UI.CreateWindow(opts)
             local info=TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
             Tween:Create(subTabSidebar,info,{Size=targetSize}):Play()
             Tween:Create(subTabNav,info,{Size=targetNavSize}):Play()
-            Tween:Create(subTabCollapse,info,{Position=targetCollapsePosition,Rotation=value and 180 or 0}):Play()
+            Tween:Create(subTabCollapse,info,{Position=targetCollapsePosition}):Play()
             Tween:Create(content,info,{Position=targetPosition,Size=targetContentSize}):Play()
         end
         updateSubTabButtons()
@@ -477,18 +477,18 @@ function UI.CreateWindow(opts)
                 entry.Button.MouseEnter:Connect(function()
                     if not motion then return end
                     if entry.HoverTween then entry.HoverTween:Cancel() end
-                    entry.HoverTween=Tween:Create(entry.Letter,TweenInfo.new(.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
-                        {TextSize=(subTabSidebarCollapsed and 17 or 15)})
+                    entry.HoverTween=Tween:Create(entry.Letter,TweenInfo.new(.32,Enum.EasingStyle.Sine,Enum.EasingDirection.Out),
+                        {TextSize=(subTabSidebarCollapsed and 13 or 14)})
                     entry.HoverTween:Play()
                 end)
                 entry.Button.MouseLeave:Connect(function()
                     if not motion then
-                        entry.Letter.TextSize=subTabSidebarCollapsed and 15 or 13
+                        entry.Letter.TextSize=subTabSidebarCollapsed and 12 or 13
                         return
                     end
                     if entry.HoverTween then entry.HoverTween:Cancel() end
-                    entry.HoverTween=Tween:Create(entry.Letter,TweenInfo.new(.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
-                        {TextSize=(subTabSidebarCollapsed and 15 or 13)})
+                    entry.HoverTween=Tween:Create(entry.Letter,TweenInfo.new(.32,Enum.EasingStyle.Sine,Enum.EasingDirection.Out),
+                        {TextSize=(subTabSidebarCollapsed and 12 or 13)})
                     entry.HoverTween:Play()
                 end)
                 local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
@@ -1008,13 +1008,13 @@ function UI.CreateWindow(opts)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
         local rightInset=previewWidth>0 and previewWidth+16 or 0
         local subTabsVisible=showSubTabSidebar()
-        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 48 or 132) or 0
+        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 40 or 132) or 0
         subTabSidebar.Visible=subTabsVisible and not collapsed
         subTabSidebar.Position=px(-12,50)
         subTabSidebar.Size=rect(0,subTabWidth,1,opts.HideFooter and -54 or -92)
         subTabNav.Position=px(0,15)
         subTabNav.Size=rect(1,0,1,-15)
-        subTabCollapse.Position=UDim2.new(1,-16,.5,0)
+        subTabCollapse.Position=UDim2.new(1,-18,.5,0)
         tabPreviewHost.Visible=previewWidth>0 and not collapsed
         local previewTop=44+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or 59)+14
         tabPreviewHost.Position=rect(1,-12-previewWidth,0,previewTop)

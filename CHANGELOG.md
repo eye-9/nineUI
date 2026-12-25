@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.8
+
+- Reduced the collapsed sidebar width, emphasized the selected subtab, lengthened hover transitions, and enlarged the backgroundless directional arrow.
+- Made the title hover scale smaller and smoother.
+
 ## 0.8.7
 
 - Expanded the sidebar row viewport so collapsed initials remain centered and visible, slightly widened labels, and detached footer alignment from collapse width.
