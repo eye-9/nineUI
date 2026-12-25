@@ -2,7 +2,7 @@
 
 A reusable Luau interface library for Roblox scripts.
 
-Current version: **0.7.1**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
+Current version: **0.7.2**. The config manager supports mouse drag-and-drop ordering with a scaled floating preview and a live insertion marker. Pass `Reorder = function(names) ... end` in the config manager options to persist the order in an external store. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
 
 ## Section layout
 

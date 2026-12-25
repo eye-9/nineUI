@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2
+
+- Added mouse drag-and-drop reordering to the configuration list, with a scaled floating preview and live insertion position. Integrations can persist ordering through the optional `Reorder` callback. Captures row presses directly and tracks the pointer globally while held.
+
 ## 0.7.1
 
 - Passed the shared runtime-environment helper into the Window module so release notices do not fail during startup.

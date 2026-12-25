@@ -99,7 +99,7 @@ function UI.CreateWindow(opts)
     mark.ZIndex=6
     local pages,sections,controls,connections={},{},{},{}
     local active,drag,pointer,dead,finishPointer
-    local state={undo={},redo={},hooks={},logs={},errors={},changes={},recent={},saved={},started=os.clock(),style="Modern",performance="Balanced",geometry={},customThemes={},themeTransitions=opts.ThemeTransitions==true}
+    local state={undo={},redo={},hooks={},logs={},errors={},changes={},recent={},saved={},configOrder={},started=os.clock(),style="Modern",performance="Balanced",geometry={},customThemes={},themeTransitions=opts.ThemeTransitions==true}
     state.speed=math.clamp(opts.AnimationSpeed or 1,.5,2)
     local activeAnimations={}
     local notificationIconStates
@@ -1937,6 +1937,18 @@ function UI.CreateWindow(opts)
         make("UICorner",list,{CornerRadius=UDim.new(0,7)})
         make("UIStroke",list,{Color=border.Color,Thickness=1,Transparency=.58})
         local listNames=options.List or function() return self:Profiles() end
+        local function applyConfigOrder(names)
+            local rank={}
+            for i,n in ipairs(state.configOrder) do rank[n]=i end
+            table.sort(names,function(a,b)
+                local ai,bi=rank[a],rank[b]
+                if ai and bi then return ai<bi end
+                if ai then return true end
+                if bi then return false end
+                return a<b
+            end)
+            return names
+        end
         local save=options.Save or function(n) self:SaveProfile(n) end
         local load=options.Load or function(n) self:LoadProfile(n) end
         local remove=options.Delete or function(n) self:DeleteProfile(n) end
@@ -2026,6 +2038,7 @@ function UI.CreateWindow(opts)
         populate=function()
             local ok,names=pcall(listNames)
             if not ok or type(names)~="table" then names={} end
+            names=applyConfigOrder(table.clone(names))
             local query=string.lower(search.Text or "")
             local visible={}
             for _,n in ipairs(names) do
@@ -2040,8 +2053,10 @@ function UI.CreateWindow(opts)
                 if child:IsA("GuiObject") or child:IsA("UIListLayout") then child:Destroy() end
             end
             stack(list,false,4)
+            local rowByName={}
             for i,n in ipairs(visible) do
                 local row=createCaption(list,n,rect(1,0,0,34),nil,selected==n and palette[3]:Lerp(accent,.2) or field,function()
+                    if state.configDrag and state.configDrag.name==n then return end
                     selected=n; editing=nil; mode=nil; renameMenu.Visible=false
                     newMode=false; name.Text=""; name.Visible=false; newSaveButton.Visible=false
                     cancelNewButton.Visible=false; search.Visible=true; addButton.Visible=true
@@ -2056,6 +2071,86 @@ function UI.CreateWindow(opts)
                     row.BackgroundColor3=accent
                     row.TextColor3=foreground(accent)
                 end
+                rowByName[n]=row
+            end
+            state.configDragRows=rowByName
+            -- Config rows have no visible handle: hold the left mouse button on a row to reorder.
+            if not state.configDragConnections then
+                local drag={}
+                drag.changed=Input.InputChanged:Connect(function(input)
+                    local activeDrag=state.configDrag
+                    if not activeDrag or input.UserInputType~=Enum.UserInputType.MouseMovement then return end
+                    local pos=Input:GetMouseLocation()
+                    if not activeDrag.ghost and (math.abs(pos.X-activeDrag.start.X)+math.abs(pos.Y-activeDrag.start.Y)<6) then return end
+                    if not activeDrag.ghost then
+                        local source=activeDrag.row
+                        local originalSize=source.AbsoluteSize
+                        local ghost=source:Clone()
+                        ghost.Name="ConfigDragPreview"
+                        ghost.Parent=box
+                        ghost.AnchorPoint=Vector2.zero
+                        ghost.Size=px(originalSize.X/scale,originalSize.Y/scale)
+                        ghost.ZIndex=80
+                        for _,node in ipairs(ghost:GetDescendants()) do
+                            if node:IsA("GuiObject") then node.ZIndex=81 end
+                        end
+                        make("UIScale",ghost,{Scale=.94})
+                        local rim=make("UIStroke",ghost,{Color=accent,Thickness=2,Transparency=.08})
+                        rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+                        source.Size=px(originalSize.X/scale,0)
+                        source.Visible=false
+                        local slot=createBlock("Frame",list,rect(1,0,0,34),nil,accent,6)
+                        slot.BackgroundTransparency=.9
+                        slot.ZIndex=4
+                        make("UIStroke",slot,{Color=accent,Thickness=1,Transparency=.18})
+                        activeDrag.ghost=ghost
+                        activeDrag.slot=slot
+                    end
+                    local ghost=activeDrag.ghost
+                    local top=box.AbsolutePosition
+                    ghost.Position=px(pos.X-top.X-ghost.AbsoluteSize.X/2,pos.Y-top.Y-ghost.AbsoluteSize.Y/2)
+                    local remaining={}
+                    for _,n in ipairs(activeDrag.names) do if n~=activeDrag.name then table.insert(remaining,n) end end
+                    local insertAt=#remaining+1
+                    for i,n in ipairs(remaining) do
+                        local row=state.configDragRows and state.configDragRows[n]
+                        if row and row.Visible and pos.Y<row.AbsolutePosition.Y+row.AbsoluteSize.Y/2 then insertAt=i; break end
+                    end
+                    activeDrag.insertAt=insertAt
+                    activeDrag.preview=remaining
+                    activeDrag.slot.LayoutOrder=insertAt*2-1
+                    for i,n in ipairs(remaining) do
+                        local row=state.configDragRows and state.configDragRows[n]
+                        if row then row.LayoutOrder=i*2 end
+                    end
+                end)
+                drag.ended=Input.InputEnded:Connect(function(input)
+                    local activeDrag=state.configDrag
+                    if not activeDrag or input.UserInputType~=Enum.UserInputType.MouseButton1 then return end
+                    state.configDrag=nil
+                    if activeDrag.ghost then
+                        local ordered=activeDrag.preview or {}
+                        table.insert(ordered,math.clamp(activeDrag.insertAt or #ordered+1,1,#ordered+1),activeDrag.name)
+                        state.configOrder=table.clone(ordered)
+                        if type(options.Reorder)=="function" then execute(options.Reorder,table.clone(ordered)) end
+                        activeDrag.ghost:Destroy()
+                        populate()
+                    end
+                end)
+                drag.destroying=box.Destroying:Connect(function()
+                    drag.changed:Disconnect(); drag.ended:Disconnect(); drag.destroying:Disconnect()
+                    state.configDrag=nil
+                    state.configDragConnections=nil
+                end)
+                state.configDragConnections=drag
+            end
+            for _,n in ipairs(visible) do
+                local row=rowByName[n]
+                row.Active=true
+                row.MouseButton1Down:Connect(function()
+                    if search.Text~="" or editing then return end
+                    state.configDrag={name=n,row=row,start=Input:GetMouseLocation(),names=table.clone(visible)}
+                end)
             end
             if #visible==0 then
                 local empty=createCaption(list,query=="" and t("No saved configurations yet.","Сохранённых конфигураций пока нет.") or t("No matching configurations.","Совпадений нет."),
