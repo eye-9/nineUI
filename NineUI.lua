@@ -1,4 +1,4 @@
--- NineUI 0.6.68 | Client ModuleScript
+-- NineUI 0.6.69 | Client ModuleScript
 local Input = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
 local Players=game:GetService("Players")
@@ -6,10 +6,10 @@ local Tween=game:GetService("TweenService")
 local JSON=game:GetService("HttpService")
 local TextService=game:GetService("TextService")
 local UI = {
-    Version="0.6.68",
+    Version="0.6.69",
     ReleaseNotes="0.6.68\nAligned config rows and empty-state text, applied neon styling to the selected config name, and outlined all primary config actions.\n\n0.6.67\nFixed config search alignment and refined the recessed list and primary load action to match the intended layout.\n\n0.6.66\nRefined the config manager with outlined search and add controls, a recessed config list and an accent-colored load action.\n\n0.6.65\nMatched the config manager to the split-list and preview design, with compact new-config and restore actions.\n\n0.6.64\nRedesigned the config manager with search, a saved-config list, selected-config details and clear actions.\n\n0.6.63\nCalculated resize grip placement from the full scaled section position and size.\n\n0.6.62\nKept section resize grips outside card content layout and synchronized them to card bounds.\n\n0.6.61\nWrapped long toggle labels and kept section resize grips attached during drag.\n\n0.6.60\nFixed home page surface colors, margins and background grid bounds; switched picker icons to verified Roblox assets.\n\n0.6.59\nAdded a one-time release notice for each new library version and refined compact picker icons.\n\n0.6.58\nAdded richer reusable controls, player pickers, dashboard cards and local icon assets.\n\n0.6.57\nAdded overflow scrolling for tab navigation.\n\n0.6.56\nSynchronized resize grips with rendered section bounds.\n\n0.6.55\nAdded section-sized drag landing outlines and synchronized resize grips.\n\n0.6.54\nAdded optional footer hiding and custom close actions for fixed utility windows.\n\n0.6.53\nAdded configurable preview backgrounds, health styling and Chams texture preservation.\n\n0.6.52\nIsolated preview construction errors from window startup.\n\n0.6.51\nAdded solid avatar preview materials and layout-only exports.\n\n0.6.50\nSimplified the avatar preview background.\n\n0.6.49\nAdded native preview sections and a grid background for avatar previews.\n\n0.6.48\nAdded full-height tab previews and configurable avatar highlights.\n\n0.6.46\nStabilized the local avatar preview across respawns.\n\n0.6.45\nRestored visible background patterns and expanded local avatar previews.\n\n0.6.42\nAdded static tinted patterns, a top-center drag handle and tab previews.\n\n0.6.41\nFixed title dragging scope and edge-to-edge diagonal backgrounds.\n\n0.6.40\nFixed title-bar dragging and centered overlay editor controls.\n\n0.6.39\nFixed overlay style selector visibility in the editor.\n\n0.6.38\nRefined overlay editing with grouped movement and a centered style selector.\n\n0.6.37\nAdded responsive overlay scaling, safe zones and threshold colors.\n\n0.6.36\nAdded optional overlay groups and an interactive layout editor.\n\n0.6.35\nAdded a compact menu launcher and improved picker and close icons.\n\n0.6.34\nAdded HEX entry, color copy and paste, and Lucide-inspired picker icons.\n\n0.6.33\nRestored visibility of section color swatches.\n\n0.6.32\nSimplified the shared color picker with an integrated palette and explicit close button.\n\n0.6.31\nFixed paragraph height feedback, section placement and drag previews.\n\n0.6.28\nAdded optional card culling, lazy tabs, cached fuzzy search, graph throttling and color swatches."
 }
-UI.ReleaseNotesRU="0.6.68\nСтроки конфигов и пустое состояние выровнены, выбранное имя получило неоновый стиль, основные элементы управления обведены.\n\n0.6.67\nИсправлено выравнивание поиска и уточнены фон списка и основная кнопка загрузки в менеджере конфигураций.\n\n0.6.66\nВ менеджере конфигураций добавлены контуры поиска и кнопки добавления, затемнён список и выделена кнопка загрузки.\n\n0.6.65\nМенеджер конфигураций приведён к макету со списком, предпросмотром и компактными действиями сохранения и сброса.\n\n0.6.64\nМенеджер конфигураций получил поиск, список сохранений, сведения о выбранном конфиге и отдельные действия.\n\n0.6.63\nПозиция ручки рассчитывается с учётом масштаба, положения и размера секции.\n\n0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
+UI.ReleaseNotesRU="0.6.69\nКонтуры элементов менеджера конфигураций стали немного заметнее на фоне, сохранив спокойный вид.\n\n0.6.68\nСтроки конфигов и пустое состояние выровнены, выбранное имя получило неоновый стиль, основные элементы управления обведены.\n\n0.6.67\nИсправлено выравнивание поиска и уточнены фон списка и основная кнопка загрузки в менеджере конфигураций.\n\n0.6.66\nВ менеджере конфигураций добавлены контуры поиска и кнопки добавления, затемнён список и выделена кнопка загрузки.\n\n0.6.65\nМенеджер конфигураций приведён к макету со списком, предпросмотром и компактными действиями сохранения и сброса.\n\n0.6.64\nМенеджер конфигураций получил поиск, список сохранений, сведения о выбранном конфиге и отдельные действия.\n\n0.6.63\nПозиция ручки рассчитывается с учётом масштаба, положения и размера секции.\n\n0.6.62\nРучка изменения размера вынесена из раскладки содержимого и синхронизируется с границами карточки.\n\n0.6.61\nДлинные подписи переключателей переносятся и увеличивают высоту строки. Ручки изменения размера остаются привязаны к карточке при перемещении.\n\n0.6.60\nИсправлены цвета и отступы фона главной страницы. Иконки color picker переведены на проверенные Roblox assets.\n\n0.6.59\nДобавлено окно последних изменений, которое появляется один раз для каждой новой версии. Улучшены маленькие иконки выбора цвета.\n\n0.6.58\nДобавлены описания контролов, RichText, уведомления, список игроков, локальные иконки и карточки главной страницы."
 local function sharedEnvironment()
     if type(getgenv)~="function" then return nil end
     local ok,env=pcall(getgenv)
@@ -2195,6 +2195,10 @@ function UI.CreateWindow(opts)
         local box=popup(nil,680,430,nil,true)
         state.modal=true
         local function t(en,other) return ru and other or en end
+        local function outlineControl(control)
+            return make("UIStroke",control,{Color=palette[3]:Lerp(surfaceTextColor(2),.16),Thickness=1,Transparency=.24,
+                ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+        end
         local title=createCaption(box,t("Configurations","Конфигурации"),px(250,34),px(16,8))
         title.TextSize=21; title.Font=Enum.Font.GothamBold
         api:StyleNeonText(title)
@@ -2217,7 +2221,7 @@ function UI.CreateWindow(opts)
         search.Text=""; search.TextColor3=surfaceTextColor(3); search.ClearTextOnFocus=false
         search.TextXAlignment=Enum.TextXAlignment.Left
         make("UIPadding",search,{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,6)})
-        make("UIStroke",search,{Color=border.Color,Thickness=1,Transparency=.18})
+        outlineControl(search)
         local name=createBlock("TextBox",leftPane,px(120,32),px(12,12),field,6)
         name.PlaceholderText=t("New config name","Имя нового конфига")
         name.Text=""; name.TextColor3=surfaceTextColor(3); name.ClearTextOnFocus=false; name.Visible=false
@@ -2228,7 +2232,7 @@ function UI.CreateWindow(opts)
             name:CaptureFocus()
         end)
         addButton.TextSize=20; addButton.TextXAlignment=Enum.TextXAlignment.Center
-        make("UIStroke",addButton,{Color=border.Color,Thickness=1,Transparency=.18})
+        outlineControl(addButton)
         newSaveButton=createCaption(leftPane,t("Save","Сохранить"),px(54,32),px(140,12),accent,function()
             if saveNew then saveNew() end
         end)
@@ -2274,7 +2278,7 @@ function UI.CreateWindow(opts)
             if selected and renameMenu then renameMenu.Visible=not renameMenu.Visible end
         end)
         renameButton.TextSize=20; renameButton.TextXAlignment=Enum.TextXAlignment.Center
-        make("UIStroke",renameButton,{Color=border.Color,Thickness=1,Transparency=.18})
+        outlineControl(renameButton)
         local preview=createBlock("Frame",detail,rect(1,-28,0,130),px(14,80),palette[2],7)
         make("UIStroke",preview,{Color=border.Color,Thickness=1,Transparency=.62})
         local previewTitle=createCaption(preview,t("Preview","Предпросмотр"),rect(1,-24,0,24),px(12,8))
@@ -2314,11 +2318,11 @@ function UI.CreateWindow(opts)
             if selected and execute(load,selected) then closeFloat() end
         end)
         loadButton.TextColor3=foreground(accent)
-        make("UIStroke",loadButton,{Color=accent,Thickness=1,Transparency=.2})
+        outlineControl(loadButton)
         local duplicateButton=createCaption(detail,t("Duplicate","Дублировать"),px(actionWidth,36),px(14+actionWidth+actionGap,actionY),field,function()
             if selected then editing=true; mode="duplicate"; populate(); editInput:CaptureFocus() end
         end)
-        make("UIStroke",duplicateButton,{Color=border.Color,Thickness=1,Transparency=.18})
+        outlineControl(duplicateButton)
         local deleteButton=createCaption(detail,t("Delete","Удалить"),px(actionWidth,36),px(14+(actionWidth+actionGap)*2,actionY),field,function()
             if not selected then return end
             local removing=selected
@@ -2327,7 +2331,7 @@ function UI.CreateWindow(opts)
             end,t("Delete","Удалить"))
         end)
         deleteButton.BackgroundColor3=field:Lerp(rgb(155,57,65),.23)
-        make("UIStroke",deleteButton,{Color=border.Color,Thickness=1,Transparency=.18})
+        outlineControl(deleteButton)
         local function date(value)
             if type(value)~="number" then return t("Unknown","Неизвестно") end
             return os.date(ru and "%d.%m.%Y %H:%M" or "%Y-%m-%d %H:%M",value)
@@ -2427,7 +2431,7 @@ function UI.CreateWindow(opts)
                 end,t("Restore","Восстановить"))
         end)
         restore.TextSize=12
-        make("UIStroke",restore,{Color=border.Color,Thickness=1,Transparency=.18})
+        outlineControl(restore)
         search:GetPropertyChangedSignal("Text"):Connect(populate)
         populate()
         for _,entry in ipairs(toolbarButtons) do

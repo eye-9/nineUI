@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.69
+
+- Increased config-control outline visibility while keeping the borders subtle against the panel.
+
 ## 0.6.68
 
 - Aligned config rows with the list width and centered the empty-state message.
