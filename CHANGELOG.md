@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.68
+
+- Aligned config rows with the list width and centered the empty-state message.
+- Applied neon styling to selected config names.
+- Added outlines to the menu, load, duplicate, delete and restore controls.
+
 ## 0.6.67
 
 - Removed the search glyph that overlapped the placeholder and aligned search text inside the outlined field.
