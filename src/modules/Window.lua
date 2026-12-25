@@ -389,9 +389,18 @@ function UI.CreateWindow(opts)
     local subTabButtons={}
     local function syncSubTabCanvas()
         subTabScroll.CanvasSize=px(math.ceil(subTabStack.AbsoluteContentSize.X/scale+8),0)
-        local overflow=subTabStack.AbsoluteContentSize.X>subTabBar.AbsoluteSize.X-20
-        subTabScroll.Position=px(overflow and 32 or 10,0)
-        subTabScroll.Size=rect(1,overflow and -64 or -20,1,0)
+        local barWidth=subTabBar.AbsoluteSize.X/scale
+        local groupWidth=subTabStack.AbsoluteContentSize.X/scale
+        local overflow=groupWidth>barWidth-28
+        if overflow then
+            subTabScroll.AnchorPoint=Vector2.new(0,0)
+            subTabScroll.Position=px(32,0)
+            subTabScroll.Size=rect(1,-64,1,0)
+        else
+            subTabScroll.AnchorPoint=Vector2.new(.5,0)
+            subTabScroll.Position=UDim2.new(.5,0,0,0)
+            subTabScroll.Size=px(math.max(0,math.min(barWidth-20,groupWidth+12)),32)
+        end
         subTabLeft.Visible=overflow
         subTabRight.Visible=overflow
         if not overflow then subTabScroll.CanvasPosition=Vector2.zero end

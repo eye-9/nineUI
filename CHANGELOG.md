@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.9
+
+- Centered the secondary tab group inside its full-width strip while keeping the strip within the page area and outside the preview pane.
+
 ## 0.7.8
 
 - Aligned secondary tabs in a full-width subtle tray, gave sibling tabs equal widths, and tightened the gap before page content.
