@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.7
+
+- Expanded the sidebar row viewport so collapsed initials remain centered and visible, slightly widened labels, and detached footer alignment from collapse width.
+- Removed the collapse button background and increased its arrow size.
+
 ## 0.8.6
 
 - Removed the misaligned subtab selection fill, narrowed the sidebar and collapsed width, and added smooth hover and collapse transitions.
