@@ -2,7 +2,7 @@
 
 A reusable Luau interface library for Roblox scripts.
 
-Current version: **0.7.9**. Code-defined secondary tabs sit in a full-width subtle tray, with their equal-width button group centered inside the available page area. The tray ends before any page preview pane. Pages can add code-defined secondary tabs with `page:SubTabs(...)`; optional `SetSubTabFilter` callbacks show only sections assigned to the active subtab. The strip scrolls horizontally with arrows when its items overflow and adds no runtime tab creation control. Avatar preview stages have rounded corners, a subtle outline and a static neutral gray gradient. Dragged config previews use ScreenGui-relative mouse coordinates, so the grabbed point stays under the cursor. Ordinary clicks still select rows. Drag previews animate and show a live insertion marker. Pass `Reorder = function(names) ... end` in the config manager options to persist order in an external store. Avatar preview viewports use independent cameras for reliable rendering. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
+Current version: **0.8.0**. Code-defined secondary tabs use a square, full-height sidebar on the left. A center-edge arrow collapses it to icons; icons can be declared with each subtab, and the sidebar stops before any page preview pane. Pages add these tabs with `page:SubTabs(...)`; optional `SetSubTabFilter` callbacks show only sections assigned to the active subtab. There is no runtime tab creation control. Avatar preview stages have rounded corners, a subtle outline and a static neutral gray gradient. Dragged config previews use ScreenGui-relative mouse coordinates, so the grabbed point stays under the cursor. Ordinary clicks still select rows. Drag previews animate and show a live insertion marker. Pass `Reorder = function(names) ... end` in the config manager options to persist order in an external store. Avatar preview viewports use independent cameras for reliable rendering. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
 
 ## Section layout
 
@@ -17,7 +17,11 @@ Secondary tabs are declared in code. Assign section identifiers before creating 
 local page = window:Tab("Customization")
 local localPlayer = page:Section("Avatar visibility")
 local world = page:Section("Lighting / Skybox")
-local tabs = page:SubTabs({"Local Player", "World"})
+local tabs = page:SubTabs({
+    {Id="Local Player", Label="Local Player", Icon="user"},
+    {Id="World", Label="World", Icon="globe"},
+})
+tabs:SetCollapsed(false)
 page:SetSubTabFilter(function(section)
     return section == localPlayer or section == world
 end)

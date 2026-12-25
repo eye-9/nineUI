@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- Moved secondary tabs into a square, full-height left sidebar with a centered collapse handle and icon-only compact mode.
+- Added per-subtab icon names to the page API and kept the sidebar within the main page area before any preview pane.
+
 ## 0.7.9
 
 - Centered the secondary tab group inside its full-width strip while keeping the strip within the page area and outside the preview pane.
