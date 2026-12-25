@@ -415,7 +415,7 @@ function UI.CreateWindow(opts)
             entry.Button.TextColor3=surfaceTextColor(2)
             entry.Button.Text=""
             entry.Letter.Text=not subTabSidebarCollapsed and entry.Label or entry.Initial
-            entry.Letter.TextSize=subTabSidebarCollapsed and 12 or 13
+            entry.Letter.TextSize=subTabSidebarCollapsed and 15 or 13
             entry.Letter.Visible=true
             entry.Letter.TextColor3=selected and accent or surfaceTextColor(2)
             entry.Letter.Font=selected and Enum.Font.GothamBold or Enum.Font.GothamSemibold
@@ -478,17 +478,17 @@ function UI.CreateWindow(opts)
                     if not motion then return end
                     if entry.HoverTween then entry.HoverTween:Cancel() end
                     entry.HoverTween=Tween:Create(entry.Letter,TweenInfo.new(.32,Enum.EasingStyle.Sine,Enum.EasingDirection.Out),
-                        {TextSize=(subTabSidebarCollapsed and 13 or 14)})
+                        {TextSize=(subTabSidebarCollapsed and 16 or 14)})
                     entry.HoverTween:Play()
                 end)
                 entry.Button.MouseLeave:Connect(function()
                     if not motion then
-                        entry.Letter.TextSize=subTabSidebarCollapsed and 12 or 13
+                        entry.Letter.TextSize=subTabSidebarCollapsed and 15 or 13
                         return
                     end
                     if entry.HoverTween then entry.HoverTween:Cancel() end
                     entry.HoverTween=Tween:Create(entry.Letter,TweenInfo.new(.32,Enum.EasingStyle.Sine,Enum.EasingDirection.Out),
-                        {TextSize=(subTabSidebarCollapsed and 12 or 13)})
+                        {TextSize=(subTabSidebarCollapsed and 15 or 13)})
                     entry.HoverTween:Play()
                 end)
                 local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
@@ -1059,7 +1059,7 @@ function UI.CreateWindow(opts)
         headerFill.Size=rect(1,0,0,headerHeight==94 and 50 or 22)
         footer.Visible=not collapsed and not opts.HideFooter
         patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
-        local toolbarTabShift=subTabsVisible and (132/2-76) or 0
+        local toolbarTabShift=132/2-76
         toolbar.Position=rect(0,left+toolbarTabShift,1,-42)
         toolbar.Size=rect(1,-left-toolbarTabShift,0,52)
         empty.Position=px(left+subTabWidth+8,tabPosition=="Left" and 4 or 50)

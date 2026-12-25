@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.9
+
+- Preserved collapsed initial size, kept the footer controls fixed across tabs and favorites, and retained smooth text/title hover transitions.
+
 ## 0.8.8
 
 - Reduced the collapsed sidebar width, emphasized the selected subtab, lengthened hover transitions, and enlarged the backgroundless directional arrow.
