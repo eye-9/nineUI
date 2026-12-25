@@ -234,13 +234,36 @@ function UI.CreateWindow(opts)
     local footerFill=createBlock("Frame",footer,rect(1,0,0,26),px(0,0))
     local footerRule=createBlock("Frame",footer,rect(1,-2,0,1),px(1,0))
     local dividers={}
-    updateChrome=function()
+    local chromeGradientSurfaces={}
+    local white=Color3.new(1,1,1)
+    local function chromeShade()
         local a,b=palette[2],palette[3]
-        local shade=Color3.new(a.R*.3+b.R*.7,a.G*.3+b.G*.7,a.B*.3+b.B*.7)
+        return Color3.new(a.R*.3+b.R*.7,a.G*.3+b.G*.7,a.B*.3+b.B*.7)
+    end
+    local function addChromeGradient(obj,baseColor)
+        local gradient=make("UIGradient",obj,{Rotation=90})
+        local entry={Object=obj,Gradient=gradient,BaseColor=baseColor}
+        table.insert(chromeGradientSurfaces,entry)
+        return entry
+    end
+    local function updateChromeGradient(entry)
+        local color=entry.BaseColor()
+        entry.Object.BackgroundColor3=white
+        entry.Object.BackgroundTransparency=win.BackgroundTransparency
+        entry.Gradient.Color=ColorSequence.new(color:Lerp(white,.025),color:Lerp(Color3.new(0,0,0),.035))
+    end
+    local chromeBase=function() return chromeShade() end
+    addChromeGradient(header,chromeBase)
+    addChromeGradient(headerFill,chromeBase)
+    addChromeGradient(footer,chromeBase)
+    addChromeGradient(footerFill,chromeBase)
+    updateChrome=function()
+        local shade=chromeShade()
         for _,obj in ipairs({header,headerFill,footer,footerFill}) do
-            obj.BackgroundColor3=shade
+            obj.BackgroundColor3=white
             obj.BackgroundTransparency=win.BackgroundTransparency
         end
+        for _,entry in ipairs(chromeGradientSurfaces) do updateChromeGradient(entry) end
         for _,obj in ipairs({headerRule,footerRule}) do
             obj.BackgroundColor3=border.Color
             obj.BackgroundTransparency=.72
@@ -364,6 +387,8 @@ function UI.CreateWindow(opts)
     subTabSidebar.ZIndex=5
     local sidebarStroke=subTabSidebar:FindFirstChildOfClass("UIStroke")
     if sidebarStroke then sidebarStroke.Transparency=1 end
+    addChromeGradient(subTabSidebar,function() return palette[1] end)
+    updateChromeGradient(chromeGradientSurfaces[#chromeGradientSurfaces])
     local subTabDivider=block("Frame",subTabSidebar,rect(0,1,1,0),rect(1,-1,0,0),border.Color)
     subTabDivider.ZIndex=6
     local subTabNav=scroll(subTabSidebar,rect(1,0,1,0),px(0,0),true)
@@ -408,7 +433,7 @@ function UI.CreateWindow(opts)
     subTabStack:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncSubTabCanvas)
     subTabNav:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSubTabCanvas)
     updateSubTabButtons=function()
-        subTabSidebar.BackgroundColor3=palette[1]
+        subTabSidebar.BackgroundColor3=white
         subTabDivider.BackgroundColor3=border.Color
         arrow.Rotation=subTabSidebarCollapsed and 180 or 0
         subTabCollapse.TextColor3=ink
@@ -515,6 +540,8 @@ function UI.CreateWindow(opts)
     local leftToolbarCount,plainRightCount=0,0
     toolbar.Name="BottomToolbar"
     toolbar.ZIndex=15
+    addChromeGradient(toolbar,chromeBase)
+    updateChromeGradient(chromeGradientSurfaces[#chromeGradientSurfaces])
     search=block("TextBox",toolbar,px(0,31),px(90,10.5),panel,8)
     search.PlaceholderText="Search all tabs"
     search.ClearTextOnFocus=false

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.13
+
+- Added subtle static gradients to the primary tab header, subtab sidebar and bottom toolbar. Their colors follow the active theme palette.
+
 ## 0.8.12
 
 - Darkened unselected subtab text slightly more and reduced the collapse arrow to 18 × 22 pixels.
