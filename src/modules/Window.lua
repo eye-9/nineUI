@@ -958,10 +958,10 @@ function UI.CreateWindow(opts)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
         local rightInset=previewWidth>0 and previewWidth+16 or 0
         local subTabsVisible=showSubTabSidebar()
-        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 52 or 176) or 0
+        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 44 or 144) or 0
         subTabSidebar.Visible=subTabsVisible and not collapsed
-        subTabSidebar.Position=px(0,44)
-        subTabSidebar.Size=rect(0,subTabWidth,1,opts.HideFooter and -48 or -86)
+        subTabSidebar.Position=px(-12,50)
+        subTabSidebar.Size=rect(0,subTabWidth,1,opts.HideFooter and -54 or -92)
         subTabNav.Position=px(0,15)
         subTabNav.Size=rect(1,-18,1,-15)
         subTabCollapse.Position=UDim2.new(1,-9,.5,0)

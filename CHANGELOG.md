@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3
+
+- Aligned the sidebar below the primary navigation, removed the left gutter, and narrowed it to preserve two content columns.
+
 ## 0.8.2
 
 - Removed the selected subtab accent bar that could obscure the first character of its label.
