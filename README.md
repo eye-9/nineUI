@@ -2,12 +2,29 @@
 
 A reusable Luau interface library for Roblox scripts.
 
-Current version: **0.7.6**. Avatar preview stages have rounded corners, a subtle outline and a static neutral gray gradient. Dragged config previews use ScreenGui-relative mouse coordinates, so the grabbed point stays under the cursor. Ordinary clicks still select rows. Drag previews animate and show a live insertion marker. Pass `Reorder = function(names) ... end` in the config manager options to persist order in an external store. Avatar preview viewports use independent cameras for reliable rendering. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
+Current version: **0.7.7**. Pages can add code-defined secondary tabs with `page:SubTabs(...)`; optional `SetSubTabFilter` callbacks show only sections assigned to the active subtab. The strip scrolls horizontally with arrows when its items overflow and adds no runtime tab creation control. Avatar preview stages have rounded corners, a subtle outline and a static neutral gray gradient. Dragged config previews use ScreenGui-relative mouse coordinates, so the grabbed point stays under the cursor. Ordinary clicks still select rows. Drag previews animate and show a live insertion marker. Pass `Reorder = function(names) ... end` in the config manager options to persist order in an external store. Avatar preview viewports use independent cameras for reliable rendering. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. Bottom toolbar actions are centered vertically in the footer strip. Notification icons animate by type and become static exclamation marks when animations are disabled. The config manager uses a searchable, recessed config list and a right preview panel, with neon selected names, aligned list states and subtle outlined actions.
 
 ## Section layout
 
 Use ordinary sections for independently movable cards. Their heights follow their contents.
 For custom controls, use `control:SetHeight(pixels)` to update the row height.
+
+## Secondary tabs
+
+Secondary tabs are declared in code. Assign section identifiers before creating the strip, then use a filter to control which cards are visible:
+
+```lua
+local page = window:Tab("Customization")
+local localPlayer = page:Section("Avatar visibility")
+local world = page:Section("Lighting / Skybox")
+local tabs = page:SubTabs({"Local Player", "World"})
+page:SetSubTabFilter(function(section)
+    return section == localPlayer or section == world
+end)
+tabs:OnChanged(function(id, previous)
+    print("Secondary tab:", previous, "->", id)
+end)
+```
 
 ## Performance and developer tools
 

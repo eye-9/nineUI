@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.7
+
+- Added reusable code-defined secondary tabs with horizontal overflow arrows and optional per-section filtering.
+
 ## 0.7.6
 
 - Rounded avatar preview stages with a subtle outline and changed their default backdrop to a static neutral gray gradient.

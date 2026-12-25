@@ -357,12 +357,82 @@ function UI.CreateWindow(opts)
         end
     end)
     tabs.Visible=not hideTabs
+    local subTabBar=block("Frame",body,rect(1,0,0,34),px(0,47))
+    subTabBar.Name="NineUISubTabs"
+    subTabBar.BackgroundTransparency=1
+    subTabBar.Visible=false
+    subTabBar.ZIndex=10
+    local subTabScroll
+    local subTabLeft=caption(subTabBar,"‹",px(24,28),px(0,3),panel,function()
+        local target=math.max(0,subTabScroll.CanvasPosition.X-110)
+        subTabScroll.CanvasPosition=Vector2.new(target,0)
+    end)
+    subTabLeft.ZIndex=11
+    local subTabRight=caption(subTabBar,"›",px(24,28),rect(1,-24,0,3),panel,function()
+        local limit=math.max(0,subTabScroll.AbsoluteCanvasSize.X-subTabScroll.AbsoluteWindowSize.X)
+        subTabScroll.CanvasPosition=Vector2.new(math.min(limit,subTabScroll.CanvasPosition.X+110),0)
+    end)
+    subTabRight.AnchorPoint=Vector2.new(1,0)
+    subTabRight.ZIndex=11
+    subTabScroll=scroll(subTabBar,rect(1,-60,1,0),px(30,0),true)
+    subTabScroll.Name="NineUISubTabList"
+    subTabScroll.BackgroundTransparency=1
+    subTabScroll.BorderSizePixel=0
+    subTabScroll.ScrollBarThickness=0
+    subTabScroll.ScrollingDirection=Enum.ScrollingDirection.X
+    subTabScroll.HorizontalScrollBarInset=Enum.ScrollBarInset.None
+    subTabScroll.VerticalScrollBarInset=Enum.ScrollBarInset.None
+    subTabScroll.AutomaticCanvasSize=Enum.AutomaticSize.None
+    local subTabStack=stack(subTabScroll,true,6)
+    local subTabButtons={}
+    local function syncSubTabCanvas()
+        subTabScroll.CanvasSize=px(math.ceil(subTabStack.AbsoluteContentSize.X/scale+8),0)
+        local overflow=subTabStack.AbsoluteContentSize.X>subTabBar.AbsoluteSize.X-8
+        subTabScroll.Position=px(overflow and 30 or 0,0)
+        subTabScroll.Size=rect(1,overflow and -60 or 0,1,0)
+        subTabLeft.Visible=overflow
+        subTabRight.Visible=overflow
+        if not overflow then subTabScroll.CanvasPosition=Vector2.zero end
+    end
+    subTabStack:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(syncSubTabCanvas)
+    subTabScroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncSubTabCanvas)
+    local function updateSubTabButtons()
+        for _,entry in ipairs(subTabButtons) do
+            local selected=entry.Id==entry.Page.SubTabSelected
+            entry.Button.BackgroundColor3=selected and accent or palette[2]
+            entry.Button.TextColor3=selected and foreground(accent) or surfaceTextColor(2)
+        end
+    end
+    local function renderSubTabButtons(page)
+        for _,entry in ipairs(subTabButtons) do entry.Button:Destroy() end
+        table.clear(subTabButtons)
+        if page and page.SubTabItems then
+            for index,item in ipairs(page.SubTabItems) do
+                local itemId,itemLabel=item.Id,item.Label
+                local entry={Page=page,Id=itemId}
+                entry.Button=caption(subTabScroll,itemLabel,px(math.max(64,#itemLabel*8+24),28),nil,palette[2],function()
+                    if page.SubTabController then page.SubTabController:Select(itemId) end
+                end)
+                entry.Button.LayoutOrder=index
+                entry.Button.ZIndex=11
+                table.insert(subTabButtons,entry)
+            end
+        end
+        subTabScroll.CanvasPosition=Vector2.zero
+        syncSubTabCanvas()
+        updateSubTabButtons()
+    end
+    local search
+    local function showSubTabBar()
+        return active and active.SubTabItems and not hideTabs and tabPosition=="Top"
+            and not state.homeVisible
+    end
     local toolbar=block("Frame",body,rect(1,0,0,52),rect(0,0,1,-42))
     local toolbarButtons={}
     local leftToolbarCount,plainRightCount=0,0
     toolbar.Name="BottomToolbar"
     toolbar.ZIndex=15
-    local search=block("TextBox",toolbar,px(0,31),px(90,10.5),panel,8)
+    search=block("TextBox",toolbar,px(0,31),px(90,10.5),panel,8)
     search.PlaceholderText="Search all tabs"
     search.ClearTextOnFocus=false
     search.Text=""
@@ -758,6 +828,8 @@ function UI.CreateWindow(opts)
         local q=fold(search.Text)
         local swapped=state.swap(q)
         local global=stars or q~="" or state.filter~=nil
+        subTabBar.Visible=showSubTabBar() and not collapsed
+        updateSubTabButtons()
             favorite.BackgroundColor3=stars and Color3.new(1,1,1) or palette[2]
         UI.SetIconColor(favoriteIcon,stars and rgb(20,22,25) or surfaceTextColor(2))
         if state.searchButton then
@@ -786,7 +858,7 @@ function UI.CreateWindow(opts)
                 local show=(not s.ParentRow or not s.ParentRow.Condition or s.ParentRow.Condition())
                     and (not state.focus or state.focus==s) and (not state.filter or state.filter(c))
                     and (s.Floating or not state.localOnly or s.Page==active) and (not c.Condition or c.Condition())
-                    and (s.Floating or global or active==s.Page) and (not stars or s.Favorite)
+                    and (s.Floating or global or active==s.Page and (not active.SubTabFilter or active.SubTabFilter(s))) and (not stars or s.Favorite)
                     and matchesSearch(c,q,swapped)
                 c.Row.Visible=show and (global or not s.Closed)
                 if c.Icon then
@@ -858,8 +930,10 @@ function UI.CreateWindow(opts)
         previewWidth=(active and active.Preview and not state.homeVisible and a>=680)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
         local rightInset=previewWidth>0 and previewWidth+16 or 0
+        local subTabsVisible=showSubTabBar()
+        subTabBar.Visible=subTabsVisible and not collapsed
         tabPreviewHost.Visible=previewWidth>0 and not collapsed
-        local previewTop=44+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or 59)+14
+        local previewTop=44+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or (subTabsVisible and 96 or 59))+14
         tabPreviewHost.Position=rect(1,-12-previewWidth,0,previewTop)
         local availableHeight=math.max(1,b-previewTop-54)
         tabPreviewHost.Size=px(previewWidth,active and active.PreviewFullHeight and availableHeight or math.min(340,availableHeight))
@@ -891,10 +965,11 @@ function UI.CreateWindow(opts)
         else
             tabs.Position=px(0,0)
             tabs.Size=rect(1,0,0,44)
-            content.Position=px(0,59)
-            content.Size=rect(1,previewWidth>0 and -8 or 0,1,opts.HideFooter and -63 or -105)
-            scrollRail.Position=rect(1,-8,0,59)
-            scrollRail.Size=rect(0,8,1,opts.HideFooter and -63 or -105)
+            local contentTop=subTabsVisible and 96 or 59
+            content.Position=px(0,contentTop)
+            content.Size=rect(1,previewWidth>0 and -8 or 0,1,(opts.HideFooter and -63 or -105)-(contentTop-59))
+            scrollRail.Position=rect(1,-8,0,contentTop)
+            scrollRail.Size=rect(0,8,1,(opts.HideFooter and -63 or -105)-(contentTop-59))
         end
         local headerHeight=(collapsed or hideTabs or tabPosition=="Left") and 44 or 94
         header.Size=rect(1,0,0,headerHeight)
@@ -904,7 +979,7 @@ function UI.CreateWindow(opts)
         patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
         toolbar.Position=rect(0,left,1,-42)
         toolbar.Size=rect(1,-left,0,52)
-        empty.Position=px(left+8,tabPosition=="Left" and 4 or 50)
+        empty.Position=px(left+8,tabPosition=="Left" and 4 or (subTabsVisible and 87 or 50))
         if not searchTween then search.Size=px(searchOpen and math.min(sw,math.max(0,a-left-inset-100-#toolbarButtons*42)) or 0,31) end
         search.Position=px(90+leftToolbarCount*42,10.5)
         if collapsed then b=44 end
@@ -3702,6 +3777,66 @@ function UI.CreateWindow(opts)
             assert(type(options.Icon)=="string" and table.find(UI.Icons,string.lower(options.Icon)),"Unknown tab icon")
         end
         local page={Name=name}
+        function page:SubTabs(items,subOptions)
+            assert(type(items)=="table" and #items>0,"Expected a non-empty subtab list")
+            subOptions=subOptions or {}
+            local normalized={}
+            for index,item in ipairs(items) do
+                local id,label
+                if type(item)=="string" then id,label,item=item,item,nil
+                elseif type(item)=="table" then id=item.Id or item[1]; label=item.Label or item.Title or item[2] or id
+                else error("Subtab entries must be strings or tables") end
+                assert(type(id)=="string" and id~="","Subtab Id must be a non-empty string")
+                assert(type(label)=="string" and label~="","Subtab label must be a non-empty string")
+                normalized[index]={Id=id,Label=label}
+            end
+            local exists=false
+            for _,entry in ipairs(normalized) do if entry.Id==self.SubTabSelected then exists=true end end
+            if not exists then
+                self.SubTabSelected=normalized[1].Id
+                for _,entry in ipairs(normalized) do
+                    if entry.Id==subOptions.Selected then self.SubTabSelected=entry.Id; break end
+                end
+            end
+            self.SubTabItems=normalized
+            local controller={Page=self}
+            function controller:GetSelected() return self.Page.SubTabSelected end
+            function controller:Select(id,silent)
+                local valid=false
+                for _,entry in ipairs(self.Page.SubTabItems or {}) do if entry.Id==id then valid=true; break end end
+                if not valid then return false end
+                local previous=self.Page.SubTabSelected
+                if previous==id then return true end
+                self.Page.SubTabSelected=id
+                updateSubTabButtons()
+                if active==self.Page then
+                    if layout then layout() end
+                    refresh()
+                end
+                if not silent and self.Page.OnSubTabChanged then self.Page.OnSubTabChanged(id,previous) end
+                return true
+            end
+            function controller:OnChanged(callback)
+                assert(type(callback)=="function","Expected a subtab callback")
+                self.Page.OnSubTabChanged=callback
+                return self
+            end
+            function controller:SetFilter(callback)
+                assert(callback==nil or type(callback)=="function","Expected a subtab filter")
+                self.Page.SubTabFilter=callback
+                if active==self.Page then refresh() end
+                return self
+            end
+            self.SubTabController=controller
+            if active==self then renderSubTabButtons(self) end
+            if active==self and layout then layout(); refresh() end
+            return controller
+        end
+        function page:SetSubTabFilter(callback)
+            assert(callback==nil or type(callback)=="function","Expected a subtab filter")
+            self.SubTabFilter=callback
+            if active==self then refresh() end
+        end
         function page:Build()
             if self.BuildError then error(self.BuildError) end
             if builder then
@@ -3721,6 +3856,7 @@ function UI.CreateWindow(opts)
             local changedPage=page~=active
             if changedPage and state.tabFade then state.tabFade:Destroy(); state.tabFade=nil end
             active=page
+            renderSubTabButtons(page)
             page:Build()
             if layout then layout() end
             stars=false
