@@ -250,7 +250,7 @@ function UI.CreateWindow(opts)
         local color=entry.BaseColor()
         entry.Object.BackgroundColor3=white
         entry.Object.BackgroundTransparency=win.BackgroundTransparency
-        entry.Gradient.Color=ColorSequence.new(color:Lerp(white,.025),color:Lerp(Color3.new(0,0,0),.035))
+        entry.Gradient.Color=ColorSequence.new(color:Lerp(white,.045),color:Lerp(Color3.new(0,0,0),.06))
     end
     local chromeBase=function() return chromeShade() end
     addChromeGradient(header,chromeBase)
@@ -4044,6 +4044,7 @@ function UI.CreateWindow(opts)
                 Shape=options.Shape,Responsive=options.Responsive==true}
             table.insert(sections,s)
             local f=block("Frame",content,px(0,minHeight),nil,panel,radius)
+            addChromeGradient(f,function() return palette[2] end)
             s.Frame=f
             f:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestSectionLayout)
             f:GetPropertyChangedSignal("Size"):Connect(function()

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.14
+
+- Made the static gradients on the header, subtab sidebar and bottom toolbar slightly more visible, and added matching gradients to section cards.
+
 ## 0.8.13
 
 - Added subtle static gradients to the primary tab header, subtab sidebar and bottom toolbar. Their colors follow the active theme palette.
