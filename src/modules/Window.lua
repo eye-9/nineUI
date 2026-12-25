@@ -366,7 +366,7 @@ function UI.CreateWindow(opts)
     if sidebarStroke then sidebarStroke.Transparency=1 end
     local subTabDivider=block("Frame",subTabSidebar,rect(0,1,1,0),rect(1,-1,0,0),border.Color)
     subTabDivider.ZIndex=6
-    local subTabNav=scroll(subTabSidebar,rect(1,-18,1,0),px(0,0),true)
+    local subTabNav=scroll(subTabSidebar,rect(1,-26,1,0),px(0,0),true)
     subTabNav.Name="NineUISubTabList"
     subTabNav.BackgroundTransparency=1
     subTabNav.BorderSizePixel=0
@@ -375,23 +375,23 @@ function UI.CreateWindow(opts)
     subTabNav.HorizontalScrollBarInset=Enum.ScrollBarInset.None
     subTabNav.VerticalScrollBarInset=Enum.ScrollBarInset.None
     subTabNav.AutomaticCanvasSize=Enum.AutomaticSize.None
-    make("UIPadding",subTabNav,{PaddingLeft=UDim.new(0,6),PaddingRight=UDim.new(0,6),
+    local subTabPadding=make("UIPadding",subTabNav,{PaddingLeft=UDim.new(0,6),PaddingRight=UDim.new(0,6),
         PaddingTop=UDim.new(0,12),PaddingBottom=UDim.new(0,12)})
-    local subTabStack=stack(subTabNav,false,4)
+    local subTabStack=stack(subTabNav,false,6)
     local subTabButtons={}
     local subTabSidebarCollapsed=false
     local layout,updateSubTabButtons
-    local subTabCollapse=caption(subTabSidebar,"‹",px(18,30),UDim2.new(1,-9,.5,0),palette[1],function()
+    local subTabCollapse=caption(subTabSidebar,"‹",px(26,38),UDim2.new(1,-13,.5,0),palette[2],function()
         subTabSidebarCollapsed=not subTabSidebarCollapsed
         if layout then layout() end
         updateSubTabButtons()
     end)
     subTabCollapse.AnchorPoint=Vector2.new(.5,.5)
     subTabCollapse.ZIndex=12
-    subTabCollapse.TextSize=20
-    subTabCollapse.BackgroundTransparency=1
-    subTabCollapse.TextColor3=muted
-    subTabCollapse.Font=Enum.Font.GothamSemibold
+    subTabCollapse.TextSize=23
+    subTabCollapse.BackgroundTransparency=0
+    subTabCollapse.TextColor3=ink
+    subTabCollapse.Font=Enum.Font.GothamBold
     local collapseStroke=subTabCollapse:FindFirstChildOfClass("UIStroke")
     if collapseStroke then collapseStroke.Transparency=1 end
     local collapseCorner=subTabCollapse:FindFirstChildOfClass("UICorner")
@@ -406,14 +406,18 @@ function UI.CreateWindow(opts)
         subTabSidebar.BackgroundColor3=palette[1]
         subTabDivider.BackgroundColor3=border.Color
         subTabCollapse.Text=subTabSidebarCollapsed and "›" or "‹"
-        subTabCollapse.TextColor3=muted
+        subTabCollapse.TextColor3=ink
+        subTabPadding.PaddingLeft=UDim.new(0,subTabSidebarCollapsed and 0 or 6)
+        subTabPadding.PaddingRight=UDim.new(0,subTabSidebarCollapsed and 0 or 6)
         for _,entry in ipairs(subTabButtons) do
             local selected=entry.Id==entry.Page.SubTabSelected
             entry.Button.BackgroundColor3=selected and palette[2] or palette[1]
             entry.Button.BackgroundTransparency=selected and 0 or 1
             entry.Button.TextColor3=surfaceTextColor(2)
-            entry.Button.Text=not subTabSidebarCollapsed and entry.Label or entry.Initial
-            entry.Button.TextXAlignment=subTabSidebarCollapsed and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+            entry.Button.Text=not subTabSidebarCollapsed and entry.Label or ""
+            entry.Button.TextXAlignment=Enum.TextXAlignment.Left
+            entry.Letter.Visible=subTabSidebarCollapsed
+            entry.Letter.TextColor3=surfaceTextColor(2)
             local padding=entry.Button:FindFirstChildOfClass("UIPadding")
             if padding then padding.PaddingLeft=UDim.new(0,subTabSidebarCollapsed and 0 or 14) end
             local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
@@ -441,6 +445,10 @@ function UI.CreateWindow(opts)
                 local corner=entry.Button:FindFirstChildOfClass("UICorner")
                 if corner then corner.CornerRadius=UDim.new(0,0) end
                 make("UIPadding",entry.Button,{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,10)})
+                entry.Letter=make("TextLabel",entry.Button,{Size=UDim2.fromScale(1,1),Position=UDim2.fromScale(0,0),
+                    BackgroundTransparency=1,Text=initial,TextColor3=surfaceTextColor(2),TextSize=15,
+                    Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Center,
+                    TextYAlignment=Enum.TextYAlignment.Center,Visible=false,Active=false,Selectable=false,ZIndex=9})
                 local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
                 if stroke then stroke.Transparency=1 end
                 table.insert(subTabButtons,entry)
@@ -958,13 +966,13 @@ function UI.CreateWindow(opts)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
         local rightInset=previewWidth>0 and previewWidth+16 or 0
         local subTabsVisible=showSubTabSidebar()
-        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 44 or 144) or 0
+        local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 52 or 144) or 0
         subTabSidebar.Visible=subTabsVisible and not collapsed
         subTabSidebar.Position=px(-12,50)
         subTabSidebar.Size=rect(0,subTabWidth,1,opts.HideFooter and -54 or -92)
         subTabNav.Position=px(0,15)
-        subTabNav.Size=rect(1,-18,1,-15)
-        subTabCollapse.Position=UDim2.new(1,-9,.5,0)
+        subTabNav.Size=rect(1,-26,1,-15)
+        subTabCollapse.Position=UDim2.new(1,-13,.5,0)
         tabPreviewHost.Visible=previewWidth>0 and not collapsed
         local previewTop=44+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or 59)+14
         tabPreviewHost.Position=rect(1,-12-previewWidth,0,previewTop)

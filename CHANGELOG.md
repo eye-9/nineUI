@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4
+
+- Increased the contrast and hit area of the sidebar collapse button and centered collapsed first-letter labels independently.
+
 ## 0.8.3
 
 - Aligned the sidebar below the primary navigation, removed the left gutter, and narrowed it to preserve two content columns.
