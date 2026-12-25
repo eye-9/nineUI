@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.65
+
+- Matched the config manager to the split-list and preview design.
+- Moved new-config saving into a compact entry mode and kept restore defaults in a quiet footer.
+- Kept rename available from the selected config's extra-actions menu.
+
 ## 0.6.64
 
 - Redesigned the config manager with search, a saved-config list, selected-config details and clear actions.

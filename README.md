@@ -2,7 +2,7 @@
 
 A reusable Luau interface library for Roblox scripts.
 
-Current version: **0.6.64**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. The config manager has a searchable list, selected-config details and separate actions while retaining its neon title.
+Current version: **0.6.65**. Toggle labels wrap to the available width and grow their rows when needed. Section resize grips stay attached to the card's lower-right corner during drag and layout changes. The config manager uses a searchable left list and a right preview panel, with separate load, duplicate and delete actions.
 
 ## Section layout
 
