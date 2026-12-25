@@ -362,6 +362,8 @@ function UI.CreateWindow(opts)
     subTabSidebar.Visible=false
     subTabSidebar.ClipsDescendants=true
     subTabSidebar.ZIndex=5
+    local sidebarStroke=subTabSidebar:FindFirstChildOfClass("UIStroke")
+    if sidebarStroke then sidebarStroke.Transparency=1 end
     local subTabDivider=block("Frame",subTabSidebar,rect(0,1,1,0),rect(1,-1,0,0),border.Color)
     subTabDivider.ZIndex=6
     local subTabNav=scroll(subTabSidebar,rect(1,-18,1,0),px(0,0),true)
@@ -389,6 +391,9 @@ function UI.CreateWindow(opts)
     subTabCollapse.TextSize=20
     subTabCollapse.BackgroundTransparency=1
     subTabCollapse.TextColor3=muted
+    subTabCollapse.Font=Enum.Font.GothamSemibold
+    local collapseStroke=subTabCollapse:FindFirstChildOfClass("UIStroke")
+    if collapseStroke then collapseStroke.Transparency=1 end
     local collapseCorner=subTabCollapse:FindFirstChildOfClass("UICorner")
     if collapseCorner then collapseCorner.CornerRadius=UDim.new(0,0) end
     local function syncSubTabCanvas()
@@ -407,14 +412,12 @@ function UI.CreateWindow(opts)
             entry.Button.BackgroundColor3=selected and palette[2] or palette[1]
             entry.Button.BackgroundTransparency=selected and 0 or 1
             entry.Button.TextColor3=surfaceTextColor(2)
-            entry.Button.Text=not subTabSidebarCollapsed and entry.Label or ""
-            entry.Button.TextXAlignment=Enum.TextXAlignment.Left
+            entry.Button.Text=not subTabSidebarCollapsed and entry.Label or entry.Initial
+            entry.Button.TextXAlignment=subTabSidebarCollapsed and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
             local padding=entry.Button:FindFirstChildOfClass("UIPadding")
-            if padding then padding.PaddingLeft=UDim.new(0,subTabSidebarCollapsed and 0 or 34) end
-            if entry.Icon then
-                entry.Icon.Position=UDim2.new(subTabSidebarCollapsed and .5 or 0,subTabSidebarCollapsed and -8 or 10,.5,-8)
-                UI.SetIconColor(entry.Icon,selected and accent or muted)
-            end
+            if padding then padding.PaddingLeft=UDim.new(0,subTabSidebarCollapsed and 0 or 14) end
+            local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
+            if stroke then stroke.Transparency=1 end
             if entry.Indicator then
                 entry.Indicator.Visible=selected
                 entry.Indicator.BackgroundColor3=accent
@@ -426,22 +429,24 @@ function UI.CreateWindow(opts)
         table.clear(subTabButtons)
         if page and page.SubTabItems then
             for index,item in ipairs(page.SubTabItems) do
-                local itemId,itemLabel,itemIcon=item.Id,item.Label,item.Icon or "folder"
-                local entry={Page=page,Id=itemId,Label=itemLabel}
+                local itemId,itemLabel=item.Id,item.Label
+                local start=itemLabel:find("%S") or 1
+                local firstEnd=utf8.offset(itemLabel,2,start) or (#itemLabel+1)
+                local initial=string.sub(itemLabel,start,firstEnd-1)
+                local entry={Page=page,Id=itemId,Label=itemLabel,Initial=initial}
                 entry.Button=caption(subTabNav,"",rect(1,0,0,38),nil,palette[1],function()
                     if page.SubTabController then page.SubTabController:Select(itemId) end
                 end)
                 entry.Button.LayoutOrder=index
-                entry.Button.TextSize=12
+                entry.Button.Font=Enum.Font.GothamSemibold
+                entry.Button.TextSize=13
                 entry.Button.TextYAlignment=Enum.TextYAlignment.Center
                 entry.Button.ZIndex=8
                 local corner=entry.Button:FindFirstChildOfClass("UICorner")
                 if corner then corner.CornerRadius=UDim.new(0,0) end
-                make("UIPadding",entry.Button,{PaddingLeft=UDim.new(0,34)})
-                entry.Icon=UI.CreateIcon(entry.Button,itemIcon,muted,16)
-                entry.Icon.AnchorPoint=Vector2.new(0,0)
-                entry.Icon.Position=px(10,11)
-                entry.Icon.ZIndex=9
+                make("UIPadding",entry.Button,{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,10)})
+                local stroke=entry.Button:FindFirstChildOfClass("UIStroke")
+                if stroke then stroke.Transparency=1 end
                 entry.Indicator=block("Frame",entry.Button,px(3,20),UDim2.new(0,0,.5,-10),accent)
                 entry.Indicator.Visible=false
                 entry.Indicator.ZIndex=9
@@ -964,7 +969,8 @@ function UI.CreateWindow(opts)
         subTabSidebar.Visible=subTabsVisible and not collapsed
         subTabSidebar.Position=px(0,44)
         subTabSidebar.Size=rect(0,subTabWidth,1,opts.HideFooter and -48 or -86)
-        subTabNav.Size=rect(1,-18,1,0)
+        subTabNav.Position=px(0,15)
+        subTabNav.Size=rect(1,-18,1,-15)
         subTabCollapse.Position=UDim2.new(1,-9,.5,0)
         tabPreviewHost.Visible=previewWidth>0 and not collapsed
         local previewTop=44+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or 59)+14
@@ -3815,20 +3821,15 @@ function UI.CreateWindow(opts)
             subOptions=subOptions or {}
             local normalized={}
             for index,item in ipairs(items) do
-                local id,label,icon
+                local id,label
                 if type(item)=="string" then id,label=item,item
                 elseif type(item)=="table" then
                     id=item.Id or item[1]
                     label=item.Label or item.Title or item[2] or id
-                    icon=item.Icon
                 else error("Subtab entries must be strings or tables") end
                 assert(type(id)=="string" and id~="","Subtab Id must be a non-empty string")
                 assert(type(label)=="string" and label~="","Subtab label must be a non-empty string")
-                if icon~=nil then
-                    assert(type(icon)=="string" and table.find(UI.Icons,string.lower(icon)),"Unknown subtab icon")
-                    icon=string.lower(icon)
-                end
-                normalized[index]={Id=id,Label=label,Icon=icon or "folder"}
+                normalized[index]={Id=id,Label=label}
             end
             local exists=false
             for _,entry in ipairs(normalized) do if entry.Id==self.SubTabSelected then exists=true end end
@@ -3942,6 +3943,8 @@ function UI.CreateWindow(opts)
             if page.Moving or os.clock()<(page.IgnoreUntil or 0) then return end
             page:Select()
         end)
+        page.Button.Font=Enum.Font.GothamSemibold
+        page.Button.TextSize=13
         page.Button.LayoutOrder=2*(#pages+1)
         if options.Icon then
             page.Icon=UI.CreateIcon(page.Button,options.Icon,surfaceTextColor(2),16)

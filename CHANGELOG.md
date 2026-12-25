@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1
+
+- Removed subtab icons, strengthened primary and secondary tab labels, and kept the first letter visible in collapsed mode.
+- Removed stacked sidebar and item outlines and centered compact labels within the same navigation track.
+
 ## 0.8.0
 
 - Moved secondary tabs into a square, full-height left sidebar with a centered collapse handle and icon-only compact mode.
