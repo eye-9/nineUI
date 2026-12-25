@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.16
+
+- Extended the grid to the footer edge, added a restrained cool graphite background tint and slightly increased grid-line visibility.
+
 ## 0.8.15
 
 - Fixed section cards being darkened by a gradient applied before their base color was initialized. Removed overlapping gradients from the header and footer filler surfaces.

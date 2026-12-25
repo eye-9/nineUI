@@ -156,7 +156,7 @@ function UI.CreateWindow(opts)
     local x,y
     local collapsed,stars=false,false
     local mini,miniClose
-    patternLayer=createBlock("Frame",win,rect(1,0,1,-166),px(0,100))
+    patternLayer=createBlock("Frame",win,rect(1,0,1,-152),px(0,100))
     patternLayer.Name="BackgroundPattern"
     patternLayer.ClipsDescendants=true
     local patternName="None"
@@ -192,7 +192,7 @@ function UI.CreateWindow(opts)
             local obj=createBlock("Frame",patternLayer,px(w,h),px(x,y),Color3.new(1,1,1))
             obj.AnchorPoint=Vector2.new(.5,.5)
             obj.Rotation=rotation or 0
-            obj.BackgroundTransparency=.72
+            obj.BackgroundTransparency=.68
             local slate=patternName=="Grid" or patternName=="Vertical"
             local c1=border.Color:Lerp(slate and rgb(85,115,130) or rgb(105,110,125),.65)
             local c2=border.Color:Lerp(slate and rgb(105,125,140) or rgb(120,113,138),.70)
@@ -238,6 +238,8 @@ function UI.CreateWindow(opts)
     local chromeGradientSurfaces={}
     local chromeGradientObjects=setmetatable({},{__mode="k"})
     local white=Color3.new(1,1,1)
+    patternLayer.BackgroundColor3=white
+    local patternGradient=make("UIGradient",patternLayer,{Rotation=90})
     local function chromeShade()
         local a,b=palette[2],palette[3]
         return Color3.new(a.R*.3+b.R*.7,a.G*.3+b.G*.7,a.B*.3+b.B*.7)
@@ -269,6 +271,12 @@ function UI.CreateWindow(opts)
         headerFill.BackgroundTransparency=1
         footerFill.BackgroundTransparency=1
         for _,entry in ipairs(chromeGradientSurfaces) do updateChromeGradient(entry) end
+        local backgroundBase=palette[1]
+        patternLayer.BackgroundColor3=white
+        patternLayer.BackgroundTransparency=win.BackgroundTransparency
+        patternGradient.Color=ColorSequence.new(
+            backgroundBase:Lerp(rgb(55,69,82),.12),
+            backgroundBase:Lerp(Color3.new(0,0,0),.025))
         for _,obj in ipairs({headerRule,footerRule}) do
             obj.BackgroundColor3=border.Color
             obj.BackgroundTransparency=.72
