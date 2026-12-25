@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5
+
+- Converted mouse coordinates into the ScreenGui coordinate space before positioning the dragged config preview, removing the vertical GUI inset offset.
+
 ## 0.7.4
 
 - Kept a dragged config row anchored to the exact point where the mouse grabbed it, and restored ordinary row selection when the pointer is released without moving.

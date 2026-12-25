@@ -1937,6 +1937,11 @@ function UI.CreateWindow(opts)
         make("UICorner",list,{CornerRadius=UDim.new(0,7)})
         make("UIStroke",list,{Color=border.Color,Thickness=1,Transparency=.58})
         local listNames=options.List or function() return self:Profiles() end
+        local function pointerInGui()
+            local pointerPosition=Input:GetMouseLocation()
+            local inset=GuiService:GetGuiInset()
+            return pointerPosition-inset
+        end
         local function applyConfigOrder(names)
             local rank={}
             for i,n in ipairs(state.configOrder) do rank[n]=i end
@@ -2082,7 +2087,7 @@ function UI.CreateWindow(opts)
                 drag.changed=Input.InputChanged:Connect(function(input)
                     local activeDrag=state.configDrag
                     if not activeDrag or input.UserInputType~=Enum.UserInputType.MouseMovement then return end
-                    local pos=Input:GetMouseLocation()
+                    local pos=pointerInGui()
                     if not activeDrag.ghost and (math.abs(pos.X-activeDrag.start.X)+math.abs(pos.Y-activeDrag.start.Y)<6) then return end
                     if not activeDrag.ghost then
                         local source=activeDrag.row
@@ -2171,7 +2176,9 @@ function UI.CreateWindow(opts)
                 row.Active=true
                 row.MouseButton1Down:Connect(function()
                     if search.Text~="" or editing then return end
-                    local pointerPos=Input:GetMouseLocation()
+                    state.configDragSuppressName=nil
+                    state.configDragSuppressUntil=nil
+                    local pointerPos=pointerInGui()
                     local rowPos,rowSize=row.AbsolutePosition,row.AbsoluteSize
                     local anchor=Vector2.new(
                         math.clamp((pointerPos.X-rowPos.X)/math.max(1,rowSize.X),0,1),

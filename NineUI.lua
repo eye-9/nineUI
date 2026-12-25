@@ -1,7 +1,7 @@
--- NineUI 0.7.4 | Runtime module bootstrap
+-- NineUI 0.7.5 | Runtime module bootstrap
 -- The installer and every module are pinned to the same immutable release tag.
-local VERSION="0.7.4"
-local MODULE_ROOT="https://raw.githubusercontent.com/eye-9/nineUI/v0.7.4/src/modules/"
+local VERSION="0.7.5"
+local MODULE_ROOT="https://raw.githubusercontent.com/eye-9/nineUI/v0.7.5/src/modules/"
 local API_URL="https://raw.githubusercontent.com/eye-9/nineUI/main/NineUI.lua"
 local env=_G
 if type(getgenv)=="function" then
