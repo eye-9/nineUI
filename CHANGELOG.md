@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.62
+
+- Kept section resize grips outside card content layout and synchronized them to card bounds.
+
 ## 0.6.61
 
 - Wrapped long toggle labels and expanded their rows to fit the displayed text.
