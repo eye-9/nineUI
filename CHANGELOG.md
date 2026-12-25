@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.66
+
+- Matched the config manager more closely to the approved split-pane mockup.
+- Added visible outlines to search and add controls, darkened the saved-config list, and highlighted the load action.
+- Show unknown creation dates clearly when a legacy config has no creation timestamp.
+
 ## 0.6.65
 
 - Matched the config manager to the split-list and preview design.
