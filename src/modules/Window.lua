@@ -230,10 +230,10 @@ function UI.CreateWindow(opts)
     end
     patternLayer:GetPropertyChangedSignal("AbsoluteSize"):Connect(rebuildPattern)
     -- Window chrome sits behind the controls and shares the active palette.
-    local header=createBlock("Frame",win,rect(1,0,0,88),nil,nil,12)
+    local header=createBlock("Frame",win,rect(1,0,0,88),nil,nil,0)
     local headerFill=createBlock("Frame",header,rect(1,0,0,44),px(0,44))
     local headerRule=createBlock("Frame",header,rect(1,-2,0,1),rect(0,1,1,-1))
-    local footer=createBlock("Frame",win,rect(1,0,0,52),rect(0,0,1,-52),nil,12)
+    local footer=createBlock("Frame",win,rect(1,0,0,52),rect(0,0,1,-52),nil,0)
     local footerFill=createBlock("Frame",footer,rect(1,0,0,26),px(0,0))
     local footerRule=createBlock("Frame",footer,rect(1,-2,0,1),px(1,0))
     local dividers={}
@@ -360,10 +360,10 @@ function UI.CreateWindow(opts)
     end)
     local body=block("Frame",win,rect(1,-24,1,-54),px(12,44))
     body.ZIndex=2
-    local sidePane=block("Frame",win,px(0,0),px(12,100),panel,10)
+    local sidePane=block("Frame",win,px(0,0),px(12,100),panel,0)
     sidePane.Visible=false
     local sidePaneWidth,paneWidth=0,0
-    local tabPreviewHost=block("Frame",win,px(0,0),px(0,0),panel,10)
+    local tabPreviewHost=block("Frame",win,px(0,0),px(0,0),panel,0)
     tabPreviewHost.Visible=false
     local previewWidth=0
     local hideTabs=opts.HideTabs==true

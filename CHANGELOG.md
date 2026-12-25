@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.18
+
+- Removed corner rounding from the header, footer, preview host and sidebars while preserving individual control shapes.
+
 ## 0.8.17
 
 - Made section gradients nearly imperceptible and theme-accent aware. All chrome gradients refresh when the accent changes. Background image inputs accept common Roblox asset URLs as well as IDs.
