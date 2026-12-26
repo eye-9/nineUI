@@ -65,16 +65,8 @@ function UI.CreateMannequinPreview(parent)
     local camera=Instance.new("Camera"); camera.FieldOfView=35; camera.Parent=view
     local outlineCamera=Instance.new("Camera"); outlineCamera.FieldOfView=camera.FieldOfView; outlineCamera.Parent=outlineView
     view.CurrentCamera=camera; outlineView.CurrentCamera=outlineCamera
-    local fallback=frame(stage,rgb(105,119,135))
-    fallback.BackgroundTransparency=1; fallback.Size=UDim2.fromScale(1,1)
-    local pieces={
-        {.40,.17,.20,.16},{.32,.35,.36,.25},{.16,.35,.13,.28},{.71,.35,.13,.28},
-        {.33,.62,.15,.29},{.52,.62,.15,.29}
-    }
-    for _,r in ipairs(pieces) do
-        local f=frame(fallback,rgb(105,119,135))
-        f.Position=UDim2.fromScale(r[1],r[2]); f.Size=UDim2.fromScale(r[3],r[4])
-    end
+    local fallback=label(stage,"Loading avatar…")
+    fallback.Size=UDim2.fromScale(1,1)
     local fill=frame(stage); fill.BackgroundTransparency=1
     local fillStroke=Instance.new("UIStroke"); fillStroke.Parent=fill
     local edges={}
@@ -314,6 +306,7 @@ function UI.CreateMannequinPreview(parent)
                 obj.Health=obj.MaxHealth
                 obj.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
             elseif obj:IsA("BasePart") then
+                obj.LocalTransparencyModifier=0
                 obj.Anchored=true; obj.CanCollide=false; obj.CanTouch=false; obj.CanQuery=false
             end
         end
@@ -328,10 +321,6 @@ function UI.CreateMannequinPreview(parent)
             if obj:IsA("BasePart") then colors[obj]=obj.Color end
         end
         restoreVisuals()
-        local previous=model
-        model,bounds,boundsSize,original=copy,newBounds,newSize,colors
-        copy.Parent=world
-        outlineWorld:ClearAllChildren()
         local silhouette=copy:Clone()
         if silhouette then
             for _,obj in ipairs(silhouette:GetDescendants()) do
@@ -342,8 +331,12 @@ function UI.CreateMannequinPreview(parent)
                     if obj:IsA("MeshPart") then pcall(function() obj.TextureID="" end) end
                 end
             end
-            silhouette.Parent=outlineWorld
         end
+        copy.Parent=world
+        outlineWorld:ClearAllChildren()
+        if silhouette then silhouette.Parent=outlineWorld end
+        local previous=model
+        model,bounds,boundsSize,original=copy,newBounds,newSize,colors
         if previous then previous:Destroy() end
         view.Visible=true; fallback.Visible=false
         copy.AncestryChanged:Connect(function()
@@ -358,7 +351,7 @@ function UI.CreateMannequinPreview(parent)
             end)
         end)
     end
-    function api:SetCharacter(character)
+    function api:SetCharacter(character,configure)
         if disposed or not character then return false end
         local humanoid=character:FindFirstChildOfClass("Humanoid")
         if humanoid and humanoid.Health<=0 then return false end
@@ -368,17 +361,52 @@ function UI.CreateMannequinPreview(parent)
         if not ok or not copy then return false end
         local ready,backup=pcall(function()
             prepare(copy)
+            if configure then configure(copy) end
             copy.Archivable=true
             return copy:Clone()
         end)
-        if not ready or not backup then copy:Destroy(); return false end
-        local installed=pcall(install,copy)
-        if not installed then backup:Destroy(); copy:Destroy(); return false end
+        if not ready or not backup then copy:Destroy(); return false,backup end
+        local installed,reason=pcall(install,copy)
+        if not installed then backup:Destroy(); copy:Destroy(); return false,reason end
         local old=snapshot
         snapshot=backup
         if old then old:Destroy() end
         render()
         return true
+    end
+    local pending=0
+    function api:ShowPlayer(player,configure)
+        pending+=1
+        local ticket=pending
+        local function current()
+            return not disposed and ticket==pending and stage.Parent~=nil
+        end
+        task.spawn(function()
+            local reason
+            for _,delay in ipairs({0,.15,.4,1,2}) do
+                if delay>0 then task.wait(delay) end
+                if not current() then return end
+                local char=player.Character
+                if char and char:FindFirstChild("Head") and char:FindFirstChildWhichIsA("Humanoid") and
+                    (char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")) then
+                    local ok
+                    ok,reason=self:SetCharacter(char,configure)
+                    if ok then return end
+                end
+            end
+            if not current() then return end
+            local ok,rig=pcall(function() return Players:CreateHumanoidModelFromUserIdAsync(player.UserId) end)
+            if ok and rig then
+                local shown=false
+                if current() then shown,reason=self:SetCharacter(rig,configure) end
+                rig:Destroy()
+                if shown then return end
+            end
+            if current() then
+                fallback.Text="Avatar unavailable"
+                warn("NineUI avatar: "..tostring(reason or rig or "missing character"))
+            end
+        end)
     end
     if view.Destroying then
         view.Destroying:Connect(function()

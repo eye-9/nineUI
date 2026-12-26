@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.22
+
+- Added ShowPlayer(player, configure) with retry and a 3D avatar fallback for incomplete characters.
+
 ## 0.8.21
 
 - Removed column lines and the duplicate toolbar fill. Added solid avatar cards and image loading feedback with an asset thumbnail fallback.
