@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.33
+
+- Fixed Core release-note string literals.
+
 ## 0.8.32
 
 - Avatar preview background colors have safe fallbacks, and titleless previews fill their frame. Sections can be fixed without resize or drag controls.
