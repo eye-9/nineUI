@@ -341,40 +341,50 @@ function UI.CreateWindow(opts)
     bar.Font=Enum.Font.GothamBold
     bar.Active=not opts.FixedWindow
     local neonLabels={}
-    local function neonMotion(enabled)
+    function state.tintNeon(label,entry)
+        local tint=state.neonAccent or accent
+        local ink=foreground(palette[2])
+        local base=ink:Lerp(tint,.20)
+        local glow=tint:Lerp(ink,.34)
+        label.TextColor3=Color3.new(1,1,1)
+        label.TextStrokeColor3=tint
+        label.TextStrokeTransparency=entry.Subtle and .92 or .78
+        entry.Gradient.Color=ColorSequence.new({
+            ColorSequenceKeypoint.new(0,base),
+            ColorSequenceKeypoint.new(.32,ink:Lerp(tint,.38)),
+            ColorSequenceKeypoint.new(.48,glow),
+            ColorSequenceKeypoint.new(.56,ink),
+            ColorSequenceKeypoint.new(.67,glow),
+            ColorSequenceKeypoint.new(1,base)})
+    end
+    function api:SetNeonAccent(value)
+        state.neonAccent=value
         for label,entry in pairs(neonLabels) do
-            if entry.Tween then entry.Tween:Cancel(); entry.Tween=nil end
-            if label.Parent then
-                entry.Gradient.Enabled=enabled
-                label.TextColor3=Color3.new(1,1,1)
-                label.TextStrokeTransparency=enabled and (entry.Subtle and .92 or .78) or 1
-                if enabled then
-                    entry.Gradient.Offset=Vector2.new(-1,0)
-                    entry.Tween=Tween:Create(entry.Gradient,TweenInfo.new(2.8,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Offset=Vector2.new(1,0)})
-                    entry.Tween:Play()
-                end
-            end
+            if label.Parent then state.tintNeon(label,entry) end
         end
+    end
+    function state.animateNeon(entry,enabled)
+        if entry.Tween then entry.Tween:Cancel(); entry.Tween=nil end
+        entry.Gradient.Offset=Vector2.new(enabled and -1 or 0,0)
+        if enabled then
+            entry.Tween=Tween:Create(entry.Gradient,TweenInfo.new(2.8,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Offset=Vector2.new(1,0)})
+            entry.Tween:Play()
+        end
+    end
+    local function neonMotion(enabled)
+        for _,entry in pairs(neonLabels) do state.animateNeon(entry,enabled) end
     end
     function api:StyleNeonText(label,subtle)
         assert(label:IsA("TextLabel") or label:IsA("TextButton"),"Expected text control")
         if neonLabels[label] then return label end
-        label.TextStrokeColor3=rgb(125,201,255)
-        label.TextStrokeTransparency=.78
-        local gradient=make("UIGradient",label,{Color=ColorSequence.new({
-            ColorSequenceKeypoint.new(0,Color3.fromRGB(235,240,249)),
-            ColorSequenceKeypoint.new(.32,Color3.fromRGB(219,232,248)),
-            ColorSequenceKeypoint.new(.48,Color3.fromRGB(130,232,255)),
-            ColorSequenceKeypoint.new(.56,Color3.fromRGB(255,255,255)),
-            ColorSequenceKeypoint.new(.67,Color3.fromRGB(193,175,255)),
-            ColorSequenceKeypoint.new(1,Color3.fromRGB(235,240,249))})})
-        neonLabels[label]={Gradient=gradient,Subtle=subtle==true}
+        neonLabels[label]={Gradient=make("UIGradient",label,{}),Subtle=subtle==true}
+        state.tintNeon(label,neonLabels[label])
         label.Destroying:Once(function()
             local entry=neonLabels[label]
             if entry and entry.Tween then entry.Tween:Cancel() end
             neonLabels[label]=nil
         end)
-        neonMotion(motion)
+        state.animateNeon(neonLabels[label],motion)
         return label
     end
     if opts.TitleNeon~=false then api:StyleNeonText(bar) end
@@ -2596,6 +2606,7 @@ function UI.CreateWindow(opts)
 
     function api:SetAccent(value)
         accent=value
+        self:SetNeonAccent(value)
         state.updatePath()
         if state.borderGradient then
             state.borderGradient.Color=ColorSequence.new({

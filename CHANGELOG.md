@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.27
+
+- Neon headings and labels follow the active accent, including in static mode. SetNeonAccent lets secondary windows share the glow color.
+
 ## 0.8.26
 
 - Dim the parent breadcrumb relative to the active subtab for bright neutral Carbon accents.
