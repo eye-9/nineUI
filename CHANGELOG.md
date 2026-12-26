@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.25
+
+- Darkened the parent tab in breadcrumbs while keeping the active subtab in the theme accent.
+
 ## 0.8.24
 
 - Window disposal detaches configuration drag listeners and isolates cleanup errors so remaining unload hooks can run.

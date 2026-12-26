@@ -649,7 +649,7 @@ function UI.CreateWindow(opts)
                 measuredParent=TextService:GetTextSize(a,14,parentText.Font,limit).X+5
                 measuredChild=TextService:GetTextSize(b,14,childText.Font,limit).X+2
             end
-            parentText.TextColor3=surfaceTextColor(1)
+            parentText.TextColor3=surfaceTextColor(1):Lerp(Color3.new(0,0,0),.2)
             childText.TextColor3=accent
             rail.BackgroundColor3=accent
             rule.BackgroundColor3=accent
