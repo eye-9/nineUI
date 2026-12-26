@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.23
+
+- Pages with subtabs show a fixed breadcrumb with an accent marker, active subtab and fading line. It follows sidebar resizing and theme changes.
+
 ## 0.8.22
 
 - Added ShowPlayer(player, configure) with retry and a 3D avatar fallback for incomplete characters.

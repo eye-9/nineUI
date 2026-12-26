@@ -596,6 +596,68 @@ function UI.CreateWindow(opts)
         return not stars and active~=nil and active.SubTabItems~=nil and not hideTabs and tabPosition=="Top"
             and not state.homeVisible
     end
+    -- A fixed breadcrumb follows the sidebar edge, outside both scrolling panes.
+    do
+        local row=createBlock("Frame",win,rect(1,-164,0,34),px(152,94))
+        row.Name="SubTabPath"
+        row.Visible=false
+        row.ClipsDescendants=true
+        row.ZIndex=4
+        local rail=createBlock("Frame",row,px(4,19),px(0,8),accent,2)
+        local parentText=createCaption(row,"",px(0,34),px(14,0))
+        local childText=createCaption(row,"",px(0,34))
+        for _,label in ipairs({parentText,childText}) do
+            label.Font=Enum.Font.GothamBold
+            label.TextSize=14
+            label.TextXAlignment=Enum.TextXAlignment.Left
+            label.TextTruncate=Enum.TextTruncate.AtEnd
+        end
+        local rule=createBlock("Frame",row,px(0,1),nil,accent)
+        make("UIGradient",rule,{Transparency=NumberSequence.new({
+            NumberSequenceKeypoint.new(0,.15),NumberSequenceKeypoint.new(.52,.72),
+            NumberSequenceKeypoint.new(1,1)})})
+        local measuredParent,measuredChild=0,0
+        local function fitPath()
+            if not row.Visible then return end
+            local x=subTabSidebar.Size.X.Offset+20
+            local width=math.max(0,win.Size.X.Offset-x-16)
+            row.Position=px(x,header.Size.Y.Offset)
+            row.Size=px(width,34)
+            local space=math.max(0,width-14)
+            local parentWidth=math.min(measuredParent,math.floor(space*.58))
+            local childWidth=math.min(measuredChild,space-parentWidth)
+            parentText.Size=px(parentWidth,34)
+            childText.Position=px(14+parentWidth,0)
+            childText.Size=px(childWidth,34)
+            local start=14+parentWidth+childWidth+20
+            rule.Position=px(start,17)
+            rule.Size=px(math.max(0,width-start),1)
+            rule.Visible=width-start>=32
+        end
+        function state.updatePath()
+            row.Visible=showSubTabSidebar() and not collapsed
+            if not row.Visible then return end
+            local selected
+            for _,item in ipairs(active.SubTabItems) do
+                if item.Id==active.SubTabSelected then selected=item.Label; break end
+            end
+            if not selected then row.Visible=false; return end
+            local a,b=tr(active.Name).." —",tr(selected)
+            if parentText.Text~=a or childText.Text~=b then
+                parentText.Text,childText.Text=a,b
+                local limit=Vector2.new(10000,34)
+                measuredParent=TextService:GetTextSize(a,14,parentText.Font,limit).X+5
+                measuredChild=TextService:GetTextSize(b,14,childText.Font,limit).X+2
+            end
+            parentText.TextColor3=surfaceTextColor(1)
+            childText.TextColor3=accent
+            rail.BackgroundColor3=accent
+            rule.BackgroundColor3=accent
+            fitPath()
+        end
+        subTabSidebar:GetPropertyChangedSignal("Size"):Connect(fitPath)
+        win:GetPropertyChangedSignal("Size"):Connect(fitPath)
+    end
     local toolbar=block("Frame",body,rect(1,0,0,52),rect(0,0,1,-42))
     local toolbarButtons={}
     local leftToolbarCount,plainRightCount=0,0
@@ -987,6 +1049,7 @@ function UI.CreateWindow(opts)
         local global=stars or q~="" or state.filter~=nil
         if layout and subTabSidebar.Visible~=(showSubTabSidebar() and not collapsed) then layout() end
         updateSubTabButtons()
+        state.updatePath()
             favorite.BackgroundColor3=stars and Color3.new(1,1,1) or palette[2]
         UI.SetIconColor(favoriteIcon,stars and rgb(20,22,25) or surfaceTextColor(2))
         if state.searchButton then
@@ -1089,6 +1152,7 @@ function UI.CreateWindow(opts)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
         local rightInset=previewWidth>0 and previewWidth+16 or 0
         local subTabsVisible=showSubTabSidebar()
+        local pathOffset=subTabsVisible and 26 or 0
         local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 40 or 132) or 0
         subTabSidebar.Visible=subTabsVisible and not collapsed
         local subTabTop=math.max(0,headerHeight-44)
@@ -1099,7 +1163,7 @@ function UI.CreateWindow(opts)
         subTabNav.Size=rect(1,0,1,-15)
         subTabCollapse.Position=UDim2.new(1,-18,.5,0)
         tabPreviewHost.Visible=previewWidth>0 and not collapsed
-        local previewTop=44+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or 59)+14
+        local previewTop=44+pathOffset+((hideTabs or tabPosition=="Left") and (hideTabs and 5 or 0) or 59)+14
         tabPreviewHost.Position=rect(1,-12-previewWidth,0,previewTop)
         local availableHeight=math.max(1,b-previewTop-54)
         tabPreviewHost.Size=px(previewWidth,active and active.PreviewFullHeight and availableHeight or math.min(340,availableHeight))
@@ -1132,12 +1196,13 @@ function UI.CreateWindow(opts)
         else
             tabs.Position=px(0,0)
             tabs.Size=rect(1,0,0,44)
-            content.Position=px(subTabWidth,59)
-            content.Size=rect(1,-subTabWidth-(previewWidth>0 and 8 or 0),1,opts.HideFooter and -63 or -105)
-            scrollRail.Position=rect(1,-8,0,59)
-            scrollRail.Size=rect(0,8,1,opts.HideFooter and -63 or -105)
+            content.Position=px(subTabWidth,59+pathOffset)
+            content.Size=rect(1,-subTabWidth-(previewWidth>0 and 8 or 0),1,(opts.HideFooter and -63 or -105)-pathOffset)
+            scrollRail.Position=rect(1,-8,0,59+pathOffset)
+            scrollRail.Size=rect(0,8,1,(opts.HideFooter and -63 or -105)-pathOffset)
         end
         header.Size=rect(1,0,0,headerHeight)
+        state.updatePath()
         local patternBottom=opts.HideFooter and 0 or 52
         patternLayer.Position=px(0,headerHeight)
         patternLayer.Size=rect(1,0,1,-headerHeight-patternBottom)
@@ -1148,7 +1213,7 @@ function UI.CreateWindow(opts)
         local toolbarTabShift=132/2-76
         toolbar.Position=rect(0,left+toolbarTabShift,1,-42)
         toolbar.Size=rect(1,-left-toolbarTabShift,0,52)
-        empty.Position=px(left+subTabWidth+8,tabPosition=="Left" and 4 or 50)
+        empty.Position=px(left+subTabWidth+8,tabPosition=="Left" and 4 or 50+pathOffset)
         if not searchTween then search.Size=px(searchOpen and math.min(sw,math.max(0,a-left-inset-100-#toolbarButtons*42)) or 0,31) end
         search.Position=px(90+leftToolbarCount*42,10.5)
         if collapsed then b=44 end
@@ -2522,6 +2587,7 @@ function UI.CreateWindow(opts)
 
     function api:SetAccent(value)
         accent=value
+        state.updatePath()
         if state.borderGradient then
             state.borderGradient.Color=ColorSequence.new({
                 ColorSequenceKeypoint.new(0,border.Color),ColorSequenceKeypoint.new(.5,accent),
