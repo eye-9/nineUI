@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.26
+
+- Dim the parent breadcrumb relative to the active subtab for bright neutral Carbon accents.
+
 ## 0.8.25
 
 - Darkened the parent tab in breadcrumbs while keeping the active subtab in the theme accent.
