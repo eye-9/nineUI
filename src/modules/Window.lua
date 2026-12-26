@@ -6,6 +6,11 @@ return function(UI,ctx)
     local luminance,foreground=ctx.luminance,ctx.foreground
     local themes,colorClipboard,instances=ctx.themes,ctx.colorClipboard,ctx.instances
     local sharedEnvironment=ctx.sharedEnvironment
+ctx.windowOwners=setmetatable({},{__mode="kv"})
+function UI.ThemeColors(name)
+    local preset=assert(themes[name],"Unknown theme")
+    return {Color3.fromHex(preset[1]),Color3.fromHex(preset[2]),Color3.fromHex(preset[3]),Color3.fromHex(preset[4])}
+end
 function UI.CreateWindow(opts)
     opts=opts or {}
     local initialTheme=opts.Theme or "Carbon"
@@ -29,7 +34,7 @@ function UI.CreateWindow(opts)
     local function tr(k)
         return lang=="ru" and words[k] or k
     end
-    local fonts,scale,history,profiles={},1,{},{}
+    local fonts,scale,history,profiles=setmetatable({},{__mode="k"}),1,{},{}
     local face=Enum.Font.GothamMedium
     local theme="Iris"
     local palette={base,panel,field}
@@ -40,7 +45,7 @@ function UI.CreateWindow(opts)
         return textOverride or foreground(palette[index])
     end
     local border,updateChrome,patternLayer,rebuildPattern
-    local surfaces={}
+    local surfaces=setmetatable({},{__mode="k"})
     local componentBorders=setmetatable({},{__mode="k"})
     local function remember(obj,color)
         for i,col in ipairs({base,panel,field}) do
@@ -100,6 +105,39 @@ function UI.CreateWindow(opts)
     local pages,sections,controls,connections={},{},{},{}
     local active,drag,pointer,dead,finishPointer
     local state={undo={},redo={},hooks={},logs={},errors={},changes={},recent={},saved={},configOrder={},started=os.clock(),style="Modern",performance="Balanced",geometry={},customThemes={},themeTransitions=opts.ThemeTransitions==true}
+    state.textMetrics={}
+    state.metricCount=0
+    function state.textSize(text,size,font,bounds)
+        if #text>128 then return TextService:GetTextSize(text,size,font,bounds) end
+        local item=state.textMetrics[text]
+        if item and item.size==size and item.font==font and item.bounds==bounds then return item.result end
+        local result=TextService:GetTextSize(text,size,font,bounds)
+        if not item then
+            if state.metricCount>=512 then table.clear(state.textMetrics); state.metricCount=0 end
+            state.metricCount+=1
+        end
+        state.textMetrics[text]={size=size,font=font,bounds=bounds,result=result}
+        return result
+    end
+    state.timings={}
+    function state.measure(kind,start,name)
+        local t=state.timings[kind]
+        if not t then t={Count=0,PeakMs=0,MeanMs=0}; state.timings[kind]=t end
+        local ms=(os.clock()-start)*1000
+        t.Count+=1
+        t.LastMs,t.Page=ms,name
+        t.PeakMs=math.max(t.PeakMs,ms)
+        t.MeanMs+=(ms-t.MeanMs)/t.Count
+        if opts.Diagnostics or gui:GetAttribute("NineUIDiagnostics")==true then
+            print(string.format("[NineUI] %s %s %.3f ms (avg %.3f, peak %.3f)",kind,name or "",ms,t.MeanMs,t.PeakMs))
+        end
+    end
+    function api:GetUITimings(reset)
+        local result={}
+        for kind,sample in pairs(state.timings) do result[kind]=table.clone(sample) end
+        if reset then table.clear(state.timings) end
+        return result
+    end
     state.speed=math.clamp(opts.AnimationSpeed or 1,.5,2)
     local activeAnimations={}
     local notificationIconStates
@@ -126,6 +164,7 @@ function UI.CreateWindow(opts)
         end
         if updateChrome then updateChrome() end
         if rebuildPattern then rebuildPattern() end
+        state.appearanceChanged()
     end
     local function bounded(t,v)
         table.insert(t,v)
@@ -134,6 +173,27 @@ function UI.CreateWindow(opts)
     local function safe(fn,...)
         local ok,err=pcall(fn,...)
         if not ok then bounded(state.errors,tostring(err)) warn(err) end
+    end
+    ctx.windowOwners[gui]=api
+    state.appearanceHandlers={}
+    state.dynamic=setmetatable({},{__mode="k"})
+    state.decorations=setmetatable({},{__mode="k"})
+    function api:OnAppearanceChanged(fn)
+        state.appearanceHandlers[fn]=true
+        return function() state.appearanceHandlers[fn]=nil end
+    end
+    function state.appearanceChanged()
+        if dead or state.appearanceQueued or not next(state.appearanceHandlers) then return end
+        state.appearanceQueued=true
+        task.defer(function()
+            state.appearanceQueued=false
+            if dead then return end
+            for fn in pairs(state.appearanceHandlers) do safe(fn) end
+        end)
+    end
+    function state.decorate(obj)
+        state.decorations[obj]=true
+        obj.BackgroundColor3=state.detail or muted
     end
     local function closeFloat()
         local last=state.close
@@ -179,6 +239,7 @@ function UI.CreateWindow(opts)
         assert(opacity==nil or (type(opacity)=="number" and opacity>=0 and opacity<=1),"Invalid image opacity")
         local nextAsset=id and ("rbxassetid://"..id) or ""
         backgroundOpacity=opacity or backgroundOpacity
+        state.appearanceChanged()
         backgroundImage.ImageTransparency=1-backgroundOpacity
         if nextAsset==backgroundAsset and not onResult and imageRequest then return end
         backgroundAsset=nextAsset
@@ -273,6 +334,7 @@ function UI.CreateWindow(opts)
     function api:SetBackgroundPattern(name)
         assert(name=="None" or name=="Grid" or name=="Diagonal" or name=="Vertical" or name=="Horizontal","Unknown background pattern")
         patternName=name
+        state.appearanceChanged()
         rebuildPattern()
     end
     patternLayer:GetPropertyChangedSignal("AbsoluteSize"):Connect(rebuildPattern)
@@ -659,9 +721,20 @@ function UI.CreateWindow(opts)
         updateSubTabButtons()
     end
     local function renderSubTabButtons(page)
-        for _,entry in ipairs(subTabButtons) do entry.Button:Destroy() end
-        table.clear(subTabButtons)
-        if page and page.SubTabItems then
+        if subTabButtons~=page.SidebarButtons then
+            for _,entry in ipairs(subTabButtons) do
+                entry.Hovered=false
+                if entry.HoverTween then entry.HoverTween:Cancel(); entry.HoverTween=nil end
+                entry.Scale.Scale=1
+                entry.HoverTarget=nil
+                entry.Button.Visible=false
+            end
+        end
+        subTabButtons=page.SidebarButtons or {}
+        if page.SidebarButtons then
+            for _,entry in ipairs(subTabButtons) do entry.Button.Visible=true end
+        elseif page.SubTabItems then
+            page.SidebarButtons=subTabButtons
             for index,item in ipairs(page.SubTabItems) do
                 local itemId,itemLabel=item.Id,item.Label
                 local start=itemLabel:find("%S") or 1
@@ -671,6 +744,7 @@ function UI.CreateWindow(opts)
                 entry.Button=caption(subTabNav,"",rect(1,0,0,38),nil,palette[1],function()
                     if page.SubTabController then page.SubTabController:Select(itemId) end
                 end)
+                state.dynamic[entry.Button]=true
                 entry.Button.LayoutOrder=index
                 entry.Button.Font=Enum.Font.GothamSemibold
                 entry.Button.TextSize=13
@@ -684,6 +758,7 @@ function UI.CreateWindow(opts)
                     Font=Enum.Font.GothamSemibold,TextXAlignment=Enum.TextXAlignment.Center,
                     TextYAlignment=Enum.TextYAlignment.Center,Visible=true,Active=false,Selectable=false,ZIndex=9})
                 local hoverScale=make("UIScale",entry.Letter,{Scale=1})
+                entry.Scale=hoverScale
                 function entry.UpdateHover()
                     local selected=page.SubTabSelected==itemId
                     local target=motion and not selected and entry.Hovered and 1.12 or 1
@@ -764,8 +839,8 @@ function UI.CreateWindow(opts)
             if parentText.Text~=a or childText.Text~=b then
                 parentText.Text,childText.Text=a,b
                 local limit=Vector2.new(10000,34)
-                measuredParent=TextService:GetTextSize(a,14,parentText.Font,limit).X+5
-                measuredChild=TextService:GetTextSize(b,14,childText.Font,limit).X+2
+                measuredParent=state.textSize(a,14,parentText.Font,limit).X+5
+                measuredChild=state.textSize(b,14,childText.Font,limit).X+2
             end
             -- For neutral accents, measure contrast against the subtab itself.
             local monochrome=theme=="Carbon" and accent.R==accent.G and accent.G==accent.B and accent.R>.7
@@ -801,8 +876,8 @@ function UI.CreateWindow(opts)
         if searchTween then searchTween:Cancel(); searchTween=nil end
         searchOpen=open
         if state.searchButton and state.searchIcon then
-            state.searchButton.BackgroundColor3=open and Color3.new(1,1,1) or palette[2]
-            UI.SetIconColor(state.searchIcon,open and rgb(20,22,25) or surfaceTextColor(2))
+            state.searchButton.BackgroundColor3=open and accent or palette[2]
+            UI.SetIconColor(state.searchIcon,open and foreground(accent) or surfaceTextColor(2))
         end
         if not open then search.Text=""; search:ReleaseFocus() end
         search.Visible=true
@@ -866,90 +941,131 @@ function UI.CreateWindow(opts)
         local width=math.max(1,content.AbsoluteSize.X/scale-24)
         local gap=math.max(12,state.geometry.gap or 10)
         local columnWidth=math.max(1,(width-gap*(count-1))/count)
-        local heights={0,0,0}
-        local ordered={}
-        for index,section in ipairs(sections) do
-            if section.Frame.Visible and not section.InPreview and not section.ParentSection and not section.Floating then
-                table.insert(ordered,{section=section,index=index})
+        local started=os.clock()
+        local group=state.layoutGroup or sections
+        local cache=active and group==active.PageSections and active.LayoutCache
+        local key=active and (active.SubTabSelected or false)
+        local prev=cache and cache[key]
+        local reuse=prev and prev.width==width and prev.columns==count and prev.gap==gap and prev.scale==scale
+        local n=0
+        if reuse then
+            for _,section in ipairs(group) do
+                if section.Frame.Visible and not section.InPreview and not section.ParentSection and not section.Floating then
+                    n+=1
+                    local f=section.Frame
+                    local height=section.ParkedHeight or f.AbsoluteSize.Y/scale
+                    local old=prev.cards[n]
+                    if not old or old.section~=section or old.height~=height or old.order~=f.LayoutOrder
+                        or old.pinned~=section.Pinned or old.column~=section.Column or old.span~=section.Span
+                        or old.full~=section.FullWidth or old.minimum~=section.MinHeight or old.factor~=section.WidthFactor
+                        or old.size~=f.Size or old.position~=f.Position then reuse=false; break end
+                end
             end
         end
-        table.sort(ordered,function(a,b)
-            local aPinned,bPinned=a.section.Pinned==true,b.section.Pinned==true
-            if aPinned~=bPinned then return aPinned end
-            if a.section.Frame.LayoutOrder~=b.section.Frame.LayoutOrder then
-                return a.section.Frame.LayoutOrder<b.section.Frame.LayoutOrder
+        local height=0
+        if reuse and n==#prev.cards then
+            height=prev.height
+            for _,entry in ipairs(prev.cards) do
+                local s=entry.section
+                if s.SyncResizeGrip then s.SyncResizeGrip() end
             end
-            return a.index<b.index
-        end)
-        local ordinal=0
-        local pinnedBand=true
-        for index=1,#ordered do
-            local entry=ordered[index]
-            local section=entry.section
-            if pinnedBand and not section.Pinned then
-                local bottom=0
-                for i=1,count do bottom=math.max(bottom,heights[i]) end
-                for i=1,count do heights[i]=bottom end
-                pinnedBand=false
-                ordinal=0
-            end
-            -- Fill an empty column before placing a wide card, when order is automatic.
-            if count>1 and (section.FullWidth or (section.Span or 1)>1) and not section.Column then
-                local occupied,emptyColumn=false,false
-                for i=1,count do
-                    if heights[i]>0 then occupied=true else emptyColumn=true end
+        else
+            local heights={0,0,0}
+            local ordered={}
+            for index,section in ipairs(group) do
+                local f=section.Frame
+                if f.Visible and not section.InPreview and not section.ParentSection and not section.Floating then
+                    table.insert(ordered,{section=section,index=index,order=f.LayoutOrder,
+                        pinned=section.Pinned,column=section.Column,span=section.Span,full=section.FullWidth,
+                        minimum=section.MinHeight,factor=section.WidthFactor})
                 end
-                if occupied and emptyColumn then
-                    for j=index+1,#ordered do
-                        local candidate=ordered[j].section
-                        if (candidate.Pinned==true)~=(section.Pinned==true) then break end
-                        if not candidate.Column and not candidate.FullWidth and (candidate.Span or 1)==1 then
-                            entry=table.remove(ordered,j)
-                            table.insert(ordered,index,entry)
-                            section=entry.section
-                            break
+            end
+            local original=cache and table.clone(ordered)
+            table.sort(ordered,function(a,b)
+                local aPinned,bPinned=a.section.Pinned==true,b.section.Pinned==true
+                if aPinned~=bPinned then return aPinned end
+                if a.section.Frame.LayoutOrder~=b.section.Frame.LayoutOrder then
+                    return a.section.Frame.LayoutOrder<b.section.Frame.LayoutOrder
+                end
+                return a.index<b.index
+            end)
+            local ordinal=0
+            local pinnedBand=true
+            for index=1,#ordered do
+                local entry=ordered[index]
+                local section=entry.section
+                if pinnedBand and not section.Pinned then
+                    local bottom=0
+                    for i=1,count do bottom=math.max(bottom,heights[i]) end
+                    for i=1,count do heights[i]=bottom end
+                    pinnedBand=false
+                    ordinal=0
+                end
+                -- Fill an empty column before placing a wide card, when order is automatic.
+                if count>1 and (section.FullWidth or (section.Span or 1)>1) and not section.Column then
+                    local occupied,emptyColumn=false,false
+                    for i=1,count do
+                        if heights[i]>0 then occupied=true else emptyColumn=true end
+                    end
+                    if occupied and emptyColumn then
+                        for j=index+1,#ordered do
+                            local candidate=ordered[j].section
+                            if (candidate.Pinned==true)~=(section.Pinned==true) then break end
+                            if not candidate.Column and not candidate.FullWidth and (candidate.Span or 1)==1 then
+                                entry=table.remove(ordered,j)
+                                table.insert(ordered,index,entry)
+                                section=entry.section
+                                break
+                            end
                         end
                     end
                 end
-            end
-            local span=section.FullWidth and count or math.min(count,section.Span or 1)
-            local column
-            ordinal=ordinal+1
-            if section.Column then
-                column=math.clamp(section.Column,1,count-span+1)
-            else
-                local best=math.huge
-                for candidate=1,count-span+1 do
-                    local level=0
-                    for i=candidate,candidate+span-1 do level=math.max(level,heights[i]) end
-                    if level<best then best=level; column=candidate end
+                local span=section.FullWidth and count or math.min(count,section.Span or 1)
+                local column
+                ordinal=ordinal+1
+                if section.Column then
+                    column=math.clamp(section.Column,1,count-span+1)
+                else
+                    local best=math.huge
+                    for candidate=1,count-span+1 do
+                        local level=0
+                        for i=candidate,candidate+span-1 do level=math.max(level,heights[i]) end
+                        if level<best then best=level; column=candidate end
+                    end
                 end
+                local top=0
+                for i=column,column+span-1 do top=math.max(top,heights[i]) end
+                local baseWidth=columnWidth*span+gap*(span-1)
+                local cardWidth=math.max(1,math.floor(math.min(baseWidth*(section.WidthFactor or 1),baseWidth)+.5))
+                local card=section.Frame
+                local oldWidth=card.Size.X.Offset
+                local minHeight=section.MinHeight or 0
+                section.BaseWidth=baseWidth
+                if oldWidth~=cardWidth or card.Size.Y.Offset~=minHeight or card.Size.X.Scale~=0 or card.Size.Y.Scale~=0 then
+                    section.LayoutWriting=true
+                    section.LayoutWidth,section.LayoutHeight=cardWidth,minHeight
+                    card.Size=UDim2.fromOffset(cardWidth,minHeight)
+                    section.LayoutWriting=false
+                end
+                card.Position=UDim2.fromOffset(12+(column-1)*(columnWidth+gap),top+14)
+                section.LayoutColumn=column
+                local cardHeight=math.max(minHeight,section.ParkedHeight or card.AbsoluteSize.Y/scale)
+                if section.ResizeGrip then
+                    if section.SyncResizeGrip then section.SyncResizeGrip() end
+                    section.ResizeGrip.Visible=not state.lock and not section.Moving
+                end
+                for i=column,column+span-1 do heights[i]=top+cardHeight+gap end
             end
-            local top=0
-            for i=column,column+span-1 do top=math.max(top,heights[i]) end
-            local baseWidth=columnWidth*span+gap*(span-1)
-            local cardWidth=math.max(1,math.floor(math.min(baseWidth*(section.WidthFactor or 1),baseWidth)+.5))
-            local card=section.Frame
-            local oldWidth=card.Size.X.Offset
-            local minHeight=section.MinHeight or 0
-            section.BaseWidth=baseWidth
-            if oldWidth~=cardWidth or card.Size.Y.Offset~=minHeight or card.Size.X.Scale~=0 or card.Size.Y.Scale~=0 then
-                section.LayoutWriting=true
-                section.LayoutWidth,section.LayoutHeight=cardWidth,minHeight
-                card.Size=UDim2.fromOffset(cardWidth,minHeight)
-                section.LayoutWriting=false
+            for i=1,count do height=math.max(height,heights[i]) end
+            if cache then
+                for _,entry in ipairs(original) do
+                    local f=entry.section.Frame
+                    entry.position,entry.size=f.Position,f.Size
+                    entry.height=entry.section.ParkedHeight or f.AbsoluteSize.Y/scale
+                end
+                cache[key]={cards=original,width=width,height=height,columns=count,gap=gap,scale=scale}
             end
-            card.Position=UDim2.fromOffset(12+(column-1)*(columnWidth+gap),top+14)
-            section.LayoutColumn=column
-            local cardHeight=math.max(minHeight,section.ParkedHeight or card.AbsoluteSize.Y/scale)
-            if section.ResizeGrip then
-                if section.SyncResizeGrip then section.SyncResizeGrip() end
-                section.ResizeGrip.Visible=not state.lock and not section.Moving
-            end
-            for i=column,column+span-1 do heights[i]=top+cardHeight+gap end
         end
-        local height=0
-        for i=1,count do height=math.max(height,heights[i]) end
         content.CanvasSize=px(0,height+8)
         updateScrollbar()
         for i,col in ipairs(cols) do
@@ -958,6 +1074,7 @@ function UI.CreateWindow(opts)
             col.Position=px(12+(i-1)*(columnWidth+gap),0)
         end
         if updateVirtualCards then updateVirtualCards() end
+        state.measure("Layout",started,active and active.Name)
     end
     local parking=block("Frame",body,content.Size,content.Position)
     parking.Visible=false
@@ -1183,22 +1300,27 @@ function UI.CreateWindow(opts)
     tabs:GetPropertyChangedSignal("CanvasPosition"):Connect(function() updateTabIndicator(false) end)
     local function refresh()
         if (state.batchDepth or 0)>0 then state.batchDirty=true; return end
+        local started=os.clock()
+        state.refreshTicket=nil
         local q=fold(search.Text)
         local swapped=state.swap(q)
         local global=stars or q~="" or state.filter~=nil
         if layout and subTabSidebar.Visible~=(showSubTabSidebar() and not collapsed) then layout() end
         updateSubTabButtons()
         state.updatePath()
-            favorite.BackgroundColor3=stars and Color3.new(1,1,1) or palette[2]
-        UI.SetIconColor(favoriteIcon,stars and rgb(20,22,25) or surfaceTextColor(2))
+        state.dynamic[favorite]=true
+        favorite.BackgroundColor3=stars and accent or palette[2]
+        UI.SetIconColor(favoriteIcon,stars and foreground(accent) or surfaceTextColor(2))
         if state.searchButton then
-            state.searchButton.BackgroundColor3=searchOpen and Color3.new(1,1,1) or palette[2]
-            UI.SetIconColor(searchIcon,searchOpen and rgb(20,22,25) or surfaceTextColor(2))
+            state.dynamic[state.searchButton]=true
+            state.searchButton.BackgroundColor3=searchOpen and accent or palette[2]
+            UI.SetIconColor(searchIcon,searchOpen and foreground(accent) or surfaceTextColor(2))
         end
         for _,entry in ipairs(toolbarButtons) do
             local selected=state.activeToolbar==entry
-            entry.Button.BackgroundColor3=selected and Color3.new(1,1,1) or palette[2]
-            UI.SetIconColor(entry.Icon,selected and rgb(20,22,25) or surfaceTextColor(2))
+            state.dynamic[entry.Button]=true
+            entry.Button.BackgroundColor3=selected and accent or palette[2]
+            UI.SetIconColor(entry.Icon,selected and foreground(accent) or surfaceTextColor(2))
         end
         for _,p in ipairs(pages) do
             local selected=p==active and not global and not state.homeVisible
@@ -1210,8 +1332,24 @@ function UI.CreateWindow(opts)
             end
         end
         updateTabIndicator(true)
-        local n,columnCount=0,0
-        for _,s in ipairs(sections) do
+        -- Global results and detached cards need the full tree. On a normal
+        -- switch only retire the previous page and evaluate the current one.
+        local scoped=active and not global and (state.floatingCount or 0)==0
+        local group=scoped and active.PageSections or sections
+        if not scoped or state.sectionCount~=#sections or state.fullRefresh then
+            group=sections
+        elseif state.lastPage and state.lastPage~=active then
+            for _,s in ipairs(state.lastPage.PageSections) do
+                s.Frame.Visible=false
+                if s.ResizeGrip then s.ResizeGrip.Visible=false end
+            end
+        end
+        state.lastPage=active
+        state.fullRefresh=not scoped
+        state.sectionCount=#sections
+        state.layoutGroup=scoped and active.PageSections or sections
+        local n=0
+        for _,s in ipairs(group) do
             local found=false
             local eligible=s.Floating or ((not state.localOnly or s.Page==active)
                 and (global or (active==s.Page and (not active.SubTabFilter or active.SubTabFilter(s)))))
@@ -1230,9 +1368,9 @@ function UI.CreateWindow(opts)
             end
             s.Frame.Visible=found and not s.Moving or false
             if s.StarButton then
-                s.StarButton.BackgroundColor3=s.Favorite and Color3.new(1,1,1) or palette[3]
+                s.StarButton.BackgroundColor3=s.Favorite and accent or palette[3]
                 s.StarButton.BackgroundTransparency=s.Favorite and 0 or (1-surfaceOpacity[3])
-                UI.SetIconColor(s.StarIcon,s.Favorite and rgb(20,22,25) or muted)
+                UI.SetIconColor(s.StarIcon,s.Favorite and foreground(accent) or state.detail or muted)
             end
             if s.ResizeGrip then s.ResizeGrip.Visible=found and not s.InPreview and not s.Moving and not state.lock and not s.ParentSection and not s.Floating end
             if s.GripButton then s.GripButton.Visible=not s.InPreview and not state.lock and not s.ParentSection and not s.Floating end
@@ -1250,8 +1388,8 @@ function UI.CreateWindow(opts)
             end
         end
         -- A matching nested section must keep its ancestors visible during search.
-        for i=#sections,1,-1 do
-            local child=sections[i]
+        for i=#group,1,-1 do
+            local child=group[i]
             if child.ParentSection and child.Frame.Visible then
                 child.ParentSection.Frame.Visible=true
                 if global or not child.ParentSection.Closed then child.ParentRow.Row.Visible=true end
@@ -1260,14 +1398,14 @@ function UI.CreateWindow(opts)
         requestSectionLayout()
         empty.Visible=n==0
         empty.Text=lang=="ru" and (stars and "Нет избранного" or "Нет совпадений") or (stars and "No favorites found" or "No matches")
+        state.measure("Refresh",started,active and active.Name)
     end
-    local queued=false
     local function schedule()
-        if queued then return end
-        queued=true
+        if state.refreshTicket or dead then return end
+        local ticket={}
+        state.refreshTicket=ticket
         task.defer(function()
-            queued=false
-            if not dead then refresh() end
+            if state.refreshTicket==ticket and not dead then refresh() end
         end)
     end
     favorite=caption(toolbar,"",px(34,31),px(4,10.5),panel,function()
@@ -1289,7 +1427,7 @@ function UI.CreateWindow(opts)
         local a,b=math.min(w,math.max(1,v.X-12)),math.min(h,math.max(1,v.Y-12))
         paneWidth=sidePaneWidth>0 and math.min(sidePaneWidth,math.floor(a*.38)) or 0
         local inset=paneWidth>0 and paneWidth+12 or 0
-        previewWidth=(active and active.Preview and not state.homeVisible and a>=680)
+        previewWidth=(active and active.Preview and not active.PreviewHidden and not state.homeVisible and a>=680)
             and math.min(active.PreviewWidth or 180,math.floor(a*.28)) or 0
         local rightInset=previewWidth>0 and previewWidth+16 or 0
         local subTabsVisible=showSubTabSidebar()
@@ -1312,7 +1450,7 @@ function UI.CreateWindow(opts)
         tabPreviewHost.BackgroundTransparency=active and active.PreviewFullHeight and 1 or 0
         tabPreviewHost.ZIndex=3
         for _,child in ipairs(tabPreviewHost:GetChildren()) do
-            if child:IsA("GuiObject") then child.Visible=active and child==active.Preview or false end
+            if child:IsA("GuiObject") then child.Visible=active and not active.PreviewHidden and child==active.Preview or false end
         end
         sidePane.Visible=paneWidth>0 and not collapsed
         sidePane.Position=px(12,(hideTabs or tabPosition=="Left") and 52 or 100)
@@ -1364,7 +1502,7 @@ function UI.CreateWindow(opts)
         local k=math.clamp(math.floor((a-left-inset-rightInset-subTabWidth-14)/342),1,capacity)
         local changed=count~=k
         count=k
-        layoutSections()
+        requestSectionLayout()
         if changed then schedule() end
     end
     function api:SetTabPosition(position)
@@ -1406,8 +1544,8 @@ function UI.CreateWindow(opts)
             safe(callback)
             if state.close and entry then
                 state.activeToolbar=entry
-                entry.Button.BackgroundColor3=Color3.new(1,1,1)
-                UI.SetIconColor(entry.Icon,rgb(20,22,25))
+                entry.Button.BackgroundColor3=accent
+                UI.SetIconColor(entry.Icon,foreground(accent))
             end
         end)
         button.Name=name
@@ -1737,6 +1875,7 @@ function UI.CreateWindow(opts)
         releaseHeldKeybinds()
     end)
     function api:SetVisible(value)
+        local started=os.clock()
         if mini then mini.Visible=false end
         if miniClose then miniClose.Visible=false end
         release()
@@ -1747,6 +1886,7 @@ function UI.CreateWindow(opts)
             GuiService.SelectedObject=nil
         end
         tip.Visible=false
+        if value then state.measure("Open",started,active and active.Name) end
     end
     local function selectNextControl(backward,container,direction)
         container=container or win
@@ -2024,6 +2164,8 @@ function UI.CreateWindow(opts)
         dead=true
         if id and instances[id]==api then instances[id]=nil end
         if not guiDestroying then safe(function() gui.Enabled=false end) end
+        ctx.windowOwners[gui]=nil
+        table.clear(state.appearanceHandlers)
         for stop in pairs(state.visibilityStops) do stop() end
         safe(neonMotion,false)
         if state.borderTween then safe(state.borderTween.Cancel,state.borderTween) end
@@ -2061,7 +2203,7 @@ function UI.CreateWindow(opts)
     function api:IsDestroyed() return dead==true end
     local function popup(anchor,width,height,onClose,closeOnly)
         closeFloat()
-        local layer=createBlock("TextButton",root,UDim2.fromScale(1,1),nil,base)
+        local layer=createBlock("TextButton",root,UDim2.fromScale(1,1),nil,palette[1])
         state.popupLayer=layer
         layer.Text=""
         layer.AutoButtonColor=false
@@ -2330,7 +2472,7 @@ function UI.CreateWindow(opts)
         info.TextTruncate=Enum.TextTruncate.None
         header.TextColor3=surfaceTextColor(2)
         info.TextColor3=header.TextColor3
-        createCaption(box,lang=="ru" and "Отмена" or "Cancel",rect(.5,-24,0,34),px(16,151),field,closeFloat)
+        createCaption(box,lang=="ru" and "Отмена" or "Cancel",rect(.5,-24,0,34),px(16,151),palette[3],closeFloat)
         createCaption(box,yes or "OK",rect(.5,-24,0,34),rect(.5,8,0,151),rgb(170,53,71),function()
             closeFloat()
             fn()
@@ -2349,7 +2491,7 @@ function UI.CreateWindow(opts)
         local title=createCaption(box,t("Configurations","Конфигурации"),px(250,34),px(16,8))
         title.TextSize=21; title.Font=Enum.Font.GothamBold
         api:StyleNeonText(title)
-        local close=createCaption(box,"×",px(32,30),rect(1,-44,0,10),field,closeFloat)
+        local close=createCaption(box,"×",px(32,30),rect(1,-44,0,10),palette[3],closeFloat)
         close.TextSize=28; close.Font=Enum.Font.GothamBold
         local boxWidth=box.AbsoluteSize.X/scale
         local leftWidth=math.clamp(boxWidth*.36,150,248)
@@ -2363,16 +2505,16 @@ function UI.CreateWindow(opts)
         local newMode=false
         local populate,saveNew,commitEdit
         local addButton,newSaveButton,cancelNewButton,editInput
-        local search=createBlock("TextBox",leftPane,px(leftWidth-64,32),px(12,12),field,6)
+        local search=createBlock("TextBox",leftPane,px(leftWidth-64,32),px(12,12),palette[3],6)
         search.PlaceholderText=t("Search configurations","Поиск конфигураций")
         search.Text=""; search.TextColor3=surfaceTextColor(3); search.ClearTextOnFocus=false
         search.TextXAlignment=Enum.TextXAlignment.Left
         make("UIPadding",search,{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,6)})
         outlineControl(search)
-        local name=createBlock("TextBox",leftPane,px(120,32),px(12,12),field,6)
+        local name=createBlock("TextBox",leftPane,px(120,32),px(12,12),palette[3],6)
         name.PlaceholderText=t("New config name","Имя нового конфига")
         name.Text=""; name.TextColor3=surfaceTextColor(3); name.ClearTextOnFocus=false; name.Visible=false
-        addButton=createCaption(leftPane,"+",px(32,32),px(leftWidth-44,12),field,function()
+        addButton=createCaption(leftPane,"+",px(32,32),px(leftWidth-44,12),palette[3],function()
             search.Text=""
             newMode=true; search.Visible=false; addButton.Visible=false; name.Visible=true
             newSaveButton.Visible=true; cancelNewButton.Visible=true
@@ -2384,7 +2526,7 @@ function UI.CreateWindow(opts)
             if saveNew then saveNew() end
         end)
         newSaveButton.TextColor3=foreground(accent); newSaveButton.Visible=false
-        cancelNewButton=createCaption(leftPane,"×",px(30,32),px(198,12),field,function()
+        cancelNewButton=createCaption(leftPane,"×",px(30,32),px(198,12),palette[3],function()
             newMode=false; name.Text=""; name.Visible=false; newSaveButton.Visible=false
             cancelNewButton.Visible=false; search.Visible=true; addButton.Visible=true
         end)
@@ -2438,7 +2580,7 @@ function UI.CreateWindow(opts)
             rect(1,-28,0,22),px(14,51))
         detailHint.TextWrapped=true; detailHint.TextSize=12; detailHint.TextColor3=surfaceTextColor(2)
         local renameMenu
-        local renameButton=createCaption(detail,"⋯",px(34,30),rect(1,-48,0,12),field,function()
+        local renameButton=createCaption(detail,"⋯",px(34,30),rect(1,-48,0,12),palette[3],function()
             if selected and renameMenu then renameMenu.Visible=not renameMenu.Visible end
         end)
         renameButton.TextSize=20; renameButton.TextXAlignment=Enum.TextXAlignment.Center
@@ -2460,7 +2602,7 @@ function UI.CreateWindow(opts)
         local previewModified=previewRow(t("Modified","Изменён"),94)
         renameMenu=createBlock("Frame",detail,px(132,36),rect(1,-146,0,46),palette[2],6)
         renameMenu.ZIndex=5; renameMenu.Visible=false
-        local renameAction=createCaption(renameMenu,t("Rename","Переименовать"),rect(1,0,1,0),px(0,0),field,function()
+        local renameAction=createCaption(renameMenu,t("Rename","Переименовать"),rect(1,0,1,0),px(0,0),palette[3],function()
             renameMenu.Visible=false
             if selected then editing=true; mode="rename"; populate(); editInput:CaptureFocus() end
         end)
@@ -2471,7 +2613,7 @@ function UI.CreateWindow(opts)
             if commitEdit then commitEdit() end
         end)
         editSave.TextColor3=foreground(accent); editSave.Visible=false
-        local editCancel=createCaption(detail,t("Cancel","Отмена"),rect(.5,-20,0,34),rect(.5,6,0,144),field,function()
+        local editCancel=createCaption(detail,t("Cancel","Отмена"),rect(.5,-20,0,34),rect(.5,6,0,144),palette[3],function()
             editing=nil; mode=nil; populate()
         end)
         editCancel.Visible=false
@@ -2483,18 +2625,18 @@ function UI.CreateWindow(opts)
         end)
         loadButton.TextColor3=foreground(accent)
         outlineControl(loadButton)
-        local duplicateButton=createCaption(detail,t("Duplicate","Дублировать"),px(actionWidth,36),px(14+actionWidth+actionGap,actionY),field,function()
+        local duplicateButton=createCaption(detail,t("Duplicate","Дублировать"),px(actionWidth,36),px(14+actionWidth+actionGap,actionY),palette[3],function()
             if selected then editing=true; mode="duplicate"; populate(); editInput:CaptureFocus() end
         end)
         outlineControl(duplicateButton)
-        local deleteButton=createCaption(detail,t("Delete","Удалить"),px(actionWidth,36),px(14+(actionWidth+actionGap)*2,actionY),field,function()
+        local deleteButton=createCaption(detail,t("Delete","Удалить"),px(actionWidth,36),px(14+(actionWidth+actionGap)*2,actionY),palette[3],function()
             if not selected then return end
             local removing=selected
             self:Confirm(t("Delete configuration?","Удалить конфигурацию?"),removing,function()
                 if execute(remove,removing) then self:ShowConfigManager(options) end
             end,t("Delete","Удалить"))
         end)
-        deleteButton.BackgroundColor3=field:Lerp(rgb(155,57,65),.23)
+        deleteButton.BackgroundColor3=palette[3]:Lerp(rgb(155,57,65),.23)
         outlineControl(deleteButton)
         local function date(value)
             if type(value)~="number" then return t("Unknown","Неизвестно") end
@@ -2520,7 +2662,7 @@ function UI.CreateWindow(opts)
             stack(list,false,4)
             local rowByName={}
             for i,n in ipairs(visible) do
-                local row=createCaption(list,n,rect(1,0,0,34),nil,selected==n and palette[3]:Lerp(accent,.2) or field,function()
+                local row=createCaption(list,n,rect(1,0,0,34),nil,selected==n and palette[3]:Lerp(accent,.2) or palette[3],function()
                     local activeDrag=state.configDrag
                     if activeDrag and activeDrag.name==n and activeDrag.ghost then return end
                     if state.configDragSuppressName==n and os.clock()<(state.configDragSuppressUntil or 0) then return end
@@ -2697,7 +2839,7 @@ function UI.CreateWindow(opts)
                 self:Notify(t("Choose a different name","Укажи другое имя"),3,"Warning")
             end
         end
-        local restore=createCaption(box,t("Restore defaults","Восстановить по умолчанию"),rect(1,-32,0,32),rect(0,16,1,-54),field,function()
+        local restore=createCaption(box,t("Restore defaults","Восстановить по умолчанию"),rect(1,-32,0,32),rect(0,16,1,-54),palette[3],function()
             if not options.Restore then
                 self:Notify(t("No defaults callback provided","Сброс не подключён"),4,"Warning"); return
             end
@@ -2713,8 +2855,8 @@ function UI.CreateWindow(opts)
         for _,entry in ipairs(toolbarButtons) do
             if entry.Kind=="config" then
                 state.activeToolbar=entry
-                entry.Button.BackgroundColor3=Color3.new(1,1,1)
-                UI.SetIconColor(entry.Icon,rgb(20,22,25))
+                entry.Button.BackgroundColor3=accent
+                UI.SetIconColor(entry.Icon,foreground(accent))
                 break
             end
         end
@@ -2729,7 +2871,7 @@ function UI.CreateWindow(opts)
     function api:ContextMenu(anchor,items)
         local box=popup(anchor,212,12+32*#items)
         for i,v in ipairs(items) do
-            createCaption(box,v[1],rect(1,-12,0,29),px(6,6+(i-1)*32),field,function()
+            createCaption(box,v[1],rect(1,-12,0,29),px(6,6+(i-1)*32),palette[3],function()
                 closeFloat()
                 v[2]()
             end)
@@ -2738,6 +2880,17 @@ function UI.CreateWindow(opts)
 
     function api:SetAccent(value,classic)
         accent=value
+        state.detail=theme=="Carbon" and accent.R==accent.G and accent.G==accent.B and muted
+            or surfaceTextColor(2):Lerp(accent,.24):Lerp(palette[2],.24)
+        for obj in pairs(state.decorations) do obj.BackgroundColor3=state.detail end
+        tabPreviewHost.BackgroundColor3=palette[2]
+        tip.BackgroundColor3=palette[3]
+        mark.BackgroundColor3=palette[2]
+        tabs.ScrollBarImageColor3=state.detail
+        scrollThumb.BackgroundColor3=state.detail
+        if state.eyebrow then state.eyebrow.TextColor3=accent end
+        state.appearanceChanged()
+        updateSubTabButtons()
         state.tintSidebarArrow()
         self:SetNeonAccent(value,classic)
         state.updatePath()
@@ -2747,14 +2900,25 @@ function UI.CreateWindow(opts)
                 ColorSequenceKeypoint.new(1,border.Color)})
         end
         edgeHover(false)
-        if stars then UI.SetIconColor(favoriteIcon,rgb(20,22,25)) end
-        if active and not stars and search.Text=="" then
+        if stars then favorite.BackgroundColor3=accent; UI.SetIconColor(favoriteIcon,foreground(accent)) end
+        if state.activeToolbar then
+            state.activeToolbar.Button.BackgroundColor3=accent
+            UI.SetIconColor(state.activeToolbar.Icon,foreground(accent))
+        end
+        if searchOpen and state.searchButton then
+            state.searchButton.BackgroundColor3=accent
+            UI.SetIconColor(searchIcon,foreground(accent))
+        end
+        if active and not stars and search.Text=="" and not state.homeVisible and not state.filter then
             active.Button.BackgroundColor3=accent
             active.Button.TextColor3=foreground(accent)
         end
-        for _,s in ipairs(sections) do s.Header.TextColor3=surfaceTextColor(2) s.Rail.BackgroundColor3=accent end
         for _,s in ipairs(sections) do
-            if s.StarIcon and s.Favorite then UI.SetIconColor(s.StarIcon,rgb(20,22,25)) end
+            s.Header.TextColor3=surfaceTextColor(2)
+            s.Rail.BackgroundColor3=accent
+            if s.Rule then s.Rule.BackgroundColor3=border.Color end
+            if s.StarIcon then UI.SetIconColor(s.StarIcon,s.Favorite and foreground(accent) or state.detail) end
+            if s.StarButton and s.Favorite then s.StarButton.BackgroundColor3=accent end
         end
         for _,c in ipairs(controls) do
             if c.Tinted then c.Paint() end
@@ -2782,26 +2946,35 @@ function UI.CreateWindow(opts)
     function api:SetThemeTransitions(enabled)
         state.themeTransitions=enabled==true
     end
-    function api:SetTheme(name,transition)
+    function state.endColorTweens(index)
+        for tween,entry in pairs(activeAnimations) do
+            if entry.properties.BackgroundColor3 and (not index or surfaces[entry.object]==index) then
+                tween:Cancel()
+                activeAnimations[tween]=nil
+            end
+        end
+    end
+    function api:SetTheme(name,transition,colors,classic)
         local t=assert(themes[name],"Unknown theme")
+        state.endColorTweens()
         theme=name
         state.activeCustomTheme=nil
         textOverride=nil
         local animated=(transition==nil and state.themeTransitions or transition==true) and motion
-        for i=1,3 do palette[i]=Color3.fromHex(t[i]) end
-        updateChrome()
+        for i=1,3 do palette[i]=colors and colors[i] or Color3.fromHex(t[i]) end
         for obj,i in pairs(surfaces) do
-            if not chromeGradientObjects[obj] then
-                if animated then animate(obj,.22,{BackgroundColor3=palette[i]}) else obj.BackgroundColor3=palette[i] end
+            if not chromeGradientObjects[obj] and not state.dynamic[obj] then
+                if animated and obj.BackgroundColor3~=palette[i] and self:IsShowing(obj) then
+                    animate(obj,.22,{BackgroundColor3=palette[i]})
+                else obj.BackgroundColor3=palette[i] end
             end
         end
         for obj in pairs(fonts) do obj.TextColor3=surfaceTextColor(surfaces[obj] or 2) end
         for label in pairs(neonLabels) do if label.Parent then label.TextColor3=Color3.new(1,1,1) end end
         for obj,i in pairs(surfaces) do if obj:IsA("TextBox") then obj.TextColor3=foreground(palette[i]) end end
-        for _,c in ipairs(controls) do if c.Alpha then c.Paint() end end
         search.TextColor3=surfaceTextColor(3)
         UI.SetIconColor(searchIcon,surfaceTextColor(2))
-        api:SetAccent(Color3.fromHex(t[4]))
+        api:SetAccent(colors and colors[4] or Color3.fromHex(t[4]),classic)
         refresh()
     end
     function api:SetCompact(enabled)
@@ -2833,7 +3006,7 @@ function UI.CreateWindow(opts)
             for _,section in ipairs(sections) do
                 if section.FinishCollapse then section.FinishCollapse() end
             end
-            if state.tabFade then state.tabFade:Destroy(); state.tabFade=nil end
+            if state.tabFade then state.fadeTween:Cancel(); state.tabFade.Visible=false end
             if searchTween then
                 searchTween:Cancel()
                 searchTween=nil
@@ -2863,201 +3036,204 @@ function UI.CreateWindow(opts)
         w,h=math.max(320,width),math.max(240,height)
         layout()
     end
-    local feed=block("Frame",root,rect(.9,0,0,154),rect(.5,0,1,-168))
-    feed.AnchorPoint=Vector2.new(.5,0)
-    feed.ZIndex=25
-    local constraint=make("UISizeConstraint",feed,{MaxSize=Vector2.new(390,154)})
-    local feedLayout=stack(feed,false,7)
     local notices={Side="Right",Vertical="Bottom",Duration=3,Limit=3,Margin=16,Width=340,
         SoundEnabled=true,SoundId="rbxassetid://12221990",SoundVolume=0.18}
-    local notificationSound=make("Sound",gui,{Name="NineUINotification"})
-    notificationIconStates=setmetatable({},{__mode="k"})
-    function api:SetNotifications(config)
-        for k,v in pairs(config) do notices[k]=v end
-        local right=notices.Side~="Left"
-        local bottom=notices.Vertical~="Top"
-        notices.Limit=math.clamp(math.floor(notices.Limit),1,6)
-        local height=notices.Limit*(state.notificationCards and 73 or 55)
-        local m=notices.Margin
-        feed.Size=rect(.9,0,0,height)
-        constraint.MaxSize=Vector2.new(notices.Width,height)
-        feed.AnchorPoint=Vector2.new(right and 1 or 0,bottom and 1 or 0)
-        feed.Position=rect(right and 1 or 0,right and -m or m,bottom and 1 or 0,bottom and -m or m)
-        feedLayout.VerticalAlignment=bottom and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
-    end
-    api:SetNotifications(opts.Notifications or {})
-    local queue,live={},0
-    local colors={Error=rgb(233,92,102),Success=rgb(92,210,157),Warning=rgb(255,191,85),Info=rgb(110,174,255)}
-    function api:GetNotificationColor(kind)
-        local custom=notices["Color"..kind]
-        if type(custom)=="string" then
-            local ok,c=pcall(Color3.fromHex,custom)
-            if ok then return c end
+    do -- Keep notification internals local to this block.
+        local feed=block("Frame",root,rect(.9,0,0,154),rect(.5,0,1,-168))
+        feed.AnchorPoint=Vector2.new(.5,0)
+        feed.ZIndex=25
+        local constraint=make("UISizeConstraint",feed,{MaxSize=Vector2.new(390,154)})
+        local feedLayout=stack(feed,false,7)
+        local notificationSound=make("Sound",gui,{Name="NineUINotification"})
+        notificationIconStates=setmetatable({},{__mode="k"})
+        function api:SetNotifications(config)
+            for k,v in pairs(config) do notices[k]=v end
+            local right=notices.Side~="Left"
+            local bottom=notices.Vertical~="Top"
+            state.appearanceChanged()
+            notices.Limit=math.clamp(math.floor(notices.Limit),1,6)
+            local height=notices.Limit*(state.notificationCards and 73 or 55)
+            local m=notices.Margin
+            feed.Size=rect(.9,0,0,height)
+            constraint.MaxSize=Vector2.new(notices.Width,height)
+            feed.AnchorPoint=Vector2.new(right and 1 or 0,bottom and 1 or 0)
+            feed.Position=rect(right and 1 or 0,right and -m or m,bottom and 1 or 0,bottom and -m or m)
+            feedLayout.VerticalAlignment=bottom and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
         end
-        if kind=="Info" then return accent end
-        return colors[kind] or accent
-    end
-    function api:RenderNotificationCard(parent,kind,message,interactive,onClose,onAction)
-        local tint=self:GetNotificationColor(kind)
-        local card=createBlock("Frame",parent,rect(1,0,0,66),nil,palette[2],8)
-        local outline=make("UIStroke",card,{Color=tint,Transparency=.42,Thickness=1})
-        createBlock("Frame",card,px(3,46),px(0,10),tint,2)
-        local iconBack=createBlock("Frame",card,px(28,28),px(12,10),palette[3],14)
-        local glyphs={Info="i",Success="✓",Warning="!",Error="×"}
-        local symbol=createCaption(iconBack,motion and (glyphs[kind] or "i") or "!",UDim2.fromScale(1,1))
-        symbol.TextXAlignment=Enum.TextXAlignment.Center; symbol.Font=Enum.Font.GothamBold; symbol.TextSize=17
-        symbol.TextColor3=tint
-        local symbolScale=make("UIScale",symbol,{Scale=1})
-        local iconTween
-        local function setIconMotion(enabled)
-            if iconTween then iconTween:Cancel(); iconTween=nil end
-            symbol.Text=enabled and (glyphs[kind] or "i") or "!"
-            symbol.Rotation=0; symbol.TextTransparency=0; symbolScale.Scale=1
-            iconBack.Position=px(12,10)
-            if not enabled then return end
-            if kind=="Info" then
-                iconTween=Tween:Create(symbolScale,TweenInfo.new(.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Scale=1.12})
-            elseif kind=="Success" then
-                iconTween=Tween:Create(symbolScale,TweenInfo.new(.55,Enum.EasingStyle.Back,Enum.EasingDirection.Out,-1,true),{Scale=1.14})
-            elseif kind=="Warning" then
-                iconTween=Tween:Create(iconBack,TweenInfo.new(.36,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Position=px(12,12)})
-            else
-                iconTween=Tween:Create(symbol,TweenInfo.new(.12,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Rotation=7})
+        api:SetNotifications(opts.Notifications or {})
+        local queue,live={},0
+        local colors={Error=rgb(233,92,102),Success=rgb(92,210,157),Warning=rgb(255,191,85),Info=rgb(110,174,255)}
+        function api:GetNotificationColor(kind)
+            local custom=notices["Color"..kind]
+            if type(custom)=="string" then
+                local ok,c=pcall(Color3.fromHex,custom)
+                if ok then return c end
             end
-            if self:IsShowing(card) then iconTween:Play() end
+            if kind=="Info" then return accent end
+            return colors[kind] or accent
         end
-        self:WatchVisibility(card,function(shown)
-            if iconTween then
-                if shown then iconTween:Play() else iconTween:Pause() end
+        function api:RenderNotificationCard(parent,kind,message,interactive,onClose,onAction)
+            local tint=self:GetNotificationColor(kind)
+            local card=createBlock("Frame",parent,rect(1,0,0,66),nil,palette[2],8)
+            local outline=make("UIStroke",card,{Color=tint,Transparency=.42,Thickness=1})
+            createBlock("Frame",card,px(3,46),px(0,10),tint,2)
+            local iconBack=createBlock("Frame",card,px(28,28),px(12,10),palette[3],14)
+            local glyphs={Info="i",Success="✓",Warning="!",Error="×"}
+            local symbol=createCaption(iconBack,motion and (glyphs[kind] or "i") or "!",UDim2.fromScale(1,1))
+            symbol.TextXAlignment=Enum.TextXAlignment.Center; symbol.Font=Enum.Font.GothamBold; symbol.TextSize=17
+            symbol.TextColor3=tint
+            local symbolScale=make("UIScale",symbol,{Scale=1})
+            local iconTween
+            local function setIconMotion(enabled)
+                if iconTween then iconTween:Cancel(); iconTween=nil end
+                symbol.Text=enabled and (glyphs[kind] or "i") or "!"
+                symbol.Rotation=0; symbol.TextTransparency=0; symbolScale.Scale=1
+                iconBack.Position=px(12,10)
+                if not enabled then return end
+                if kind=="Info" then
+                    iconTween=Tween:Create(symbolScale,TweenInfo.new(.8,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Scale=1.12})
+                elseif kind=="Success" then
+                    iconTween=Tween:Create(symbolScale,TweenInfo.new(.55,Enum.EasingStyle.Back,Enum.EasingDirection.Out,-1,true),{Scale=1.14})
+                elseif kind=="Warning" then
+                    iconTween=Tween:Create(iconBack,TweenInfo.new(.36,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Position=px(12,12)})
+                else
+                    iconTween=Tween:Create(symbol,TweenInfo.new(.12,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Rotation=7})
+                end
+                if self:IsShowing(card) then iconTween:Play() end
             end
-        end)
-        notificationIconStates[card]=setIconMotion
-        card.Destroying:Once(function()
-            if iconTween then iconTween:Cancel(); iconTween=nil end
-            notificationIconStates[card]=nil
-        end)
-        setIconMotion(motion)
-        local labels={Info="Информация",Success="Успешно",Warning="Предупреждение",Error="Ошибка"}
-        local heading=createCaption(card,lang=="ru" and (labels[kind] or kind) or kind,rect(1,-82,0,20),px(48,7))
-        heading.Font=Enum.Font.GothamBold; heading.TextColor3=tint
-        local label=createCaption(card,message,rect(1,-82,0,23),px(48,27),nil,onAction)
-        label.TextXAlignment=Enum.TextXAlignment.Left
-        if interactive then
-            local close=createCaption(card,"×",px(24,24),rect(1,-30,0,7),nil,onClose)
-            close.TextSize=22; close.Font=Enum.Font.GothamBold
-        end
-        local track=createBlock("Frame",card,rect(1,-24,0,4),px(12,57),palette[3],2)
-        local progress=createBlock("Frame",track,rect(.65,0,1,0),nil,tint,2)
-        return card,progress,outline,heading,label
-    end
-    local function pump()
-        if dead or #queue==0 or live>=notices.Limit then return end
-        local n=table.remove(queue,1)
-        if notices.SoundEnabled and type(notices.SoundId)=="string" and notices.SoundId~="" then
-            pcall(function()
-                notificationSound.SoundId=notices.SoundId
-                notificationSound.Volume=math.clamp(tonumber(notices.SoundVolume) or 0.4,0,1)
-                notificationSound.TimePosition=0
-                notificationSound:Play()
+            self:WatchVisibility(card,function(shown)
+                if iconTween then
+                    if shown then iconTween:Play() else iconTween:Pause() end
+                end
             end)
-        end
-        live=live+1
-        local done,paused=false,false
-        local holder=createBlock("Frame",feed,rect(1,0,0,48))
-        local node,progress
-        if state.notificationCards then
-            local ok,card,bar=pcall(function()
-                return api:RenderNotificationCard(holder,n.kind,n.text,false)
+            notificationIconStates[card]=setIconMotion
+            card.Destroying:Once(function()
+                if iconTween then iconTween:Cancel(); iconTween=nil end
+                notificationIconStates[card]=nil
             end)
-            if ok then node,progress=card,bar; holder.Size=rect(1,0,0,66) end
+            setIconMotion(motion)
+            local labels={Info="Информация",Success="Успешно",Warning="Предупреждение",Error="Ошибка"}
+            local heading=createCaption(card,lang=="ru" and (labels[kind] or kind) or kind,rect(1,-82,0,20),px(48,7))
+            heading.Font=Enum.Font.GothamBold; heading.TextColor3=tint
+            local label=createCaption(card,message,rect(1,-82,0,23),px(48,27),nil,onAction)
+            label.TextXAlignment=Enum.TextXAlignment.Left
+            if interactive then
+                local close=createCaption(card,"×",px(24,24),rect(1,-30,0,7),nil,onClose)
+                close.TextSize=22; close.Font=Enum.Font.GothamBold
+            end
+            local track=createBlock("Frame",card,rect(1,-24,0,4),px(12,57),palette[3],2)
+            local progress=createBlock("Frame",track,rect(.65,0,1,0),nil,tint,2)
+            return card,progress,outline,heading,label
         end
-        if not node then
-            node=createBlock("Frame",holder,rect(1,0,0,48),nil,panel,6)
-            make("UIStroke",node,{Color=colors[n.kind] or accent,Transparency=.35})
-        end
-        node.Position=px(notices.Side=="Left" and -65 or 65,0)
-        animate(node,.24,{Position=px(0,0)})
-        local function finish()
-            if done or dead then return end
-            done=true
-            animate(node,.14,{Position=rect(notices.Side=="Left" and -1 or 1,0,0,0)})
-            task.delay(motion and .14/state.speed or 0,function()
-                if dead or gui.Parent==nil then return end
-                holder:Destroy()
-                live=live-1
-                pump()
+        local function pump()
+            if dead or #queue==0 or live>=notices.Limit then return end
+            local n=table.remove(queue,1)
+            if notices.SoundEnabled and type(notices.SoundId)=="string" and notices.SoundId~="" then
+                pcall(function()
+                    notificationSound.SoundId=notices.SoundId
+                    notificationSound.Volume=math.clamp(tonumber(notices.SoundVolume) or 0.4,0,1)
+                    notificationSound.TimePosition=0
+                    notificationSound:Play()
+                end)
+            end
+            live=live+1
+            local done,paused=false,false
+            local holder=createBlock("Frame",feed,rect(1,0,0,48))
+            local node,progress
+            if state.notificationCards then
+                local ok,card,bar=pcall(function()
+                    return api:RenderNotificationCard(holder,n.kind,n.text,false)
+                end)
+                if ok then node,progress=card,bar; holder.Size=rect(1,0,0,66) end
+            end
+            if not node then
+                node=createBlock("Frame",holder,rect(1,0,0,48),nil,palette[2],6)
+                make("UIStroke",node,{Color=colors[n.kind] or accent,Transparency=.35})
+            end
+            node.Position=px(notices.Side=="Left" and -65 or 65,0)
+            animate(node,.24,{Position=px(0,0)})
+            local function finish()
+                if done or dead then return end
+                done=true
+                animate(node,.14,{Position=rect(notices.Side=="Left" and -1 or 1,0,0,0)})
+                task.delay(motion and .14/state.speed or 0,function()
+                    if dead or gui.Parent==nil then return end
+                    holder:Destroy()
+                    live=live-1
+                    pump()
+                end)
+            end
+            if not progress then createCaption(node,n.text,rect(1,-42,1,-4),px(6,0),nil,function()
+                if done or dead then return end
+                finish()
+                if n.action then safe(n.action) end
             end)
-        end
-        if not progress then createCaption(node,n.text,rect(1,-42,1,-4),px(6,0),nil,function()
-            if done or dead then return end
-            finish()
-            if n.action then safe(n.action) end
-        end)
-        end
-        if progress and n.action then
-            createCaption(node,"",rect(1,-36,0,50),px(0,0),nil,function() finish(); safe(n.action) end).BackgroundTransparency=1
-        end
-        createCaption(node,"x",px(30,28),rect(1,-34,0,4),nil,finish)
-        local line=progress or createBlock("Frame",node,rect(1,0,0,2),rect(0,0,1,-2),colors[n.kind] or accent)
-        node.MouseEnter:Connect(function() paused=true end)
-        node.MouseLeave:Connect(function() paused=false end)
-        local remaining=n.duration
-        local function tickNotice()
-            if done or dead or gui.Parent==nil then return end
-            if not paused then remaining=remaining-.1 end
-            if remaining<=0 then finish() return end
-            if motion then
-                if progress then line.Size=rect(math.clamp(remaining/n.duration,0,1),0,1,0)
-                else line.Size=rect(remaining/n.duration,0,0,2) end
+            end
+            if progress and n.action then
+                createCaption(node,"",rect(1,-36,0,50),px(0,0),nil,function() finish(); safe(n.action) end).BackgroundTransparency=1
+            end
+            createCaption(node,"x",px(30,28),rect(1,-34,0,4),nil,finish)
+            local line=progress or createBlock("Frame",node,rect(1,0,0,2),rect(0,0,1,-2),colors[n.kind] or accent)
+            node.MouseEnter:Connect(function() paused=true end)
+            node.MouseLeave:Connect(function() paused=false end)
+            local remaining=n.duration
+            local function tickNotice()
+                if done or dead or gui.Parent==nil then return end
+                if not paused then remaining=remaining-.1 end
+                if remaining<=0 then finish() return end
+                if motion then
+                    if progress then line.Size=rect(math.clamp(remaining/n.duration,0,1),0,1,0)
+                    else line.Size=rect(remaining/n.duration,0,0,2) end
+                end
+                task.delay(.1,tickNotice)
             end
             task.delay(.1,tickNotice)
         end
-        task.delay(.1,tickNotice)
-    end
-    function api:Notify(message,seconds,kind,action)
-        if dead or gui.Parent==nil then return end
-        local last=state.logs[#state.logs]
-        if last and last.text==tostring(message) and os.clock()-last.at<.5 then return end
-        local n={text=tostring(message),duration=seconds or notices.Duration,kind=kind or "Info",at=os.clock(),action=action}
-        bounded(state.logs,n)
-        bounded(queue,n)
-        pump()
-    end
-    function api:EnableNotificationCards(enabled)
-        state.notificationCards=enabled==true
-        self:SetNotifications({})
-    end
-    function api:ResetNotificationColors()
-        for _,kind in ipairs({"Info","Success","Warning","Error"}) do notices["Color"..kind]=nil end
-    end
-    function api:CreateNotificationPreview(parent,kind)
-        local frame=createBlock("Frame",parent,rect(1,0,1,0))
-        local current,lastAppearance
-        local function update(newKind)
-            if newKind then kind=newKind end
-            local appearance=table.concat({kind or "Info",lang,tostring(palette[1]),tostring(palette[2]),
-                tostring(palette[3]),tostring(accent),tostring(notices.ColorInfo),tostring(notices.ColorSuccess),
-                tostring(notices.ColorWarning),tostring(notices.ColorError)},"|")
-            if current and appearance==lastAppearance then return end
-            lastAppearance=appearance
-            if current then current:Destroy() end
-            current=self:RenderNotificationCard(frame,kind or "Info",lang=="ru" and "Пример уведомления" or "Notification preview",false)
-            current.Size=rect(1,-16,0,66)
-            current.AnchorPoint=Vector2.new(.5,.5)
-            current.Position=UDim2.fromScale(.5,.5)
+        function api:Notify(message,seconds,kind,action)
+            if dead or gui.Parent==nil then return end
+            local last=state.logs[#state.logs]
+            if last and last.text==tostring(message) and os.clock()-last.at<.5 then return end
+            local n={text=tostring(message),duration=seconds or notices.Duration,kind=kind or "Info",at=os.clock(),action=action}
+            bounded(state.logs,n)
+            bounded(queue,n)
+            pump()
         end
-        update()
-        state.noticePreviewUpdates=state.noticePreviewUpdates or setmetatable({},{__mode="k"})
-        state.noticePreviewUpdates[frame]=update
-        frame.Destroying:Once(function() state.noticePreviewUpdates[frame]=nil end)
-        return frame,update
-    end
-    function api:PreviewNotification(kind)
-        self:Notify(lang=="ru" and "Пример уведомления" or "Notification preview",notices.Duration,kind or "Info")
-    end
-    function api:NotificationPosition(position,anchor)
-        feed.Position=position
-        feed.AnchorPoint=anchor or Vector2.zero
+        function api:EnableNotificationCards(enabled)
+            state.notificationCards=enabled==true
+            self:SetNotifications({})
+        end
+        function api:ResetNotificationColors()
+            for _,kind in ipairs({"Info","Success","Warning","Error"}) do notices["Color"..kind]=nil end
+        end
+        function api:CreateNotificationPreview(parent,kind)
+            local frame=createBlock("Frame",parent,rect(1,0,1,0))
+            local current,lastAppearance
+            local function update(newKind)
+                if newKind then kind=newKind end
+                local appearance=table.concat({kind or "Info",lang,tostring(palette[1]),tostring(palette[2]),
+                    tostring(palette[3]),tostring(accent),tostring(notices.ColorInfo),tostring(notices.ColorSuccess),
+                    tostring(notices.ColorWarning),tostring(notices.ColorError)},"|")
+                if current and appearance==lastAppearance then return end
+                lastAppearance=appearance
+                if current then current:Destroy() end
+                current=self:RenderNotificationCard(frame,kind or "Info",lang=="ru" and "Пример уведомления" or "Notification preview",false)
+                current.Size=rect(1,-16,0,66)
+                current.AnchorPoint=Vector2.new(.5,.5)
+                current.Position=UDim2.fromScale(.5,.5)
+            end
+            update()
+            state.noticePreviewUpdates=state.noticePreviewUpdates or setmetatable({},{__mode="k"})
+            state.noticePreviewUpdates[frame]=update
+            frame.Destroying:Once(function() state.noticePreviewUpdates[frame]=nil end)
+            return frame,update
+        end
+        function api:PreviewNotification(kind)
+            self:Notify(lang=="ru" and "Пример уведомления" or "Notification preview",notices.Duration,kind or "Info")
+        end
+        function api:NotificationPosition(position,anchor)
+            feed.Position=position
+            feed.AnchorPoint=anchor or Vector2.zero
+        end
     end
     function api:GetHotkey() return menuKey end
     function api:SetHotkey(key)
@@ -3121,6 +3297,12 @@ function UI.CreateWindow(opts)
         text=text.."\n"..(lang=="ru" and "Задачи: " or "Tasks: ")..tostring(d.tasks)
             ..(lang=="ru" and "  Интеграции: " or "  Integrations: ")
             ..(#d.integrations>0 and table.concat(d.integrations,", ") or (lang=="ru" and "нет" or "none"))
+        for _,kind in ipairs({"Open","Home","Tab","Subtab","Refresh","Layout"}) do
+            local sample=state.timings[kind]
+            if sample then
+                text=text..string.format("\n%s   %.2f ms  /  avg %.2f  /  max %.2f",kind,sample.LastMs,sample.MeanMs,sample.PeakMs)
+            end
+        end
         if #d.errors>0 then
             text=text.."\n\n"..(lang=="ru" and "Последние ошибки" or "Recent errors")
             for i=math.max(1,#d.errors-4),#d.errors do
@@ -3139,7 +3321,7 @@ function UI.CreateWindow(opts)
         label.TextTruncate=Enum.TextTruncate.None
         label.TextYAlignment=Enum.TextYAlignment.Top
         label.TextColor3=surfaceTextColor(2)
-        createCaption(box,lang=="ru" and "Закрыть" or "Close",rect(1,-36,0,34),rect(0,18,1,-48),field,closeFloat)
+        createCaption(box,lang=="ru" and "Закрыть" or "Close",rect(1,-36,0,34),rect(0,18,1,-48),palette[3],closeFloat)
     end
     local function replay(from,to,index)
         local change=table.remove(from)
@@ -3169,6 +3351,7 @@ function UI.CreateWindow(opts)
     function api:SetStyle(name)
         local spec=assert(({Modern={8,13,5},Classic={1,13,4},Minimal={4,13,3},Compact={4,12,1},Soft={12,14,9}})[name])
         state.style=name
+        state.appearanceChanged()
         state.geometry.radius=nil
         state.geometry.text=nil
         state.geometry.gap=nil
@@ -3261,18 +3444,34 @@ function UI.CreateWindow(opts)
             if opts.TitleNeon~=false then self:StyleNeonText(label) end
             bar:GetPropertyChangedSignal("Text"):Connect(function() label.Text=bar.Text end)
         end
-        if state.homeFrame then state.homeFrame:Destroy(); state.homeFrame=nil end
+        if state.homeFrame then
+            for i=#chromeGradientSurfaces,1,-1 do
+                local entry=chromeGradientSurfaces[i]
+                if entry.Object:IsDescendantOf(state.homeFrame) then
+                    chromeGradientObjects[entry.Object]=nil
+                    table.remove(chromeGradientSurfaces,i)
+                end
+            end
+            state.homeFrame:Destroy(); state.homeFrame=nil; state.eyebrow=nil
+        end
         return self
     end
-    function api:HideHome()
+    function api:HideHome(skipLayout)
         if not state.homeVisible then return end
         state.homeVisible=false
-        if layout then layout() end
+        if layout and not skipLayout then layout() end
         if state.homeFrame then state.homeFrame.Visible=false end
         content.Visible=true
         updateScrollbar()
     end
+    function state.sectionGradient(frame)
+        local entry=addChromeGradient(frame,function() return palette[2]:Lerp(accent,.025) end,.008,.012)
+        updateChromeGradient(entry)
+        local rim=frame:FindFirstChildOfClass("UIStroke")
+        if rim then rim.Transparency=.68 end
+    end
     function api:ShowHome()
+        local started=os.clock()
         local o=state.homeOptions
         if not o or dead then return false end
         if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(win) then GuiService.SelectedObject=nil end
@@ -3282,7 +3481,7 @@ function UI.CreateWindow(opts)
             home.ZIndex=10
             home.ScrollBarThickness=4
             local hero=block("Frame",home,rect(1,-4,0,205),px(2,12),palette[2],10)
-            make("UIStroke",hero,{Color=border.Color,Transparency=.55})
+            state.sectionGradient(hero)
             local function homeText(parent,value,size,pos,font,textSize)
                 local label=caption(parent,tostring(value or ""),size,pos)
                 label.BackgroundTransparency=1
@@ -3295,6 +3494,7 @@ function UI.CreateWindow(opts)
             end
             local eyebrow=homeText(hero,lang=="ru" and "ДОБРО ПОЖАЛОВАТЬ" or "WELCOME",
                 rect(1,-40,0,22),px(20,14),Enum.Font.GothamBold,12)
+            state.eyebrow=eyebrow
             eyebrow.TextColor3=accent
             local heading=homeText(hero,o.Title or opts.Title or "NineUI",rect(1,-40,0,45),px(20,38),Enum.Font.GothamBold,30)
             self:StyleNeonText(heading,true)
@@ -3308,7 +3508,7 @@ function UI.CreateWindow(opts)
                 {lang=="ru" and "Версия" or "Version",o.Version or "—"},
             }
             local details=block("Frame",home,rect(1,-4,0,42+#entries*25),px(2,y),palette[2],10)
-            make("UIStroke",details,{Color=border.Color,Transparency=.55})
+            state.sectionGradient(details)
             homeText(details,lang=="ru" and "О скрипте" or "About this script",rect(1,-32,0,26),px(16,8),Enum.Font.GothamBold,16)
             for i,entry in ipairs(entries) do
                 homeText(details,tostring(entry[1]).."  /  "..tostring(entry[2]),rect(1,-32,0,23),px(16,12+i*25))
@@ -3326,7 +3526,7 @@ function UI.CreateWindow(opts)
                 local function drawCard(data,column)
                     if not data then return end
                     local card=block("Frame",holder,rect(.5,-6,1,0),px(column==1 and 0 or 6,0),palette[2],9)
-                    make("UIStroke",card,{Color=border.Color,Transparency=.55})
+                    state.sectionGradient(card)
                     homeText(card,data.Title or "",rect(1,-28,0,25),px(14,7),Enum.Font.GothamBold,14)
                     local values={}
                     for i,row in ipairs(data.Rows or {}) do
@@ -3342,7 +3542,7 @@ function UI.CreateWindow(opts)
                 y=y+cardHeight+10
             end
             local guide=block("Frame",home,rect(1,-4,0,100),px(2,y),palette[2],10)
-            make("UIStroke",guide,{Color=border.Color,Transparency=.55})
+            state.sectionGradient(guide)
             homeText(guide,lang=="ru" and "Начало работы" or "Getting started",rect(1,-32,0,26),px(16,8),Enum.Font.GothamBold,16)
             homeText(guide,o.Hint or (lang=="ru" and "Выбери вкладку выше." or "Select a tab above to explore."),rect(1,-32,0,23),px(16,34))
             local action=caption(guide,o.ActionText or (lang=="ru" and "Открыть" or "Open"),
@@ -3361,6 +3561,7 @@ function UI.CreateWindow(opts)
         content.Visible=false
         scrollRail.Visible=false
         refresh()
+        state.measure("Home",started)
         return true
     end
     function api:SetHomeCard(id,rows)
@@ -3471,6 +3672,7 @@ function UI.CreateWindow(opts)
     function api:SetLanguage(code)
         assert(code=="ru" or code=="en")
         lang=code
+        state.appearanceChanged()
         translate()
         refresh()
     end
@@ -3506,6 +3708,7 @@ function UI.CreateWindow(opts)
     end
     function api:SetScale(v)
         scale=math.clamp(v,.7,1.4)
+        state.appearanceChanged()
         zoom.Scale=scale
         layout()
     end
@@ -3513,6 +3716,7 @@ function UI.CreateWindow(opts)
         local font=Enum.Font[name]
         assert(font,"Unknown font")
         face=font
+        state.appearanceChanged()
         for obj in pairs(fonts) do if obj~=bar then obj.Font=face end end
         bar.Font=Enum.Font.GothamBold
         refresh()
@@ -3546,13 +3750,16 @@ function UI.CreateWindow(opts)
     function api:Surface(index,color,transition)
         assert(type(index)=="number" and index%1==0 and index>=1 and index<=3,"Invalid surface")
         assert(typeof(color)=="Color3","Expected surface color")
+        state.endColorTweens(index)
         palette[index]=color
         updateChrome()
         local animated=(transition==nil and state.themeTransitions or transition==true) and motion
         for obj,i in pairs(surfaces) do
             if i==index then
-                if not chromeGradientObjects[obj] then
-                    if animated then animate(obj,.22,{BackgroundColor3=color}) else obj.BackgroundColor3=color end
+                if not chromeGradientObjects[obj] and not state.dynamic[obj] then
+                    if animated and obj.BackgroundColor3~=color and self:IsShowing(obj) then
+                        animate(obj,.22,{BackgroundColor3=color})
+                    else obj.BackgroundColor3=color end
                 end
                 if obj:IsA("TextBox") or obj:IsA("TextButton") then obj.TextColor3=surfaceTextColor(index) end
             end
@@ -3576,6 +3783,7 @@ function UI.CreateWindow(opts)
             if i==index then obj.BackgroundTransparency=1-opacity end
         end
         if index==1 then updateChrome() end
+        state.appearanceChanged()
     end
     function api:SetTextColor(color)
         assert(color==nil or typeof(color)=="Color3","Expected text color")
@@ -3809,13 +4017,14 @@ function UI.CreateWindow(opts)
         local info=createCaption(box,lang=="ru" and "Сохранить эту тему?" or "Keep this theme?",rect(1,-36,0,80),px(18,45))
         info.TextWrapped=true
         info.TextColor3=surfaceTextColor(2)
-        createCaption(box,lang=="ru" and "Отменить" or "Revert",rect(.5,-24,0,34),px(16,151),field,closeFloat)
-        createCaption(box,lang=="ru" and "Сохранить" or "Keep",rect(.5,-24,0,34),rect(.5,8,0,151),field,function()
+        createCaption(box,lang=="ru" and "Отменить" or "Revert",rect(.5,-24,0,34),px(16,151),palette[3],closeFloat)
+        createCaption(box,lang=="ru" and "Сохранить" or "Keep",rect(.5,-24,0,34),rect(.5,8,0,151),palette[3],function()
             accepted=true
             closeFloat()
         end)
     end
     function api:SetGeometry(spec)
+        state.appearanceChanged()
         for key,value in pairs(spec) do
             if key=="gap" or key=="radius" or key=="text" or key=="stripe" or key=="opacity" or key=="border" then
                 assert(type(value)=="number" and value==value and math.abs(value)<math.huge,"Invalid geometry value: "..key)
@@ -4195,7 +4404,7 @@ function UI.CreateWindow(opts)
         if options.Icon~=nil then
             assert(type(options.Icon)=="string" and table.find(UI.Icons,string.lower(options.Icon)),"Unknown tab icon")
         end
-        local page={Name=name}
+        local page={Name=name,PageSections={},LayoutCache={}}
         function page:SubTabs(items,subOptions)
             assert(type(items)=="table" and #items>0,"Expected a non-empty subtab list")
             subOptions=subOptions or {}
@@ -4219,6 +4428,15 @@ function UI.CreateWindow(opts)
                     if entry.Id==subOptions.Selected then self.SubTabSelected=entry.Id; break end
                 end
             end
+            if self.SidebarButtons then
+                for _,entry in ipairs(self.SidebarButtons) do
+                    if entry.HoverTween then entry.HoverTween:Cancel() end
+                    entry.Button:Destroy()
+                end
+                if subTabButtons==self.SidebarButtons then subTabButtons={} end
+                self.SidebarButtons=nil
+            end
+            table.clear(self.LayoutCache)
             self.SubTabItems=normalized
             local controller={Page=self}
             function controller:GetSelected() return self.Page.SubTabSelected end
@@ -4228,13 +4446,11 @@ function UI.CreateWindow(opts)
                 if not valid then return false end
                 local previous=self.Page.SubTabSelected
                 if previous==id then return true end
+                local started=os.clock()
                 self.Page.SubTabSelected=id
-                updateSubTabButtons()
-                if active==self.Page then
-                    if layout then layout() end
-                    refresh()
-                end
+                if active==self.Page then refresh() end
                 if not silent and self.Page.OnSubTabChanged then self.Page.OnSubTabChanged(id,previous) end
+                state.measure("Subtab",started,self.Page.Name.." / "..id)
                 return true
             end
             function controller:OnChanged(callback)
@@ -4277,33 +4493,48 @@ function UI.CreateWindow(opts)
             end
         end
         function page:Select()
-            api:HideHome()
+            local started=os.clock()
+            api:HideHome(true)
             state.filter,state.localOnly,state.focus=nil,nil,nil
             local changedPage=page~=active
-            if changedPage and state.tabFade then state.tabFade:Destroy(); state.tabFade=nil end
             active=page
             renderSubTabButtons(page)
             page:Build()
-            if layout then layout() end
             stars=false
             search.Text=""
+            if layout then layout() end
             content.CanvasPosition=Vector2.zero
             refresh()
             if changedPage and motion then
-                local fade=createBlock("Frame",body,content.Size,content.Position,palette[1])
+                local fade=state.tabFade
+                if not fade then
+                    fade=createBlock("Frame",body,content.Size,content.Position,palette[1])
+                    state.tabFade=fade
+                    fade.ZIndex=35
+                    fade.Active=false
+                    state.fadeTween=Tween:Create(fade,TweenInfo.new(.16,Enum.EasingStyle.Quad,
+                        Enum.EasingDirection.Out),{BackgroundTransparency=1})
+                    state.fadeTween.Completed:Connect(function(status)
+                        if status==Enum.PlaybackState.Completed and not dead then fade.Visible=false end
+                    end)
+                end
+                state.fadeTween:Cancel()
+                fade.Size,fade.Position=content.Size,content.Position
+                fade.BackgroundColor3=palette[1]
                 fade.BackgroundTransparency=.88
-                fade.ZIndex=35
-                fade.Active=false
-                state.tabFade=fade
-                local tween=Tween:Create(fade,TweenInfo.new(.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{BackgroundTransparency=1})
-                tween.Completed:Once(function()
-                    if state.tabFade==fade then state.tabFade=nil end
-                    fade:Destroy()
-                end)
-                tween:Play()
+                fade.Visible=true
+                state.fadeTween:Play()
             end
+            state.measure("Tab",started,page.Name)
+        end
+        function page:SetPreviewVisible(enabled)
+            local hidden=not enabled
+            if (self.PreviewHidden==true)==hidden then return end
+            self.PreviewHidden=hidden
+            if layout and active==self then layout() end
         end
         function page:SetPreview(builder,width,options)
+            self.PreviewHidden=false
             assert(builder==nil or type(builder)=="function","Expected preview builder")
             if self.Preview then self.Preview:Destroy(); self.Preview=nil end
             if builder then
@@ -4321,6 +4552,7 @@ function UI.CreateWindow(opts)
             if page.Moving or os.clock()<(page.IgnoreUntil or 0) then return end
             page:Select()
         end)
+        state.dynamic[page.Button]=true
         page.Button.Font=Enum.Font.GothamSemibold
         page.Button.TextSize=13
         page.Button.LayoutOrder=2*(#pages+1)
@@ -4346,11 +4578,13 @@ function UI.CreateWindow(opts)
             local s={Page=page,Name=title,Items={},FullWidth=options.Width=="Full",Span=span,MinHeight=minHeight,
                 Shape=options.Shape,Responsive=options.Responsive==true}
             table.insert(sections,s)
+            table.insert(page.PageSections,s)
             local f=block("Frame",content,px(0,minHeight),nil,panel,radius)
-            local gradientEntry=addChromeGradient(f,function() return palette[2]:Lerp(accent,.025) end,.008,.012)
-            updateChromeGradient(gradientEntry)
+            state.sectionGradient(f)
             s.Frame=f
-            f:GetPropertyChangedSignal("AbsoluteSize"):Connect(requestSectionLayout)
+            f:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+                if f.Visible and not s.InPreview and not s.Floating then requestSectionLayout() end
+            end)
             f:GetPropertyChangedSignal("Size"):Connect(function()
                 if s.LayoutWriting or s.ParentSection or s.Floating or not s.BaseWidth or s.BaseWidth<=0 then return end
                 if f.Size.X.Scale==0 and f.Size.Y.Scale==0 and f.Size.X.Offset==s.LayoutWidth and f.Size.Y.Offset==s.LayoutHeight then return end
@@ -4384,6 +4618,7 @@ function UI.CreateWindow(opts)
             syncResizeGrip()
             for i=0,1 do
                 local line=block("Frame",resize,px(7+i*5,2),px(12-i*4,12-i*4),muted,1)
+                state.decorate(line)
                 line.AnchorPoint=Vector2.new(.5,.5)
                 line.Rotation=-45
             end
@@ -4456,7 +4691,8 @@ function UI.CreateWindow(opts)
             s.Header.TextXAlignment=Enum.TextXAlignment.Left
             s.Header.Size=rect(1,hideToolbar and 0 or -62,0,38)
             s.Rail=block("Frame",s.Header,px(3,18),px(0,9),accent,2)
-            block("Frame",s.Header,rect(1,hideToolbar and 0 or 62,0,1),rect(0,0,1,-1),border.Color).BackgroundTransparency=.48
+            s.Rule=block("Frame",s.Header,rect(1,hideToolbar and 0 or 62,0,1),rect(0,0,1,-1),border.Color)
+            s.Rule.BackgroundTransparency=.48
             local starButton=caption(s.Header,"",px(24,24),rect(1,1,0,2),field,function()
                 s.Favorite=not s.Favorite
                 refresh()
@@ -4467,10 +4703,11 @@ function UI.CreateWindow(opts)
             s.StarIcon=starIcon
             starButton.Visible=not hideToolbar
             s.StarButton=starButton
+            state.dynamic[starButton]=true
             local gripButton=caption(s.Header,"",px(26,24),rect(1,34,0,2),field)
             s.GripButton=gripButton
             gripButton.TextXAlignment=Enum.TextXAlignment.Center
-            for i=0,5 do block("Frame",gripButton,px(3,3),px(8+i%2*7,4+math.floor(i/2)*6),muted,2) end
+            for i=0,5 do state.decorate(block("Frame",gripButton,px(3,3),px(8+i%2*7,4+math.floor(i/2)*6),muted,2)) end
             handle(gripButton,function(p) return arrange(s,false,p) end)
             local function item(label,height)
                 local c={ID=name.."/"..title.."/"..label,Index=string.lower(name.." "..title.." "..label),BaseHeight=height or 32}
@@ -4691,6 +4928,7 @@ function UI.CreateWindow(opts)
                 c.Tinted=true
                 c.Run=function() c:Set(not c:Get()) end
                 local switch=caption(c.Row,"",px(40,22),rect(1,-42,0,4),field,function() c:Set(not c:Get()) end)
+                state.dynamic[switch]=true
                 c.Label.Size=UDim2.new(1,-56,0,c.BaseHeight)
                 c.Label.TextWrapped=true
                 c.Label.TextTruncate=Enum.TextTruncate.None
@@ -4705,7 +4943,7 @@ function UI.CreateWindow(opts)
                     if lastWidth==width and lastText==text and lastSize==size and lastFont==font and lastBase==c.BaseHeight then return end
                     lastWidth,lastText,lastSize,lastFont,lastBase=width,text,size,font,c.BaseHeight
                     fitting=true
-                    local bounds=TextService:GetTextSize(text,size,font,Vector2.new(width,1000))
+                    local bounds=state.textSize(text,size,font,Vector2.new(width,1000))
                     local height=math.max(c.BaseHeight,math.ceil(bounds.Y)+4)
                     if math.abs(c.Row.Size.Y.Offset-height)>1 then
                         c.Row.Size=UDim2.new(c.Row.Size.X.Scale,c.Row.Size.X.Offset,0,height)
@@ -4787,7 +5025,7 @@ function UI.CreateWindow(opts)
                                 row.Position=px(0,(j-1)*31)
                                 local selected=multi and table.find(c:Get(),v) or c:Get()==v
                                 row.Text=(selected and "+   " or "")..tr(v)
-                                row.BackgroundColor3=selected and accent or j==index and rgb(74,77,92) or palette[3]
+                                row.BackgroundColor3=selected and accent or j==index and palette[3]:Lerp(accent,.18) or palette[3]
                                 row.TextColor3=foreground(row.BackgroundColor3)
                             end
                         end
@@ -4802,7 +5040,7 @@ function UI.CreateWindow(opts)
                         paint()
                     end
                     for i=1,limit+1 do
-                        rows[i]=createCaption(list,"",rect(1,-5,0,29),nil,field,function()
+                        rows[i]=createCaption(list,"",rect(1,-5,0,29),nil,palette[3],function()
                             choose(items[i+math.floor(list.CanvasPosition.Y/31)])
                         end)
                     end
@@ -4818,7 +5056,7 @@ function UI.CreateWindow(opts)
                     end
                     list:GetPropertyChangedSignal("CanvasPosition"):Connect(paint)
                     if searchable then
-                        local input=createBlock("TextBox",box,rect(1,-12,0,28),px(6,6),field,5)
+                        local input=createBlock("TextBox",box,rect(1,-12,0,28),px(6,6),palette[3],5)
                         input.Text=""
                         input.TextColor3=surfaceTextColor(3)
                         input.TextSize=13
@@ -4826,8 +5064,8 @@ function UI.CreateWindow(opts)
                         input:GetPropertyChangedSignal("Text"):Connect(function() filter(input.Text) end)
                     end
                     if multi then
-                        createCaption(box,lang=="ru" and "Все" or "All",rect(.5,-9,0,30),rect(0,6,1,-36),field,function() c:Set(options) paint() end)
-                        createCaption(box,lang=="ru" and "Очистить" or "Clear",rect(.5,-9,0,30),rect(.5,3,1,-36),field,function() c:Set({}) paint() end)
+                        createCaption(box,lang=="ru" and "Все" or "All",rect(.5,-9,0,30),rect(0,6,1,-36),palette[3],function() c:Set(options) paint() end)
+                        createCaption(box,lang=="ru" and "Очистить" or "Clear",rect(.5,-9,0,30),rect(.5,3,1,-36),palette[3],function() c:Set({}) paint() end)
                     end
                     state.nav=function(key)
                         if key==Enum.KeyCode.Return then choose(items[index])
@@ -4842,6 +5080,7 @@ function UI.CreateWindow(opts)
                 btn=caption(c.Row,"",rect(.44,0,0,28),rect(.56,0,0,1),field,open)
                 for i=1,2 do
                     local line=block("Frame",btn,px(6,2),rect(1,-21+(i-1)*4,.5,0),muted)
+                    state.decorate(line)
                     line.Rotation=i==1 and 42 or -42
                 end
                 c.Translate=function() c.Paint() end
@@ -5019,7 +5258,7 @@ function UI.CreateWindow(opts)
                     if width==lastWidth and text==lastText and fontSize==lastSize and font==lastFont then return end
                     lastWidth,lastText,lastSize,lastFont=width,text,fontSize,font
                     local ok,size=pcall(function()
-                        return TextService:GetTextSize(c.Label.Text,c.Label.TextSize,c.Label.Font,Vector2.new(width,100000))
+                        return state.textSize(c.Label.Text,c.Label.TextSize,c.Label.Font,Vector2.new(width,100000))
                     end)
                     local measured=(ok and size and size.Y) or (c.Label.TextBounds and c.Label.TextBounds.Y) or 32
                     local height=math.max(32,math.ceil(measured)+6)
@@ -5655,7 +5894,7 @@ function UI.CreateWindow(opts)
                         if data[index]~=nil then
                             slot.Button.Position=px(0,(index-1)*rowHeight)
                             slot.Button.Text=options.Format and tostring(options.Format(data[index],index)) or tostring(data[index])
-                            slot.Button.BackgroundColor3=c.Get and c:Get()==index and accent or field
+                            slot.Button.BackgroundColor3=c.Get and c:Get()==index and accent or palette[3]
                         end
                     end
                 end
@@ -5742,6 +5981,7 @@ function UI.CreateWindow(opts)
                 if self.Floating then return self end
                 local width=math.max(220,math.floor(f.AbsoluteSize.X/scale))
                 self.Floating=true
+                state.floatingCount=(state.floatingCount or 0)+1
                 f.Parent=root
                 f.ZIndex=10
                 f.Position=px(24,60)
@@ -5768,6 +6008,7 @@ function UI.CreateWindow(opts)
                 f.Parent=content
                 f.ZIndex=1
                 self.Floating=false
+                state.floatingCount=math.max(0,(state.floatingCount or 1)-1)
                 self.FloatMark.Rotation=0
                 self.StarButton.Visible=not hideToolbar
                 self.Header.Size=rect(1,-28,0,38)
@@ -6000,7 +6241,6 @@ function UI.CreateWindow(opts)
         state.batchDepth=state.batchDepth-1
         if state.batchDepth==0 and state.batchDirty then
             state.batchDirty=false
-            layoutSections()
             refresh()
         end
         if not results[1] then error(results[2],0) end
@@ -6026,12 +6266,12 @@ function UI.CreateWindow(opts)
         local parked=0
         for _,s in ipairs(sections) do if s.ParkedHeight then parked=parked+1 end end
         return {Sections=#sections,Controls=#controls,ParkedSections=parked,
-            GuiObjects=#gui:GetDescendants(),Virtualization=state.virtualCards==true}
+            GuiObjects=#gui:GetDescendants(),Virtualization=state.virtualCards==true,Timings=self:GetUITimings()}
     end
     function api:Inspect()
         local result={}
         for _,c in ipairs(controls) do
-            result[#result+1]={ID=c.ID,Name=c.Name,State=c.Status or "Enabled",Visible=c.Row.Visible}
+            result[#result+1]={ID=c.ID,Name=c.Name,State=c.Status or "Enabled",Visible=c.Row.Visible and c.Row.Parent~=nil and c.Row.Parent.Visible}
         end
         return result
     end
@@ -6039,11 +6279,11 @@ function UI.CreateWindow(opts)
         local box=popup(nil,420,360,nil,true)
         state.modal=true
         createCaption(box,"UI Inspector",px(250,30),px(14,8))
-        createCaption(box,"×",px(32,28),rect(1,-42,0,8),field,closeFloat)
+        createCaption(box,"×",px(32,28),rect(1,-42,0,8),palette[3],closeFloat)
         local list=scroll(box,rect(1,-24,1,-52),px(12,44))
         stack(list,false,3)
         for i,entry in ipairs(self:Inspect()) do
-            local row=createCaption(list,entry.ID.."  /  "..entry.State,rect(1,-5,0,25),nil,field)
+            local row=createCaption(list,entry.ID.."  /  "..entry.State,rect(1,-5,0,25),nil,palette[3])
             row.LayoutOrder=i
         end
     end
@@ -6051,8 +6291,8 @@ function UI.CreateWindow(opts)
         local box=popup(nil,380,162,nil,true)
         state.modal=true
         createCaption(box,tostring(title),rect(1,-50,0,30),px(14,8))
-        createCaption(box,"×",px(30,28),rect(1,-40,0,8),field,closeFloat)
-        local input=createBlock("TextBox",box,rect(1,-28,0,32),px(14,48),field,5)
+        createCaption(box,"×",px(30,28),rect(1,-40,0,8),palette[3],closeFloat)
+        local input=createBlock("TextBox",box,rect(1,-28,0,32),px(14,48),palette[3],5)
         input.Text=tostring(initial or ""); input.ClearTextOnFocus=false
         input.TextColor3=surfaceTextColor(3)
         local finished=false
@@ -6063,7 +6303,7 @@ function UI.CreateWindow(opts)
             closeFloat()
             if callback then safe(callback,value) end
         end
-        createCaption(box,lang=="ru" and "Готово" or "Confirm",rect(1,-28,0,30),px(14,105),field,submit)
+        createCaption(box,lang=="ru" and "Готово" or "Confirm",rect(1,-28,0,30),px(14,105),palette[3],submit)
         input.FocusLost:Connect(function(enter) if enter then submit() end end)
         input:CaptureFocus()
     end
@@ -6071,10 +6311,10 @@ function UI.CreateWindow(opts)
         assert(type(commands)=="table","Expected command list")
         local box=popup(nil,440,360,nil,true)
         state.modal=true
-        local input=createBlock("TextBox",box,rect(1,-52,0,32),px(12,10),field,5)
+        local input=createBlock("TextBox",box,rect(1,-52,0,32),px(12,10),palette[3],5)
         input.Text=""; input.PlaceholderText=lang=="ru" and "Поиск команд" or "Search commands"
         input.ClearTextOnFocus=false; input.TextColor3=surfaceTextColor(3)
-        createCaption(box,"×",px(30,28),rect(1,-40,0,10),field,closeFloat)
+        createCaption(box,"×",px(30,28),rect(1,-40,0,10),palette[3],closeFloat)
         local list=scroll(box,rect(1,-24,1,-54),px(12,46))
         stack(list,false,4)
         local first
@@ -6085,7 +6325,7 @@ function UI.CreateWindow(opts)
                 if type(entry[1])=="string" and type(entry[2])=="function" and fold(entry[1]):find(query,1,true) then
                     local action=entry[2]
                     local function run() closeFloat(); safe(action) end
-                    createCaption(list,entry[1],rect(1,-5,0,30),nil,field,run)
+                    createCaption(list,entry[1],rect(1,-5,0,30),nil,palette[3],run)
                     first=first or run
                 end
             end

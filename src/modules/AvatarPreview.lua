@@ -5,6 +5,14 @@ return function(UI,ctx)
     local make,block,caption,boldCross,stack,scroll=ctx.make,ctx.block,ctx.caption,ctx.boldCross,ctx.stack,ctx.scroll
     local luminance,foreground=ctx.luminance,ctx.foreground
     local themes,colorClipboard=ctx.themes,ctx.colorClipboard
+function UI.PreviewColors(colors)
+    if not colors or (colors[2]==rgb(29,31,33) and colors[3]==rgb(41,43,45)
+            and colors[4].R==colors[4].G and colors[4].G==colors[4].B) then
+        return rgb(59,61,64),rgb(49,51,54),rgb(39,41,44)
+    end
+    local mid=colors[3]:Lerp(colors[4],.08)
+    return mid:Lerp(Color3.new(1,1,1),.08),mid,mid:Lerp(colors[2],.65)
+end
 function UI.CreateMannequinPreview(parent)
     local stage
     local function frame(p,color)
@@ -26,7 +34,7 @@ function UI.CreateMannequinPreview(parent)
     local card=frame(parent,rgb(35,37,39))
     card.Size=UDim2.fromScale(1,1)
     make("UICorner",card,{CornerRadius=UDim.new(0,10)})
-    make("UIStroke",card,{Color=rgb(65,69,74),Transparency=.35,Thickness=1})
+    local cardStroke=make("UIStroke",card,{Color=rgb(65,69,74),Transparency=.35,Thickness=1})
     local title=label(card,"Avatar Preview")
     title.Font=Enum.Font.GothamBold
     title.TextSize=15
@@ -45,11 +53,35 @@ function UI.CreateMannequinPreview(parent)
     stageStroke.Color=rgb(66,69,73); stageStroke.Transparency=.45; stageStroke.Thickness=1; stageStroke.Parent=stage
     local gradient=Instance.new("UIGradient")
     gradient.Rotation=90
-    gradient.Color=ColorSequence.new({
-        ColorSequenceKeypoint.new(0,rgb(59,61,64)),
-        ColorSequenceKeypoint.new(.48,rgb(49,51,54)),
-        ColorSequenceKeypoint.new(1,rgb(39,41,44))})
     gradient.Parent=stage
+    local top,middle,bottom=UI.PreviewColors()
+    local lastTop,lastMiddle,lastBottom
+    local function paintStage(a,b,c)
+        if a==lastTop and b==lastMiddle and c==lastBottom then return end
+        lastTop,lastMiddle,lastBottom=a,b,c
+        gradient.Color=ColorSequence.new({
+            ColorSequenceKeypoint.new(0,a),ColorSequenceKeypoint.new(.48,b),ColorSequenceKeypoint.new(1,c)})
+    end
+    local owner=ctx.windowOwners and ctx.windowOwners[parent:FindFirstAncestorOfClass("ScreenGui")]
+    if owner then
+        local function applyTheme()
+            if not card.Parent then return end
+            local colors=owner:ThemeSnapshot()
+            local panelColor,accent=colors[2],colors[4]
+            card.BackgroundColor3=panelColor:Lerp(accent,.025)
+            marker.BackgroundColor3=accent
+            title.TextColor3=foreground(panelColor)
+            rule.BackgroundColor3=panelColor:Lerp(title.TextColor3,.16)
+            cardStroke.Color=panelColor:Lerp(title.TextColor3,.19)
+            stageStroke.Color=cardStroke.Color
+            top,middle,bottom=UI.PreviewColors(colors)
+            paintStage(top,middle,bottom)
+        end
+        applyTheme()
+        card.Destroying:Once(owner:OnAppearanceChanged(applyTheme))
+    else
+        paintStage(top,middle,bottom)
+    end
     local view=Instance.new("ViewportFrame")
     view.Size=UDim2.fromScale(1,1); view.BackgroundTransparency=1
     view.Ambient=rgb(215,215,220); view.LightColor=rgb(255,255,255)
@@ -193,10 +225,8 @@ function UI.CreateMannequinPreview(parent)
                 for i,q in ipairs(coords) do segment(edges[i],q[1],q[2],q[3],q[4],thick,c,alpha) end
             end
         end
-        gradient.Color=ColorSequence.new({
-            ColorSequenceKeypoint.new(0,opts.PreviewBackgroundTop or rgb(59,61,64)),
-            ColorSequenceKeypoint.new(.48,opts.PreviewBackgroundMiddle or rgb(49,51,54)),
-            ColorSequenceKeypoint.new(1,opts.PreviewBackgroundBottom or rgb(39,41,44))})
+        paintStage(opts.PreviewBackgroundTop or top,opts.PreviewBackgroundMiddle or middle,
+            opts.PreviewBackgroundBottom or bottom)
         title.Text=opts.PreviewTitle or "Avatar Preview"
         restoreVisuals()
         fill.Visible=false
@@ -423,7 +453,18 @@ function UI.CreateMannequinPreview(parent)
         rotation=tonumber(value) or 0
         render()
     end
-    stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(render)
+    local pendingSize=false
+    stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if owner and not owner:IsShowing(card) then pendingSize=true; return end
+        pendingSize=false
+        render()
+    end)
+    if owner then
+        owner:WatchVisibility(card,function(shown)
+            if not shown then dragging=false
+            elseif pendingSize and not disposed then pendingSize=false; render() end
+        end)
+    end
     view.Visible=false
     return api
 end

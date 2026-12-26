@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.31
+
+- Tabs reuse sidebar controls, fades and unchanged card layouts. Home cards and avatar previews follow the window palette. Optional UI timings report navigation and layout costs.
+
 ## 0.8.30
 
 - Hidden panels pause decorative animations and timers. Window dragging skips card layout. Resizing reuses grid lines. Search and HUD updates avoid redundant work.
