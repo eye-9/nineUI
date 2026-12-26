@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.28
+
+- Added an optional classic cyan and violet glow for neon labels.
+
 ## 0.8.27
 
 - Neon headings and labels follow the active accent, including in static mode. SetNeonAccent lets secondary windows share the glow color.

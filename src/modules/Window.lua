@@ -342,6 +342,19 @@ function UI.CreateWindow(opts)
     bar.Active=not opts.FixedWindow
     local neonLabels={}
     function state.tintNeon(label,entry)
+        if state.classicNeon then
+            label.TextColor3=Color3.new(1,1,1)
+            label.TextStrokeColor3=rgb(125,201,255)
+            label.TextStrokeTransparency=entry.Subtle and .92 or .78
+            entry.Gradient.Color=ColorSequence.new({
+                ColorSequenceKeypoint.new(0,rgb(235,240,249)),
+                ColorSequenceKeypoint.new(.32,rgb(219,232,248)),
+                ColorSequenceKeypoint.new(.48,rgb(130,232,255)),
+                ColorSequenceKeypoint.new(.56,rgb(255,255,255)),
+                ColorSequenceKeypoint.new(.67,rgb(193,175,255)),
+                ColorSequenceKeypoint.new(1,rgb(235,240,249))})
+            return
+        end
         local tint=state.neonAccent or accent
         local ink=foreground(palette[2])
         local base=ink:Lerp(tint,.20)
@@ -357,7 +370,8 @@ function UI.CreateWindow(opts)
             ColorSequenceKeypoint.new(.67,glow),
             ColorSequenceKeypoint.new(1,base)})
     end
-    function api:SetNeonAccent(value)
+    function api:SetNeonAccent(value,classic)
+        if classic~=nil then state.classicNeon=classic end
         state.neonAccent=value
         for label,entry in pairs(neonLabels) do
             if label.Parent then state.tintNeon(label,entry) end
@@ -2604,9 +2618,9 @@ function UI.CreateWindow(opts)
         end
     end
 
-    function api:SetAccent(value)
+    function api:SetAccent(value,classic)
         accent=value
-        self:SetNeonAccent(value)
+        self:SetNeonAccent(value,classic)
         state.updatePath()
         if state.borderGradient then
             state.borderGradient.Color=ColorSequence.new({
