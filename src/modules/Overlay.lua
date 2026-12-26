@@ -71,6 +71,7 @@ function UI.CreateOverlay(options)
         g.Outline.Enabled=editing
         g.Handle.Visible=editing
         g.Grip.Visible=editing
+        if options.OnLayout then options.OnLayout(g) end
     end
     local function bind(obj,g,item,mode)
         obj.InputBegan:Connect(function(input)
@@ -93,7 +94,7 @@ function UI.CreateOverlay(options)
         function g:SetPosition(x,y) self.X,self.Y=x,y; layout(self) end
         function g:SetScale(v) self.Scale=math.clamp(v,.5,2); layout(self) end
         function g:SetLayout(v) assert(v=="Horizontal" or v=="Vertical"); self.Layout=v; layout(self) end
-        function g:SetVisible(v) self.Visible=v==true; layout(self) end
+        function g:SetVisible(v) if self.Visible~=(v==true) then self.Visible=v==true; layout(self) end end
         function g:SetOpacity(v) self.Opacity=math.clamp(v,0,1); layout(self) end
         local function item(kind,text,color,sp)
             sp=sp or {}
@@ -108,7 +109,16 @@ function UI.CreateOverlay(options)
                 it.Fill=makeGui("Frame",obj,{Size=UDim2.fromScale(1,1),BackgroundColor3=color or Color3.new(1,1,1),BorderSizePixel=0})
             end
             it.Outline=makeGui("UIStroke",obj,{Color=Color3.fromRGB(115,125,137),Thickness=1,Enabled=editing})
-            function it:SetText(v) if self.Kind~="Text" or self.Text==v then return end; self.Text=tostring(v); self.Frame.Text=self.Text; layout(g) end
+            function it:SetText(v)
+                if self.Kind~="Text" then return end
+                local text=tostring(v)
+                if text==self.Text then return end
+                -- Width is estimated from byte length in layout().
+                local resize=#text~=#self.Text
+                self.Text=text
+                self.Frame.Text=text
+                if resize then layout(g) end
+            end
             function it:SetColor(v) if self.Kind=="Text" then self.Frame.TextColor3=v else self.Fill.BackgroundColor3=v end end
             function it:SetValueColor(value,rules,defaultColor)
                 local selected=defaultColor

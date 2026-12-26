@@ -214,26 +214,40 @@ function UI.CreateWindow(opts)
         end)
     end
     rebuildPattern=function()
-        for _,obj in ipairs(patternLines) do obj:Destroy() end
-        table.clear(patternLines)
-        patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
-        if patternName=="None" then return end
         local size=patternLayer.AbsoluteSize
-        local width=math.max(1,size.X/math.max(.01,scale))
-        local height=math.max(1,size.Y/math.max(.01,scale))
-        if width<2 or height<2 then return end
+        local width,height=size.X/math.max(.01,scale),size.Y/math.max(.01,scale)
+        patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
+        if patternName=="None" or width<2 or height<2 then
+            for _,entry in ipairs(patternLines) do entry.Frame.Visible=false end
+            return
+        end
+        local slate=patternName=="Grid" or patternName=="Vertical"
+        local c1=border.Color:Lerp(slate and rgb(85,115,130) or rgb(105,110,125),.65)
+        local c2=border.Color:Lerp(slate and rgb(105,125,140) or rgb(120,113,138),.70)
+        local colors
+        local used=0
         local function line(w,h,x,y,rotation)
-            local obj=createBlock("Frame",patternLayer,px(w,h),px(x,y),Color3.new(1,1,1))
-            obj.AnchorPoint=Vector2.new(.5,.5)
+            used+=1
+            local entry=patternLines[used]
+            if not entry then
+                local obj=createBlock("Frame",patternLayer,px(w,h),px(x,y),Color3.new(1,1,1))
+                obj.AnchorPoint=Vector2.new(.5,.5)
+                obj.BackgroundTransparency=.68
+                entry={Frame=obj,Gradient=make("UIGradient",obj,{})}
+                patternLines[used]=entry
+            end
+            local obj=entry.Frame
+            obj.Size=px(w,h)
+            obj.Position=px(x,y)
             obj.Rotation=rotation or 0
-            obj.BackgroundTransparency=.68
-            local slate=patternName=="Grid" or patternName=="Vertical"
-            local c1=border.Color:Lerp(slate and rgb(85,115,130) or rgb(105,110,125),.65)
-            local c2=border.Color:Lerp(slate and rgb(105,125,140) or rgb(120,113,138),.70)
-            make("UIGradient",obj,{Rotation=h>w and 90 or 0,Color=ColorSequence.new({
-                ColorSequenceKeypoint.new(0,c1),ColorSequenceKeypoint.new(.52,c2),ColorSequenceKeypoint.new(1,c1)
-            })})
-            table.insert(patternLines,obj)
+            entry.Gradient.Rotation=h>w and 90 or 0
+            if entry.First~=c1 or entry.Middle~=c2 then
+                colors=colors or ColorSequence.new({
+                    ColorSequenceKeypoint.new(0,c1),ColorSequenceKeypoint.new(.52,c2),ColorSequenceKeypoint.new(1,c1)})
+                entry.Gradient.Color=colors
+                entry.First,entry.Middle=c1,c2
+            end
+            obj.Visible=true
         end
         if patternName=="Grid" or patternName=="Vertical" or patternName=="Horizontal" then
             if patternName~="Horizontal" then
@@ -254,6 +268,7 @@ function UI.CreateWindow(opts)
                 end
             end
         end
+        for i=used+1,#patternLines do patternLines[i].Frame.Visible=false end
     end
     function api:SetBackgroundPattern(name)
         assert(name=="None" or name=="Grid" or name=="Diagonal" or name=="Vertical" or name=="Horizontal","Unknown background pattern")
@@ -302,7 +317,6 @@ function UI.CreateWindow(opts)
     local headerFillGradient=make("UIGradient",headerFill,{Rotation=90})
     local footerFillGradient=make("UIGradient",footerFill,{Rotation=90})
     updateChrome=function()
-        local shade=chromeShade()
         for _,obj in ipairs({header,footer}) do
             obj.BackgroundColor3=white
             obj.BackgroundTransparency=win.BackgroundTransparency
@@ -334,12 +348,80 @@ function UI.CreateWindow(opts)
         end
     end
     updateChrome()
-    win:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() if updateChrome then updateChrome() end end)
+    -- Only vertical ratios affect the panel gradients.
+    do
+        local previousHeader,previousFooter
+        local function syncRatios()
+            local h=headerFill.AbsoluteSize.Y/math.max(1,header.AbsoluteSize.Y)
+            local f=footerFill.AbsoluteSize.Y/math.max(1,footer.AbsoluteSize.Y)
+            if previousHeader==h and previousFooter==f then return end
+            previousHeader,previousFooter=h,f
+            updateChrome()
+        end
+        for _,surface in ipairs({header,headerFill,footer,footerFill}) do
+            surface:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncRatios)
+        end
+    end
     local bar=caption(win,opts.Title or "NineUI",rect(1,-196,0,44),px(16,0),nil,function() end)
     bar.TextXAlignment=Enum.TextXAlignment.Left
     bar.TextSize=23
     bar.Font=Enum.Font.GothamBold
     bar.Active=not opts.FixedWindow
+    -- Follow the object's real ancestors, including detached panels and previews
+    -- hosted in a different ScreenGui. No polling when a panel is closed.
+    function api:IsShowing(obj)
+        local node=obj or win
+        while node and not dead do
+            if node:IsA("LayerCollector") then return node.Enabled and node.Parent~=nil end
+            if node:IsA("GuiObject") and not node.Visible then return false end
+            node=node.Parent
+        end
+        return false
+    end
+    state.visibilityStops={}
+    function api:WatchVisibility(obj,changed)
+        local links={}
+        local last,stopped,ancestry,destroying
+        local function sync()
+            if stopped or dead then return end
+            local shown=api:IsShowing(obj)
+            if last~=shown then last=shown; safe(changed,shown) end
+        end
+        local function detach()
+            for _,link in ipairs(links) do link:Disconnect() end
+            table.clear(links)
+        end
+        local function bind()
+            if stopped or dead then return end
+            detach()
+            local node=obj
+            while node do
+                local layer=node:IsA("LayerCollector")
+                if layer or node:IsA("GuiObject") then
+                    table.insert(links,node:GetPropertyChangedSignal(layer and "Enabled" or "Visible"):Connect(sync))
+                end
+                if layer then break end
+                node=node.Parent
+            end
+            sync()
+        end
+        local function stop()
+            if stopped then return end
+            stopped=true
+            detach()
+            ancestry:Disconnect()
+            destroying:Disconnect()
+            state.visibilityStops[stop]=nil
+        end
+        ancestry=obj.AncestryChanged:Connect(bind)
+        destroying=obj.Destroying:Once(function()
+            stop()
+            if last and not dead then safe(changed,false) end
+        end)
+        state.visibilityStops[stop]=true
+        bind()
+        return stop
+    end
     local neonLabels={}
     function state.tintNeon(label,entry)
         if state.classicNeon then
@@ -382,7 +464,7 @@ function UI.CreateWindow(opts)
         entry.Gradient.Offset=Vector2.new(enabled and -1 or 0,0)
         if enabled then
             entry.Tween=Tween:Create(entry.Gradient,TweenInfo.new(2.8,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Offset=Vector2.new(1,0)})
-            entry.Tween:Play()
+            if entry.Shown then entry.Tween:Play() end
         end
     end
     local function neonMotion(enabled)
@@ -392,7 +474,14 @@ function UI.CreateWindow(opts)
         assert(label:IsA("TextLabel") or label:IsA("TextButton"),"Expected text control")
         if neonLabels[label] then return label end
         neonLabels[label]={Gradient=make("UIGradient",label,{}),Subtle=subtle==true}
-        state.tintNeon(label,neonLabels[label])
+        local entry=neonLabels[label]
+        state.tintNeon(label,entry)
+        self:WatchVisibility(label,function(shown)
+            entry.Shown=shown
+            if entry.Tween then
+                if shown then entry.Tween:Play() else entry.Tween:Pause() end
+            end
+        end)
         label.Destroying:Once(function()
             local entry=neonLabels[label]
             if entry and entry.Tween then entry.Tween:Cancel() end
@@ -954,24 +1043,37 @@ function UI.CreateWindow(opts)
         color={"colour","цвет"}, notifications={"alerts","уведомления"}, search={"find","поиск"},
     }
     local function closeWord(a,b)
+        local na,nb=utf8.len(a),utf8.len(b)
+        if not na or not nb or na<4 or nb<4 or na>32 or nb>32 or math.abs(na-nb)>2 then return false end
         local x,y={},{}
         for _,n in utf8.codes(a) do x[#x+1]=n end
         for _,n in utf8.codes(b) do y[#y+1]=n end
-        if #x<4 or #y<4 or #x>32 or #y>32 or math.abs(#x-#y)>2 then return false end
-        local row={}
-        for j=0,#y do row[j]=j end
-        for i=1,#x do
-            local nextRow={[0]=i}
-            for j=1,#y do
-                nextRow[j]=math.min(nextRow[j-1]+1,row[j]+1,row[j-1]+(x[i]==y[j] and 0 or 1))
+        local limit=math.max(na,nb)>7 and 2 or 1
+        local row,nextRow={},{}
+        for j=0,nb do row[j]=j end
+        for i=1,na do
+            nextRow[0]=i
+            local best=i
+            for j=1,nb do
+                local value=math.min(nextRow[j-1]+1,row[j]+1,row[j-1]+(x[i]==y[j] and 0 or 1))
+                nextRow[j]=value
+                best=math.min(best,value)
             end
-            row=nextRow
+            if best>limit then return false end
+            row,nextRow=nextRow,row
         end
-        return row[#y]<=(math.max(#x,#y)>7 and 2 or 1)
+        return row[nb]<=limit
     end
     local function matchesSearch(c,q,swapped)
         if q=="" then return true end
-        if state.searchQuery~=q then state.searchQuery=q; state.searchCache={} end
+        if state.searchQuery~=q then
+            state.searchQuery=q
+            state.searchCache={}
+            state.queryWords={}
+            for word in q:gmatch("%S+") do
+                table.insert(state.queryWords,{text=word,results={}})
+            end
+        end
         local cached=state.searchCache[c]
         if cached~=nil then return cached end
         local fields={c.Index,c.LocalIndex,c.RU,c.Hint or "",c.AliasIndex or ""}
@@ -980,16 +1082,21 @@ function UI.CreateWindow(opts)
             if field:find(q,1,true) or field:find(swapped,1,true) then matched=true; break end
         end
         if not matched then
-            local wordsToFind={}
-            for word in q:gmatch("%S+") do wordsToFind[#wordsToFind+1]=word end
-            matched=#wordsToFind>0
-            for _,word in ipairs(wordsToFind) do
+            matched=#state.queryWords>0
+            for _,part in ipairs(state.queryWords) do
+                local word=part.text
                 local found=false
                 for _,field in ipairs(fields) do
                     for candidate in field:gmatch("%S+") do
-                        if candidate:find(word,1,true) or closeWord(word,candidate) then found=true; break end
-                        for _,alias in ipairs(searchAliases[candidate] or {}) do
-                            if fold(alias):find(word,1,true) then found=true; break end
+                        found=part.results[candidate]
+                        if found==nil then
+                            found=candidate:find(word,1,true)~=nil or closeWord(word,candidate)
+                            if not found and searchAliases[candidate] then
+                                for _,alias in ipairs(searchAliases[candidate]) do
+                                    if fold(alias):find(word,1,true) then found=true; break end
+                                end
+                            end
+                            part.results[candidate]=found
                         end
                         if found then break end
                     end
@@ -1106,20 +1213,22 @@ function UI.CreateWindow(opts)
         local n,columnCount=0,0
         for _,s in ipairs(sections) do
             local found=false
+            local eligible=s.Floating or ((not state.localOnly or s.Page==active)
+                and (global or (active==s.Page and (not active.SubTabFilter or active.SubTabFilter(s)))))
+            eligible=eligible and (not stars or s.Favorite) and (not state.focus or state.focus==s)
             for _,c in ipairs(s.Items) do
-                local show=(not s.ParentRow or not s.ParentRow.Condition or s.ParentRow.Condition())
-                    and (not state.focus or state.focus==s) and (not state.filter or state.filter(c))
-                    and (s.Floating or not state.localOnly or s.Page==active) and (not c.Condition or c.Condition())
-                    and (s.Floating or global or active==s.Page and (not active.SubTabFilter or active.SubTabFilter(s))) and (not stars or s.Favorite)
+                local show=eligible and (not s.ParentRow or not s.ParentRow.Condition or s.ParentRow.Condition())
+                    and (not state.filter or state.filter(c)) and (not c.Condition or c.Condition())
                     and matchesSearch(c,q,swapped)
-                c.Row.Visible=show and (global or not s.Closed)
-                if c.Icon then
+                local visible=show and (global or not s.Closed) or false
+                if c.Row.Visible~=visible then c.Row.Visible=visible end
+                if visible and c.Icon then
                     c.IconLabel.TextColor3=surfaceTextColor(3)
                     UI.SetIconColor(c.Icon,surfaceTextColor(3))
                 end
                 found=found or show
             end
-            s.Frame.Visible=found and not s.Moving
+            s.Frame.Visible=found and not s.Moving or false
             if s.StarButton then
                 s.StarButton.BackgroundColor3=s.Favorite and Color3.new(1,1,1) or palette[3]
                 s.StarButton.BackgroundTransparency=s.Favorite and 0 or (1-surfaceOpacity[3])
@@ -1405,12 +1514,15 @@ function UI.CreateWindow(opts)
             local delta=p-d.Start
             if math.abs(delta.X)+math.abs(delta.Y)>5 then titleDragged=true end
             x,y=d.X+delta.X/scale,d.Y+delta.Y/scale
+            local edge=(root.AbsoluteSize-win.AbsoluteSize)/scale
             if opts.Snap~=false then
-                local edge=(root.AbsoluteSize-win.AbsoluteSize)/scale
                 if x<9 then x=0 elseif x>edge.X-9 then x=edge.X end
                 if y<9 then y=0 elseif y>edge.Y-9 then y=edge.Y end
             end
-            layout()
+            -- A translation changes no column widths or card heights.
+            x=math.clamp(x,0,math.max(0,edge.X))
+            y=math.clamp(y,0,math.max(0,edge.Y))
+            win.Position=px(x,y)
         end)
         listen(Input.InputEnded,function(e)
             if windowDrag and (e==windowDrag.Pointer or
@@ -1912,6 +2024,7 @@ function UI.CreateWindow(opts)
         dead=true
         if id and instances[id]==api then instances[id]=nil end
         if not guiDestroying then safe(function() gui.Enabled=false end) end
+        for stop in pairs(state.visibilityStops) do stop() end
         safe(neonMotion,false)
         if state.borderTween then safe(state.borderTween.Cancel,state.borderTween) end
         safe(releaseHeldKeybinds)
@@ -2648,6 +2761,11 @@ function UI.CreateWindow(opts)
         end
         updateChrome()
     end
+    api:WatchVisibility(win,function(shown)
+        if state.borderTween then
+            if shown then state.borderTween:Play() else state.borderTween:Pause() end
+        end
+    end)
     function api:SetAnimatedBorders(enabled)
         state.borderEnabled=enabled==true
         if state.borderTween then state.borderTween:Cancel(); state.borderTween=nil end
@@ -2659,7 +2777,7 @@ function UI.CreateWindow(opts)
         state.borderGradient=gradient
         state.borderTween=Tween:Create(gradient,TweenInfo.new(4/state.speed,Enum.EasingStyle.Linear,
             Enum.EasingDirection.InOut,-1,false),{Rotation=360})
-        state.borderTween:Play()
+        if self:IsShowing() then state.borderTween:Play() end
     end
     function api:SetThemeTransitions(enabled)
         state.themeTransitions=enabled==true
@@ -2806,8 +2924,13 @@ function UI.CreateWindow(opts)
             else
                 iconTween=Tween:Create(symbol,TweenInfo.new(.12,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Rotation=7})
             end
-            iconTween:Play()
+            if self:IsShowing(card) then iconTween:Play() end
         end
+        self:WatchVisibility(card,function(shown)
+            if iconTween then
+                if shown then iconTween:Play() else iconTween:Pause() end
+            end
+        end)
         notificationIconStates[card]=setIconMotion
         card.Destroying:Once(function()
             if iconTween then iconTween:Cancel(); iconTween=nil end
@@ -3067,15 +3190,26 @@ function UI.CreateWindow(opts)
         if name=="Potato" then api:SetAnimations(false) end
         state.interval=({Quality=.1,Balanced=.25,Potato=1})[name]
     end
-    function api:Every(fn)
-        local stopped=false
+    function api:Every(fn,owner)
+        local timer,running,stopped,shown
         local function step()
-            if dead or stopped then return end
-            if win.Visible and not collapsed then safe(fn) end
-            task.delay(state.interval or .25,step)
+            timer=nil
+            if dead or stopped or not shown or running then return end
+            running=true
+            if not collapsed then safe(fn) end
+            running=false
+            if shown and not dead and not stopped then timer=task.delay(state.interval or .25,step) end
         end
-        step()
-        return function() stopped=true end
+        local disconnect=self:WatchVisibility(owner or win,function(visible)
+            shown=visible
+            if visible then step()
+            elseif timer then task.cancel(timer); timer=nil end
+        end)
+        return function()
+            stopped=true
+            disconnect()
+            if timer then task.cancel(timer); timer=nil end
+        end
     end
     function api:AutoSave(name)
         state.seq=(state.seq or 0)+1
@@ -4237,6 +4371,7 @@ function UI.CreateWindow(opts)
             resize.ZIndex=4
             s.ResizeGrip=resize
             local function syncResizeGrip()
+                if not f.Visible or s.InPreview or s.ParentSection or s.Floating then return end
                 local parentSize=content.AbsoluteSize/scale
                 local size=f.AbsoluteSize/scale
                 local x=f.Position.X.Scale*parentSize.X+f.Position.X.Offset
@@ -4246,7 +4381,6 @@ function UI.CreateWindow(opts)
             s.SyncResizeGrip=syncResizeGrip
             f:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncResizeGrip)
             f:GetPropertyChangedSignal("Position"):Connect(syncResizeGrip)
-            content:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncResizeGrip)
             syncResizeGrip()
             for i=0,1 do
                 local line=block("Frame",resize,px(7+i*5,2),px(12-i*4,12-i*4),muted,1)
@@ -4562,12 +4696,16 @@ function UI.CreateWindow(opts)
                 c.Label.TextTruncate=Enum.TextTruncate.None
                 c.Label.TextYAlignment=Enum.TextYAlignment.Center
                 local fitting=false
+                local lastWidth,lastText,lastSize,lastFont,lastBase
                 local function fitToggleLabel()
                     if fitting or not c.Row.Parent then return end
                     local width=c.Row.AbsoluteSize.X/scale-56
                     if width<=0 then return end
+                    local text,size,font=c.Label.Text,c.Label.TextSize,c.Label.Font
+                    if lastWidth==width and lastText==text and lastSize==size and lastFont==font and lastBase==c.BaseHeight then return end
+                    lastWidth,lastText,lastSize,lastFont,lastBase=width,text,size,font,c.BaseHeight
                     fitting=true
-                    local bounds=TextService:GetTextSize(c.Label.Text,c.Label.TextSize,c.Label.Font,Vector2.new(width,1000))
+                    local bounds=TextService:GetTextSize(text,size,font,Vector2.new(width,1000))
                     local height=math.max(c.BaseHeight,math.ceil(bounds.Y)+4)
                     if math.abs(c.Row.Size.Y.Offset-height)>1 then
                         c.Row.Size=UDim2.new(c.Row.Size.X.Scale,c.Row.Size.X.Offset,0,height)
@@ -4873,11 +5011,13 @@ function UI.CreateWindow(opts)
                 c.Label.TextTruncate=Enum.TextTruncate.None
                 c.Label.AutomaticSize=Enum.AutomaticSize.None
                 c.Label.TextYAlignment=Enum.TextYAlignment.Center
-                local lastWidth=0
-                local function fitLabel(force)
+                local lastWidth,lastText,lastSize,lastFont
+                local function fitLabel()
                     local width=c.Label.AbsoluteSize.X/math.max(.01,scale)
-                    if width<2 or (not force and width==lastWidth) then return end
-                    lastWidth=width
+                    if width<2 then return end
+                    local text,fontSize,font=c.Label.Text,c.Label.TextSize,c.Label.Font
+                    if width==lastWidth and text==lastText and fontSize==lastSize and font==lastFont then return end
+                    lastWidth,lastText,lastSize,lastFont=width,text,fontSize,font
                     local ok,size=pcall(function()
                         return TextService:GetTextSize(c.Label.Text,c.Label.TextSize,c.Label.Font,Vector2.new(width,100000))
                     end)
@@ -4889,12 +5029,17 @@ function UI.CreateWindow(opts)
                         requestSectionLayout()
                     end
                 end
-                c.Label:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitLabel(false) end)
-                c.Label:GetPropertyChangedSignal("Text"):Connect(function() fitLabel(true) end)
-                c.Label:GetPropertyChangedSignal("TextSize"):Connect(function() fitLabel(true) end)
-                c.Label:GetPropertyChangedSignal("Font"):Connect(function() fitLabel(true) end)
-                fitLabel(true)
-                function c:Set(v) c.Caption=nil; c.Label.Text=tostring(v); fitLabel(true) end
+                c.Label:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fitLabel() end)
+                c.Label:GetPropertyChangedSignal("Text"):Connect(function() fitLabel() end)
+                c.Label:GetPropertyChangedSignal("TextSize"):Connect(function() fitLabel() end)
+                c.Label:GetPropertyChangedSignal("Font"):Connect(function() fitLabel() end)
+                fitLabel()
+                function c:Set(v)
+                    c.Caption=nil
+                    local text=tostring(v)
+                    if c.Label.Text~=text then c.Label.Text=text end
+                    fitLabel()
+                end
                 return c
             end
             function s:Custom(label,height,build)
@@ -4906,6 +5051,7 @@ function UI.CreateWindow(opts)
                 if fn then api:OnUnload(fn) end
                 function c:SetHeight(value)
                     assert(type(value)=="number" and value>=0 and value<=2000,"Invalid control height")
+                    if c.Row.Size==rect(1,0,0,value) then return c end
                     c.Row.Size=rect(1,0,0,value)
                     requestSectionLayout()
                     return c
@@ -5378,8 +5524,8 @@ function UI.CreateWindow(opts)
                 local c=self:Badge(label,"...",accent)
                 local index=0
                 c.Stop=api:Every(function()
-                    if self.Frame.Visible then index=index%3+1 c:Set(string.rep(".",index)) end
-                end)
+                    index=index%3+1 c:Set(string.rep(".",index))
+                end,c.Row)
                 return c
             end
             function s:InlineColorPicker(label,enabled,color,onToggle,onColor)

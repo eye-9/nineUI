@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.30
+
+- Hidden panels pause decorative animations and timers. Window dragging skips card layout. Resizing reuses grid lines. Search and HUD updates avoid redundant work.
+
 ## 0.8.29
 
 - The sidebar arrow follows the active accent in both directions.
