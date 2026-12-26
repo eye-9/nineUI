@@ -6,8 +6,12 @@ return function(UI,ctx)
     local luminance,foreground=ctx.luminance,ctx.foreground
     local themes,colorClipboard=ctx.themes,ctx.colorClipboard
 function UI.PreviewColors(colors)
-    if not colors or (colors[2]==rgb(29,31,33) and colors[3]==rgb(41,43,45)
-            and colors[4].R==colors[4].G and colors[4].G==colors[4].B) then
+    if type(colors)~="table" or typeof(colors[2])~="Color3" or typeof(colors[3])~="Color3"
+        or typeof(colors[4])~="Color3" then
+        return rgb(59,61,64),rgb(49,51,54),rgb(39,41,44)
+    end
+    if colors[2]==rgb(29,31,33) and colors[3]==rgb(41,43,45)
+        and colors[4].R==colors[4].G and colors[4].G==colors[4].B then
         return rgb(59,61,64),rgb(49,51,54),rgb(39,41,44)
     end
     local mid=colors[3]:Lerp(colors[4],.08)
@@ -58,6 +62,9 @@ function UI.CreateMannequinPreview(parent)
     local lastTop,lastMiddle,lastBottom
     local function paintStage(a,b,c)
         if a==lastTop and b==lastMiddle and c==lastBottom then return end
+        if typeof(a)~="Color3" then a=rgb(59,61,64) end
+        if typeof(b)~="Color3" then b=rgb(49,51,54) end
+        if typeof(c)~="Color3" then c=rgb(39,41,44) end
         lastTop,lastMiddle,lastBottom=a,b,c
         gradient.Color=ColorSequence.new({
             ColorSequenceKeypoint.new(0,a),ColorSequenceKeypoint.new(.48,b),ColorSequenceKeypoint.new(1,c)})
@@ -228,6 +235,10 @@ function UI.CreateMannequinPreview(parent)
         paintStage(opts.PreviewBackgroundTop or top,opts.PreviewBackgroundMiddle or middle,
             opts.PreviewBackgroundBottom or bottom)
         title.Text=opts.PreviewTitle or "Avatar Preview"
+        local showTitle=opts.ShowTitle~=false and opts.PreviewTitle~=""
+        title.Visible=showTitle; marker.Visible=showTitle; rule.Visible=showTitle
+        stage.Position=showTitle and px(8,40) or px(8,8)
+        stage.Size=showTitle and rect(1,-16,1,-48) or rect(1,-16,1,-16)
         restoreVisuals()
         fill.Visible=false
         outlineView.Visible=opts.Highlight==true and (opts.HighlightOutlineOpacity or 1)>0
@@ -448,7 +459,11 @@ function UI.CreateMannequinPreview(parent)
             if snapshot then snapshot:Destroy(); snapshot=nil end
         end)
     end
-    function api:SetOptions(options) opts=options or {}; render() end
+    function api:SetOptions(options)
+        local nextOptions=table.clone(opts)
+        for key,value in pairs(options or {}) do nextOptions[key]=value end
+        opts=nextOptions; render()
+    end
     function api:SetRotation(value)
         rotation=tonumber(value) or 0
         render()

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.32
+
+- Avatar preview background colors have safe fallbacks, and titleless previews fill their frame. Sections can be fixed without resize or drag controls.
+
 ## 0.8.31
 
 - Tabs reuse sidebar controls, fades and unchanged card layouts. Home cards and avatar previews follow the window palette. Optional UI timings report navigation and layout costs.

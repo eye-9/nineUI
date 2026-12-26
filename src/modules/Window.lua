@@ -1052,7 +1052,7 @@ function UI.CreateWindow(opts)
                 local cardHeight=math.max(minHeight,section.ParkedHeight or card.AbsoluteSize.Y/scale)
                 if section.ResizeGrip then
                     if section.SyncResizeGrip then section.SyncResizeGrip() end
-                    section.ResizeGrip.Visible=not state.lock and not section.Moving
+                    section.ResizeGrip.Visible=not section.Fixed and not state.lock and not section.Moving
                 end
                 for i=column,column+span-1 do heights[i]=top+cardHeight+gap end
             end
@@ -1372,8 +1372,8 @@ function UI.CreateWindow(opts)
                 s.StarButton.BackgroundTransparency=s.Favorite and 0 or (1-surfaceOpacity[3])
                 UI.SetIconColor(s.StarIcon,s.Favorite and foreground(accent) or state.detail or muted)
             end
-            if s.ResizeGrip then s.ResizeGrip.Visible=found and not s.InPreview and not s.Moving and not state.lock and not s.ParentSection and not s.Floating end
-            if s.GripButton then s.GripButton.Visible=not s.InPreview and not state.lock and not s.ParentSection and not s.Floating end
+            if s.ResizeGrip then s.ResizeGrip.Visible=not s.Fixed and found and not s.InPreview and not s.Moving and not state.lock and not s.ParentSection and not s.Floating end
+            if s.GripButton then s.GripButton.Visible=not s.Fixed and not s.InPreview and not state.lock and not s.ParentSection and not s.Floating end
             if found then
                 n=n+1
                 if s.Disclosure then
@@ -4575,7 +4575,7 @@ function UI.CreateWindow(opts)
             local minHeight=options.MinHeight or 0
             assert(type(span)=="number" and span%1==0 and span>=1 and span<=3,"Invalid section span")
             assert(type(minHeight)=="number" and minHeight>=0 and minHeight<=2000,"Invalid section height")
-            local s={Page=page,Name=title,Items={},FullWidth=options.Width=="Full",Span=span,MinHeight=minHeight,
+            local s={Page=page,Name=title,Items={},Fixed=options.Fixed==true,FullWidth=options.Width=="Full",Span=span,MinHeight=minHeight,
                 Shape=options.Shape,Responsive=options.Responsive==true}
             table.insert(sections,s)
             table.insert(page.PageSections,s)
@@ -5328,13 +5328,16 @@ function UI.CreateWindow(opts)
                 local newHeight=layoutOptions.MinHeight
                 local newWidth=layoutOptions.Width
                 local newShape=layoutOptions.Shape
+                local fixed=layoutOptions.Fixed
                 if newSpan~=nil then assert(type(newSpan)=="number" and newSpan%1==0 and newSpan>=1 and newSpan<=3,"Invalid section span") end
                 if newHeight~=nil then assert(type(newHeight)=="number" and newHeight>=0 and newHeight<=2000,"Invalid section height") end
                 if newWidth~=nil then assert(newWidth=="Column" or newWidth=="Full","Unknown section width") end
                 if newShape~=nil then assert(newShape=="Default" or radii[newShape]~=nil,"Unknown section shape") end
+                if fixed~=nil then assert(type(fixed)=="boolean","Expected a boolean Fixed option") end
                 if newSpan~=nil then self.Span=newSpan end
                 if newHeight~=nil then self.MinHeight=newHeight end
                 if newWidth~=nil then self.FullWidth=newWidth=="Full" end
+                if fixed~=nil then self.Fixed=fixed; refresh() end
                 if newShape~=nil then
                     if newShape=="Default" then self.Shape=nil else self.Shape=newShape end
                     local corner=self.Frame:FindFirstChildOfClass("UICorner")
