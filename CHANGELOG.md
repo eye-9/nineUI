@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.24
+
+- Window disposal detaches configuration drag listeners and isolates cleanup errors so remaining unload hooks can run.
+
 ## 0.8.23
 
 - Pages with subtabs show a fixed breadcrumb with an accent marker, active subtab and fading line. It follows sidebar resizing and theme changes.

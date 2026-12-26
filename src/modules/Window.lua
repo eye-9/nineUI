@@ -1878,22 +1878,28 @@ function UI.CreateWindow(opts)
     local function cleanup(guiDestroying)
         if dead then return end
         dead=true
-        neonMotion(false)
+        if id and instances[id]==api then instances[id]=nil end
+        if not guiDestroying then safe(function() gui.Enabled=false end) end
+        safe(neonMotion,false)
         if state.borderTween then safe(state.borderTween.Cancel,state.borderTween) end
-        releaseHeldKeybinds()
+        safe(releaseHeldKeybinds)
         for _,releaseShortcut in ipairs(heldShortcuts) do safe(releaseShortcut) end
         table.clear(heldShortcuts)
         safe(closeFloat)
-        if id and instances[id]==api then instances[id]=nil end
+        if state.configDragConnections then
+            for _,connection in pairs(state.configDragConnections) do safe(connection.Disconnect,connection) end
+            state.configDragConnections,state.configDragRows,state.configDrag=nil,nil,nil
+        end
         for _,c in ipairs(controls) do if c.Tween then safe(c.Tween.Cancel,c.Tween) end end
         for tween in pairs(table.clone(activeAnimations)) do safe(tween.Cancel,tween) end
         table.clear(activeAnimations)
         safe(release)
         for _,conn in ipairs(connections) do safe(conn.Disconnect,conn) end
-        if not guiDestroying then gui:Destroy() end
+        table.clear(connections)
+        if not guiDestroying then safe(gui.Destroy,gui) end
         local mounted=table.clone(integrationOrder)
-        for i=#mounted,1,-1 do detachIntegration(mounted[i]) end
-        for i=#mounted,1,-1 do runIntegrationCleanups(mounted[i]) end
+        for i=#mounted,1,-1 do safe(detachIntegration,mounted[i]) end
+        for i=#mounted,1,-1 do safe(runIntegrationCleanups,mounted[i]) end
         for i=#state.hooks,1,-1 do safe(state.hooks[i]) end
         table.clear(state.hooks)
     end
