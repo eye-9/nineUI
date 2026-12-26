@@ -156,7 +156,8 @@ function UI.CreateWindow(opts)
     local x,y
     local collapsed,stars=false,false
     local mini,miniClose
-    patternLayer=createBlock("Frame",win,rect(1,0,1,-152),px(0,100))
+    -- The content backdrop starts directly beneath the header and reaches the footer.
+    patternLayer=createBlock("Frame",win,rect(1,0,1,-146),px(0,94))
     patternLayer.Name="BackgroundPattern"
     patternLayer.ClipsDescendants=true
     local patternName="None"
@@ -231,9 +232,11 @@ function UI.CreateWindow(opts)
     patternLayer:GetPropertyChangedSignal("AbsoluteSize"):Connect(rebuildPattern)
     -- Window chrome sits behind the controls and shares the active palette.
     local header=createBlock("Frame",win,rect(1,0,0,88),nil,nil,12)
+    local headerCorner=header:FindFirstChildOfClass("UICorner")
     local headerFill=createBlock("Frame",header,rect(1,0,0,12),UDim2.new(0,0,1,-12))
     local headerRule=createBlock("Frame",header,rect(1,-2,0,1),rect(0,1,1,-1))
     local footer=createBlock("Frame",win,rect(1,0,0,52),rect(0,0,1,-52),nil,12)
+    local footerCorner=footer:FindFirstChildOfClass("UICorner")
     local footerFill=createBlock("Frame",footer,rect(1,0,0,12),px(0,0))
     local footerRule=createBlock("Frame",footer,rect(1,-2,0,1),px(1,0))
     local dividers={}
@@ -412,13 +415,13 @@ function UI.CreateWindow(opts)
         end
     end)
     tabs.Visible=not hideTabs
-    local subTabSidebar=block("Frame",body,rect(0,0,1,-50),px(0,50),palette[1],0)
+    local subTabSidebar=block("Frame",body,rect(0,0,1,-50),px(0,50),palette[1])
     subTabSidebar.Name="NineUISubTabSidebar"
     subTabSidebar.Visible=false
     subTabSidebar.ClipsDescendants=true
     subTabSidebar.ZIndex=5
     local sidebarStroke=subTabSidebar:FindFirstChildOfClass("UIStroke")
-    if sidebarStroke then sidebarStroke.Transparency=1 end
+    if sidebarStroke then sidebarStroke:Destroy() end
     addChromeGradient(subTabSidebar,function() return palette[1]:Lerp(accent,.025) end)
     updateChromeGradient(chromeGradientSurfaces[#chromeGradientSurfaces])
     local subTabDivider=block("Frame",subTabSidebar,rect(0,1,1,0),rect(1,-1,0,0),border.Color)
@@ -1065,6 +1068,7 @@ function UI.CreateWindow(opts)
     layout=function()
         local v=root.AbsoluteSize / scale
         if v.X<1 or v.Y<1 then return end
+        local headerHeight=(collapsed or hideTabs or tabPosition=="Left") and 44 or 94
         local a,b=math.min(w,math.max(1,v.X-12)),math.min(h,math.max(1,v.Y-12))
         paneWidth=sidePaneWidth>0 and math.min(sidePaneWidth,math.floor(a*.38)) or 0
         local inset=paneWidth>0 and paneWidth+12 or 0
@@ -1074,8 +1078,10 @@ function UI.CreateWindow(opts)
         local subTabsVisible=showSubTabSidebar()
         local subTabWidth=subTabsVisible and (subTabSidebarCollapsed and 40 or 132) or 0
         subTabSidebar.Visible=subTabsVisible and not collapsed
-        subTabSidebar.Position=px(-12,50)
-        subTabSidebar.Size=rect(0,subTabWidth,1,opts.HideFooter and -54 or -92)
+        local subTabTop=math.max(0,headerHeight-44)
+        local bottomOffset=subTabTop+(opts.HideFooter and 4 or 42)
+        subTabSidebar.Position=px(-12,subTabTop)
+        subTabSidebar.Size=rect(0,subTabWidth,1,-bottomOffset)
         subTabNav.Position=px(0,15)
         subTabNav.Size=rect(1,0,1,-15)
         subTabCollapse.Position=UDim2.new(1,-18,.5,0)
@@ -1117,8 +1123,10 @@ function UI.CreateWindow(opts)
             scrollRail.Position=rect(1,-8,0,59)
             scrollRail.Size=rect(0,8,1,opts.HideFooter and -63 or -105)
         end
-        local headerHeight=(collapsed or hideTabs or tabPosition=="Left") and 44 or 94
         header.Size=rect(1,0,0,headerHeight)
+        local patternBottom=opts.HideFooter and 0 or 52
+        patternLayer.Position=px(0,headerHeight)
+        patternLayer.Size=rect(1,0,1,-headerHeight-patternBottom)
         headerFill.Position=px(0,headerHeight==94 and 44 or 22)
         headerFill.Size=rect(1,0,0,headerHeight==94 and 50 or 22)
         footer.Visible=not collapsed and not opts.HideFooter
@@ -2928,6 +2936,8 @@ function UI.CreateWindow(opts)
             local corner=obj:FindFirstChildOfClass("UICorner")
             if corner then corner.CornerRadius=UDim.new(0,corner:GetAttribute("NineUISectionShape") or spec[1]) end
         end
+        if headerCorner then headerCorner.CornerRadius=UDim.new(0,spec[1]) end
+        if footerCorner then footerCorner.CornerRadius=UDim.new(0,spec[1]) end
         for obj in pairs(fonts) do if obj~=bar then obj.TextSize=spec[2] end end
         for _,s in ipairs(sections) do s.Stack.Padding=UDim.new(0,spec[3]) end
         refresh()
@@ -3565,11 +3575,13 @@ function UI.CreateWindow(opts)
             for _,s in ipairs(sections) do s.Stack.Padding=UDim.new(0,spec.gap) end
             requestSectionLayout()
         end
-        if spec.radius then
+        if spec.radius~=nil then
             for obj in pairs(surfaces) do
                 local corner=obj:FindFirstChildOfClass("UICorner")
                 if corner then corner.CornerRadius=UDim.new(0,corner:GetAttribute("NineUISectionShape") or spec.radius) end
             end
+            if headerCorner then headerCorner.CornerRadius=UDim.new(0,spec.radius) end
+            if footerCorner then footerCorner.CornerRadius=UDim.new(0,spec.radius) end
         end
         if spec.text then
             customTextSize=spec.text

@@ -26,7 +26,7 @@ function UI.CreateMannequinPreview(parent)
     local title=label(parent,"Avatar preview")
     title.Position=px(10,4); title.Size=rect(1,-20,0,24)
     title.TextXAlignment=Enum.TextXAlignment.Left
-    stage=frame(parent,rgb(23,30,39))
+    stage=frame(parent,rgb(39,41,44))
     stage.Position=px(8,32); stage.Size=rect(1,-16,1,-40); stage.ClipsDescendants=true
     local stageCorner=Instance.new("UICorner")
     stageCorner.CornerRadius=UDim.new(0,8); stageCorner.Parent=stage
@@ -34,7 +34,10 @@ function UI.CreateMannequinPreview(parent)
     stageStroke.Color=rgb(66,69,73); stageStroke.Transparency=.45; stageStroke.Thickness=1; stageStroke.Parent=stage
     local gradient=Instance.new("UIGradient")
     gradient.Rotation=90
-    gradient.Color=ColorSequence.new(rgb(57,59,62),rgb(39,41,44))
+    gradient.Color=ColorSequence.new({
+        ColorSequenceKeypoint.new(0,rgb(59,61,64)),
+        ColorSequenceKeypoint.new(.48,rgb(49,51,54)),
+        ColorSequenceKeypoint.new(1,rgb(39,41,44))})
     gradient.Parent=stage
     local view=Instance.new("ViewportFrame")
     view.Size=UDim2.fromScale(1,1); view.BackgroundTransparency=1
@@ -84,11 +87,36 @@ function UI.CreateMannequinPreview(parent)
     local name=label(stage,"Sample")
     local distance=label(stage,"24 m")
     local healthText=label(stage,"100 HP")
+    local dragSurface=frame(stage)
+    dragSurface.Name="AvatarPreviewDragSurface"
+    dragSurface.Size=UDim2.fromScale(1,1)
+    dragSurface.BackgroundTransparency=1
+    dragSurface.Active=true
+    dragSurface.ZIndex=10
     local model,bounds,boundsSize,original=nil,nil,nil,{}
     local snapshot,disposed=nil,false
     local visualOverrides={}
     local opts={}
     local api={}
+    local render
+    local rotation,dragging,lastX=0,false,0
+    local dragConnections={}
+    dragConnections[#dragConnections+1]=dragSurface.InputBegan:Connect(function(input)
+        if input.UserInputType==Enum.UserInputType.MouseButton1 then
+            dragging=true
+            lastX=input.Position.X
+        end
+    end)
+    dragConnections[#dragConnections+1]=Input.InputChanged:Connect(function(input)
+        if not dragging or input.UserInputType~=Enum.UserInputType.MouseMovement then return end
+        local delta=input.Position.X-lastX
+        lastX=input.Position.X
+        rotation=(rotation+math.rad(delta*.7))%(math.pi*2)
+        if not disposed then render() end
+    end)
+    dragConnections[#dragConnections+1]=Input.InputEnded:Connect(function(input)
+        if input.UserInputType==Enum.UserInputType.MouseButton1 then dragging=false end
+    end)
     local function place(obj,x,y,w,h)
         local size=stage.AbsoluteSize
         local sw,sh=math.max(1,size.X),math.max(1,size.Y)
@@ -119,7 +147,7 @@ function UI.CreateMannequinPreview(parent)
             table.insert(visualOverrides,{obj,key,old})
         end
     end
-    local function render()
+    render=function()
         local w,h=stage.AbsoluteSize.X,stage.AbsoluteSize.Y
         if w<2 or h<2 then return end
         local left,top,right,bottom=w*.11,h*.14,w*.89,h*.93
@@ -134,7 +162,7 @@ function UI.CreateMannequinPreview(parent)
             local d=(math.max(boundsSize.Y/(2*tangent),boundsSize.X/(2*tangent*aspect))+boundsSize.Z/2)*1.06
             local center=bounds.Position
             d=d*math.max(1,opts.PreviewScale or 1)
-            camera.CFrame=CFrame.lookAt(center+Vector3.new(0,0,-d),center)
+            camera.CFrame=CFrame.lookAt(center+Vector3.new(math.sin(rotation)*d,0,-math.cos(rotation)*d),center)
             outlineCamera.CFrame=camera.CFrame
             outlineCamera.FieldOfView=camera.FieldOfView
             left,top,right,bottom=w,h,0,0
@@ -162,7 +190,10 @@ function UI.CreateMannequinPreview(parent)
                 for i,q in ipairs(coords) do segment(edges[i],q[1],q[2],q[3],q[4],thick,c,alpha) end
             end
         end
-        gradient.Color=ColorSequence.new(opts.PreviewBackgroundTop or rgb(32,37,44),opts.PreviewBackgroundBottom or rgb(22,26,32))
+        gradient.Color=ColorSequence.new({
+            ColorSequenceKeypoint.new(0,opts.PreviewBackgroundTop or rgb(59,61,64)),
+            ColorSequenceKeypoint.new(.48,opts.PreviewBackgroundMiddle or rgb(49,51,54)),
+            ColorSequenceKeypoint.new(1,opts.PreviewBackgroundBottom or rgb(39,41,44))})
         title.Text=opts.PreviewTitle or "Avatar preview"
         restoreVisuals()
         fill.Visible=false
@@ -341,11 +372,18 @@ function UI.CreateMannequinPreview(parent)
     if view.Destroying then
         view.Destroying:Connect(function()
             disposed=true
+            dragging=false
+            for _,connection in ipairs(dragConnections) do connection:Disconnect() end
+            table.clear(dragConnections)
             restoreVisuals()
             if snapshot then snapshot:Destroy(); snapshot=nil end
         end)
     end
     function api:SetOptions(options) opts=options or {}; render() end
+    function api:SetRotation(value)
+        rotation=tonumber(value) or 0
+        render()
+    end
     stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(render)
     view.Visible=false
     return api

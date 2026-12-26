@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.20
+
+- Made mannequin preview backgrounds consistently visible and added drag-to-rotate interaction.
+- Aligned the background pattern and subtab sidebar with the live header and footer bounds; removed the stray sidebar outline.
+
 ## 0.8.19
 
 - Rounded only the top corners of the header and only the bottom corners of the footer. Sidebars and preview backgrounds remain square.
