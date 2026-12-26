@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.29
+
+- The sidebar arrow follows the active accent in both directions.
+
 ## 0.8.28
 
 - Added an optional classic cyan and violet glow for neon labels.

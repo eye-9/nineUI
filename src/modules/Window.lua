@@ -502,10 +502,15 @@ function UI.CreateWindow(opts)
         Position=UDim2.fromScale(.5,.5),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=13})
     for x=0,17 do
         make("Frame",arrow,{Position=UDim2.new(0,x,.5,0),AnchorPoint=Vector2.new(0,.5),
-            Size=px(1,math.round(22*(x+1)/18)),BackgroundColor3=ink,BorderSizePixel=0,ZIndex=13})
+            Size=px(1,math.round(22*(x+1)/18)),BackgroundColor3=accent,BorderSizePixel=0,ZIndex=13})
+    end
+    function state.tintSidebarArrow()
+        for _,strip in ipairs(arrow:GetChildren()) do
+            if strip:IsA("Frame") then strip.BackgroundColor3=accent end
+        end
     end
     subTabCollapse.BackgroundTransparency=1
-    subTabCollapse.TextColor3=ink
+    subTabCollapse.TextColor3=accent
     subTabCollapse.Font=Enum.Font.GothamBold
     local collapseStroke=subTabCollapse:FindFirstChildOfClass("UIStroke")
     if collapseStroke then collapseStroke.Transparency=1 end
@@ -521,7 +526,7 @@ function UI.CreateWindow(opts)
         subTabSidebar.BackgroundColor3=white
         subTabDivider.BackgroundColor3=border.Color
         arrow.Rotation=subTabSidebarCollapsed and 180 or 0
-        subTabCollapse.TextColor3=ink
+        subTabCollapse.TextColor3=accent
         subTabPadding.PaddingLeft=UDim.new(0,subTabSidebarCollapsed and 0 or 6)
         subTabPadding.PaddingRight=UDim.new(0,subTabSidebarCollapsed and 0 or 6)
         for _,entry in ipairs(subTabButtons) do
@@ -2620,6 +2625,7 @@ function UI.CreateWindow(opts)
 
     function api:SetAccent(value,classic)
         accent=value
+        state.tintSidebarArrow()
         self:SetNeonAccent(value,classic)
         state.updatePath()
         if state.borderGradient then
