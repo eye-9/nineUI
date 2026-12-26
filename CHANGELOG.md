@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.21
+
+- Removed column lines and the duplicate toolbar fill. Added solid avatar cards and image loading feedback with an asset thumbnail fallback.
+
 ## 0.8.20
 
 - Made mannequin preview backgrounds consistently visible and added drag-to-rotate interaction.

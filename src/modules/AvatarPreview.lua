@@ -23,11 +23,22 @@ function UI.CreateMannequinPreview(parent)
         f.Parent=p
         return f
     end
-    local title=label(parent,"Avatar preview")
-    title.Position=px(10,4); title.Size=rect(1,-20,0,24)
+    local card=frame(parent,rgb(35,37,39))
+    card.Size=UDim2.fromScale(1,1)
+    make("UICorner",card,{CornerRadius=UDim.new(0,10)})
+    make("UIStroke",card,{Color=rgb(65,69,74),Transparency=.35,Thickness=1})
+    local title=label(card,"Avatar Preview")
+    title.Font=Enum.Font.GothamBold
+    title.TextSize=15
+    title.TextColor3=ink
+    local marker=frame(card,ink)
+    marker.Position=px(10,9); marker.Size=px(3,16)
+    local rule=frame(card,rgb(60,64,69))
+    rule.Position=px(10,32); rule.Size=rect(1,-20,0,1)
+    title.Position=px(24,5); title.Size=rect(1,-34,0,24)
     title.TextXAlignment=Enum.TextXAlignment.Left
-    stage=frame(parent,rgb(39,41,44))
-    stage.Position=px(8,32); stage.Size=rect(1,-16,1,-40); stage.ClipsDescendants=true
+    stage=frame(card,Color3.new(1,1,1))
+    stage.Position=px(8,40); stage.Size=rect(1,-16,1,-48); stage.ClipsDescendants=true
     local stageCorner=Instance.new("UICorner")
     stageCorner.CornerRadius=UDim.new(0,8); stageCorner.Parent=stage
     local stageStroke=Instance.new("UIStroke")
@@ -194,7 +205,7 @@ function UI.CreateMannequinPreview(parent)
             ColorSequenceKeypoint.new(0,opts.PreviewBackgroundTop or rgb(59,61,64)),
             ColorSequenceKeypoint.new(.48,opts.PreviewBackgroundMiddle or rgb(49,51,54)),
             ColorSequenceKeypoint.new(1,opts.PreviewBackgroundBottom or rgb(39,41,44))})
-        title.Text=opts.PreviewTitle or "Avatar preview"
+        title.Text=opts.PreviewTitle or "Avatar Preview"
         restoreVisuals()
         fill.Visible=false
         outlineView.Visible=opts.Highlight==true and (opts.HighlightOutlineOpacity or 1)>0

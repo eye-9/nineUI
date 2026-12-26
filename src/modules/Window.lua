@@ -167,7 +167,9 @@ function UI.CreateWindow(opts)
     backgroundImage.BackgroundTransparency=1
     backgroundImage.ScaleType=Enum.ScaleType.Crop
     backgroundImage.Visible=false
-    function api:SetBackgroundImage(asset,opacity)
+    backgroundImage.ZIndex=2
+    local imageRequest
+    function api:SetBackgroundImage(asset,opacity,onResult)
         assert(type(asset)=="string","Expected a Roblox asset ID")
         asset=asset:match("^%s*(.-)%s*$") or asset
         local id=asset:match("^rbxassetid://(%d+)$") or asset:match("^(%d+)$")
@@ -175,12 +177,41 @@ function UI.CreateWindow(opts)
             or asset:match("/catalog/(%d+)") or asset:match("/store/asset/(%d+)")
         assert(asset=="" or id,"Invalid Roblox asset ID")
         assert(opacity==nil or (type(opacity)=="number" and opacity>=0 and opacity<=1),"Invalid image opacity")
-        backgroundAsset=id and ("rbxassetid://"..id) or ""
+        local nextAsset=id and ("rbxassetid://"..id) or ""
         backgroundOpacity=opacity or backgroundOpacity
-        backgroundImage.Image=backgroundAsset
         backgroundImage.ImageTransparency=1-backgroundOpacity
-        backgroundImage.Visible=backgroundAsset~=""
-        patternLayer.Visible=(patternName~="None" or backgroundAsset~="") and not collapsed
+        if nextAsset==backgroundAsset and not onResult and imageRequest then return end
+        backgroundAsset=nextAsset
+        local request={}
+        imageRequest=request
+        backgroundImage.Visible=false
+        patternLayer.Visible=(patternName~="None" or id~=nil) and not collapsed
+        if not id then
+            backgroundImage.Image=""
+            if onResult then onResult("cleared") end
+            return
+        end
+        task.spawn(function()
+            local function current()
+                return imageRequest==request and not dead and backgroundImage.Parent~=nil
+            end
+            for index,url in ipairs({nextAsset,"rbxthumb://type=Asset&id="..id.."&w=420&h=420"}) do
+                if not current() then return end
+                backgroundImage.Image=url
+                local deadline=os.clock()+6
+                repeat
+                    task.wait(.1)
+                    if not current() then return end
+                    if backgroundImage.IsLoaded then
+                        backgroundImage.Visible=true
+                        if onResult then onResult(backgroundOpacity==0 and "hidden" or index==1 and "loaded" or "thumbnail") end
+                        return
+                    end
+                until os.clock()>=deadline
+            end
+            imageRequest=nil
+            if onResult then onResult("failed") end
+        end)
     end
     rebuildPattern=function()
         for _,obj in ipairs(patternLines) do obj:Destroy() end
@@ -239,7 +270,6 @@ function UI.CreateWindow(opts)
     local footerCorner=footer:FindFirstChildOfClass("UICorner")
     local footerFill=createBlock("Frame",footer,rect(1,0,0,12),px(0,0))
     local footerRule=createBlock("Frame",footer,rect(1,-2,0,1),px(1,0))
-    local dividers={}
     local chromeGradientSurfaces={}
     local chromeGradientObjects=setmetatable({},{__mode="k"})
     local white=Color3.new(1,1,1)
@@ -301,10 +331,6 @@ function UI.CreateWindow(opts)
         for _,obj in ipairs({headerRule,footerRule}) do
             obj.BackgroundColor3=border.Color
             obj.BackgroundTransparency=.72
-        end
-        for _,obj in ipairs(dividers) do
-            obj.BackgroundColor3=border.Color
-            obj.BackgroundTransparency=.88
         end
     end
     updateChrome()
@@ -381,7 +407,7 @@ function UI.CreateWindow(opts)
     local sidePane=block("Frame",win,px(0,0),px(12,100),panel,0)
     sidePane.Visible=false
     local sidePaneWidth,paneWidth=0,0
-    local tabPreviewHost=block("Frame",win,px(0,0),px(0,0),panel,0)
+    local tabPreviewHost=createBlock("Frame",win,px(0,0),px(0,0))
     tabPreviewHost.Visible=false
     local previewWidth=0
     local hideTabs=opts.HideTabs==true
@@ -575,8 +601,6 @@ function UI.CreateWindow(opts)
     local leftToolbarCount,plainRightCount=0,0
     toolbar.Name="BottomToolbar"
     toolbar.ZIndex=15
-    addChromeGradient(toolbar,chromeBase)
-    updateChromeGradient(chromeGradientSurfaces[#chromeGradientSurfaces])
     search=block("TextBox",toolbar,px(0,31),px(90,10.5),panel,8)
     search.PlaceholderText="Search all tabs"
     search.ClearTextOnFocus=false
@@ -750,11 +774,6 @@ function UI.CreateWindow(opts)
             col.Size=px(columnWidth,math.max(height,content.AbsoluteSize.Y/scale))
             col.Position=px(12+(i-1)*(columnWidth+gap),0)
         end
-        for i,line in ipairs(dividers) do
-            line.Visible=i<count
-            line.Position=px(12+i*columnWidth+(i-.5)*gap,0)
-            line.Size=px(1,math.max(height,content.AbsoluteSize.Y/scale))
-        end
         if updateVirtualCards then updateVirtualCards() end
     end
     local parking=block("Frame",body,content.Size,content.Position)
@@ -813,12 +832,6 @@ function UI.CreateWindow(opts)
         end)
     end
     for i=1,3 do cols[i]=block("Frame",content,px(0,0)) end
-    for i=1,2 do
-        local line=block("Frame",content,px(1,0))
-        line.BackgroundColor3=border.Color
-        line.BackgroundTransparency=.88
-        dividers[i]=line
-    end
     content:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
         if state.virtualParked then
             for _,section in ipairs(sections) do
@@ -1090,6 +1103,7 @@ function UI.CreateWindow(opts)
         tabPreviewHost.Position=rect(1,-12-previewWidth,0,previewTop)
         local availableHeight=math.max(1,b-previewTop-54)
         tabPreviewHost.Size=px(previewWidth,active and active.PreviewFullHeight and availableHeight or math.min(340,availableHeight))
+        tabPreviewHost.BackgroundColor3=palette[2]
         tabPreviewHost.BackgroundTransparency=active and active.PreviewFullHeight and 1 or 0
         tabPreviewHost.ZIndex=3
         for _,child in ipairs(tabPreviewHost:GetChildren()) do
